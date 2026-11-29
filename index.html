@@ -3,16 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#06350d">
-<meta property="og:title" content="PFA Little Bowl Project">
+<meta name="theme-color" content="#062306">
+<meta property="og:title" content="The Little Bowl Project">
 <meta property="og:description" content="Fill a bowl. Feed a life. Sponsor a day for animals in PFA's care.">
-<meta property="og:image" content="https://pfa-little-bowl-interactive-card-sjzvt9.v2.appdeploy.ai/resources/pfa-card.png">
-<title>PFA Little Bowl Project</title>
+<meta property="og:image" content="pfa-card.png">
+<title>The Little Bowl Project</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;padding:12px;background:#062306;font-family:Arial,sans-serif;display:flex;justify-content:center;align-items:flex-start}
-main{width:min(100%,760px)}
-.poster{position:relative;width:100%;line-height:0}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:12px;background:#062306;display:flex;justify-content:center;align-items:flex-start}
+main{width:min(100%,760px)}.poster{position:relative;width:100%;line-height:0}
 .poster img{display:block;width:100%;height:auto}
 .hotspot{position:absolute;display:block;z-index:2;background:transparent;border:0;border-radius:999px}
 .hotspot:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -20,19 +18,14 @@ main{width:min(100%,760px)}
 .share{left:8%;top:87.8%;width:51%;height:4.1%}
 </style>
 </head>
-<body>
-<main>
-<div class="poster">
-<img src="https://pfa-little-bowl-interactive-card-sjzvt9.v2.appdeploy.ai/resources/pfa-card.png" alt="The Little Bowl Project poster">
-<a class="hotspot more" href="https://pfa-sponsor-a-day-hkw1tc.v2.appdeploy.ai/" aria-label="Click here to know more — open the PFA sponsorship website" title="Click here to know more"></a>
-<button class="hotspot share" id="share" type="button" aria-label="Share this PFA Little Bowl Project card" title="Share"></button>
-</div>
-</main>
+<body><main><div class="poster">
+<img src="pfa-card.png" alt="The Little Bowl Project poster">
+<a class="hotspot more" href="https://pfa-sponsor-a-day-hkw1tc.v2.appdeploy.ai/" aria-label="Click here to know more — open the PFA sponsorship website"></a>
+<button class="hotspot share" id="share" type="button" aria-label="Share this PFA Little Bowl Project card"></button>
+</div></main>
 <script>
 document.getElementById('share').addEventListener('click',async()=>{
  const data={title:'The Little Bowl Project',text:'Fill a bowl. Feed a life. Sponsor a day for animals in PFA’s care.',url:location.href};
  try{if(navigator.share){await navigator.share(data)}else if(navigator.clipboard){await navigator.clipboard.writeText(location.href);alert('Card link copied. You can now share it on WhatsApp.')}else{prompt('Copy this card link:',location.href)}}catch(e){if(e.name!=='AbortError')alert('Please copy this page address to share the card.')}
 });
-</script>
-</body>
-</html>
+</script></body></html>
