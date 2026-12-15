@@ -3,29 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#062306">
-<meta property="og:title" content="The Little Bowl Project">
-<meta property="og:description" content="Fill a bowl. Feed a life. Sponsor a day for animals in PFA's care.">
-<meta property="og:image" content="https://pfa-little-bowl-interactive-card-sjzvt9.v2.appdeploy.ai/resources/pfa-card.png">
-<title>The Little Bowl Project</title>
+<meta name="theme-color" content="#fbf2dc">
+<title>The Little Bowl Project — Christmas Card</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:12px;background:#062306;display:flex;justify-content:center;align-items:flex-start}
-main{width:min(100%,760px)}.poster{position:relative;width:100%;line-height:0}
-.poster img{display:block;width:100%;height:auto}
-.hotspot{position:absolute;display:block;z-index:2;background:transparent;border:0;border-radius:999px}
-.hotspot:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.more{left:7.8%;top:65.1%;width:84.5%;height:5%}
-.share{left:8%;top:87.8%;width:51%;height:4.1%}
+:root{color-scheme:light;--cream:#fbf2dc;--green:#17432e;--gold:#c08c2f}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--cream);font-family:Georgia,serif;color:var(--green)}
+main{width:min(100%,699px);margin:0 auto;text-align:center}
+.card{display:block;width:100%;height:auto}
+.actions{padding:12px 16px 22px;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
+a,button{font:600 16px Georgia,serif}
+.phone{color:var(--green);text-decoration:none;border:1px solid var(--gold);border-radius:24px;padding:10px 18px;background:#fffdf6}
+.share{border:0;border-radius:24px;padding:11px 22px;background:var(--green);color:white;cursor:pointer}
+.note{font:13px Georgia,serif;color:#5e624e;margin:0 0 14px}
 </style>
 </head>
-<body><main><div class="poster">
-<img src="https://pfa-little-bowl-interactive-card-sjzvt9.v2.appdeploy.ai/resources/pfa-card.png" alt="The Little Bowl Project poster">
-<a class="hotspot more" href="https://pfa-sponsor-a-day-hkw1tc.v2.appdeploy.ai/" aria-label="Click here to know more — open the PFA sponsorship website"></a>
-<button class="hotspot share" id="share" type="button" aria-label="Share this PFA Little Bowl Project card"></button>
-</div></main>
+<body>
+<main>
+<img class="card" src="https://pfa-little-bowl-interactive-card-sjzvt9.v2.appdeploy.ai/resources/pfa-little-bowl-christmas-card.png" alt="PFA Little Bowl Project Christmas card with Sunfleurs branding and QR payment details">
+<div class="actions">
+<a class="phone" href="tel:+919061693684">Call Sunfleurs: +91 90616 93684</a>
+<button class="share" id="share" type="button">Share this card</button>
+</div>
+<p class="note">Christmas music is temporarily unavailable. The original card artwork is unchanged.</p>
+</main>
 <script>
+const shareData=()=>({title:'The Little Bowl Project — People for Animals',text:'Make your special day matter. One day of meals for animals in PFA’s care.',url:window.location.href});
 document.getElementById('share').addEventListener('click',async()=>{
- const data={title:'The Little Bowl Project',text:'Fill a bowl. Feed a life. Sponsor a day for animals in PFA’s care.',url:location.href};
- try{if(navigator.share){await navigator.share(data)}else if(navigator.clipboard){await navigator.clipboard.writeText(location.href);alert('Card link copied. You can now share it on WhatsApp.')}else{prompt('Copy this card link:',location.href)}}catch(e){if(e.name!=='AbortError')alert('Please copy this page address to share the card.')}
+ const data=shareData();
+ if(navigator.share){try{await navigator.share(data);return}catch(e){if(e.name==='AbortError')return}}
+ const message=encodeURIComponent(data.text+' '+data.url);
+ window.open('https://wa.me/?text='+message,'_blank','noopener,noreferrer');
 });
-</script></body></html>
+</script>
+</body>
+</html>
