@@ -10,7 +10,10 @@
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--cream);font-family:Georgia,serif;color:var(--green)}
 main{width:min(100%,699px);margin:0 auto;text-align:center}
+.card-wrap{position:relative;width:100%;line-height:0}
 .card{display:block;width:100%;height:auto}
+.art-share{position:absolute;top:74.1%;left:6%;width:40%;height:4.3%;border:0;border-radius:40px;padding:0;margin:0;background:transparent;cursor:pointer;z-index:2}
+.art-share:focus-visible{outline:3px solid var(--gold);outline-offset:2px;background:rgba(255,255,255,.14)}
 .actions{padding:12px 16px 22px;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
 a,button{font:600 16px Georgia,serif}
 .phone{color:var(--green);text-decoration:none;border:1px solid var(--gold);border-radius:24px;padding:10px 18px;background:#fffdf6}
@@ -20,7 +23,10 @@ a,button{font:600 16px Georgia,serif}
 </head>
 <body>
 <main>
+<div class="card-wrap">
 <img class="card" src="https://pfa-little-bowl-interactive-card-sjzvt9.v2.appdeploy.ai/resources/pfa-little-bowl-christmas-card.png" alt="PFA Little Bowl Project Christmas card with Sunfleurs branding and QR payment details">
+<button class="art-share" id="art-share" type="button" aria-label="Share the Little Bowl Project card"></button>
+</div>
 <div class="actions">
 <a class="phone" href="tel:+919061693684">Call Sunfleurs: +91 90616 93684</a>
 <button class="share" id="share" type="button">Share this card</button>
@@ -28,13 +34,14 @@ a,button{font:600 16px Georgia,serif}
 <p class="note">Christmas music is temporarily unavailable. The original card artwork is unchanged.</p>
 </main>
 <script>
-const shareData=()=>({title:'The Little Bowl Project — People for Animals',text:'Make your special day matter. One day of meals for animals in PFA’s care.',url:window.location.href});
-document.getElementById('share').addEventListener('click',async()=>{
- const data=shareData();
+async function shareCard(){
+ const data={title:'The Little Bowl Project — People for Animals',text:'Make your special day matter. One day of meals for animals in PFA’s care.',url:window.location.href};
  if(navigator.share){try{await navigator.share(data);return}catch(e){if(e.name==='AbortError')return}}
  const message=encodeURIComponent(data.text+' '+data.url);
  window.open('https://wa.me/?text='+message,'_blank','noopener,noreferrer');
-});
+}
+document.getElementById('art-share').addEventListener('click',shareCard);
+document.getElementById('share').addEventListener('click',shareCard);
 </script>
 </body>
 </html>
