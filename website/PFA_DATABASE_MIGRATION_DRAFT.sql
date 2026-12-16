@@ -246,6 +246,32 @@ create policy pfa_audit_select on public.admin_audit_log
 for select to authenticated
 using (public.pfa_has_any_role(array['owner','admin']));
 
+-- Explicit privilege baseline: RLS is not a substitute for SQL privileges.
+revoke all on table
+  public.admin_profiles,
+  public.sponsor_day_requests,
+  public.flexible_donation_requests,
+  public.payment_transactions,
+  public.acknowledgements,
+  public.communication_consents,
+  public.reminders,
+  public.webhook_events,
+  public.admin_audit_log
+from anon, authenticated;
+
+-- Authenticated staff receive read privileges only; row access is still RLS-filtered.
+grant select on table
+  public.admin_profiles,
+  public.sponsor_day_requests,
+  public.flexible_donation_requests,
+  public.payment_transactions,
+  public.acknowledgements,
+  public.communication_consents,
+  public.reminders,
+  public.webhook_events,
+  public.admin_audit_log
+to authenticated;
+
 -- Deliberately absent:
 -- * anon/authenticated INSERT/UPDATE/DELETE policies
 -- * browser-side payment verification
