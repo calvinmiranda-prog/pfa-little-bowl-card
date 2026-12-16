@@ -19,7 +19,7 @@
 |---|---|---|
 | Sponsor-a-day amount | **₹4,000 per sponsor approved by the user.** PFA's final operational confirmation should be recorded before public launch. | Server-side amount and payment order |
 | One or multiple sponsors per date | **Multiple sponsors per date approved by the user.** Daily capacity or contribution limit still needs PFA confirmation. | Calendar availability and booking rules |
-| Flexible donation minimum/maximum | **No maximum donation amount, as directed by the user.** Minimum amount remains to be confirmed; previous draft showed ₹100. | Server-side validation |
+| Flexible donation minimum/maximum | **₹100 minimum and no maximum approved by the user.** PFA's final operational confirmation should be recorded before public launch. | Server-side validation |
 | Payment gateway and merchant account | Not confirmed | Sandbox setup, signed webhooks and settlement |
 | Offline payment verification roles | Pending | Admin permissions and audit trail |
 | Acknowledgement wording | Pending PFA approval | Must not imply tax/80G eligibility without confirmation |
@@ -32,7 +32,7 @@
 - A calendar date may receive contributions from more than one sponsor; a date must not be treated as exclusively reserved by the first sponsor.
 - The contribution amount is **₹4,000 per sponsor**.
 - The maximum number of sponsors or total contribution allowed for a date remains undecided and must be confirmed by PFA before implementing any capacity limit. Until then, do not invent a cap or promise unlimited capacity in public-facing copy.
-- **Flexible donations have no maximum amount.** Do not impose the previous draft's ₹25,000 ceiling. The minimum amount is still undecided.
+- **Flexible donations have a minimum of ₹100 and no maximum amount.** Do not impose the previous draft's ₹25,000 ceiling.
 
 ## Subscription and project creation sequence
 
