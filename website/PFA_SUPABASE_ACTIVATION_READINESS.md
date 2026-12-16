@@ -17,7 +17,7 @@
 
 | Decision | Current status | Why it matters |
 |---|---|---|
-| Sponsor-a-day amount | Pending confirmation; previous draft showed ₹4,000 | Server-side amount and payment order |
+| Sponsor-a-day amount | **₹4,000 per sponsor approved by the user.** PFA's final operational confirmation should be recorded before public launch. | Server-side amount and payment order |
 | One or multiple sponsors per date | **Multiple sponsors per date approved by the user.** Daily capacity or contribution limit still needs PFA confirmation. | Calendar availability and booking rules |
 | Flexible donation minimum/maximum | Pending; previous draft showed ₹100–₹25,000 | Server-side validation |
 | Payment gateway and merchant account | Not confirmed | Sandbox setup, signed webhooks and settlement |
@@ -27,9 +27,11 @@
 | Admin/staff roles | Pending | Least-privilege access model |
 | Public copy, images and contact details | Pending PFA approval | Website launch readiness |
 
-### Confirmed sponsorship rule
+### Confirmed sponsorship rules
 
-A calendar date may receive contributions from more than one sponsor; a date must not be treated as exclusively reserved by the first sponsor. The maximum number of sponsors or total contribution allowed for a date remains undecided and must be confirmed by PFA before implementing any capacity limit. Until then, do not invent a cap or promise unlimited capacity in public-facing copy.
+- A calendar date may receive contributions from more than one sponsor; a date must not be treated as exclusively reserved by the first sponsor.
+- The contribution amount is **₹4,000 per sponsor**.
+- The maximum number of sponsors or total contribution allowed for a date remains undecided and must be confirmed by PFA before implementing any capacity limit. Until then, do not invent a cap or promise unlimited capacity in public-facing copy.
 
 ## Subscription and project creation sequence
 
