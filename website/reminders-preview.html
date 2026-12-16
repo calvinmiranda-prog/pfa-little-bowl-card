@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PFA Reminders & Consent — Preview</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#20342b;background:#f5f3eb}*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:1100px;margin:auto}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}h1{font-size:clamp(25px,4vw,36px);margin:8px 0}.sub{color:#64756c}.pill{display:inline-block;padding:7px 12px;border-radius:20px;background:#fff0cf;color:#76501a;font-size:12px;font-weight:bold}.panel{background:white;border:1px solid #e2e5dd;border-radius:14px;padding:18px;margin:18px 0;box-shadow:0 3px 14px #193b2510}.notice{border-left:4px solid #c38b36;background:#fff9eb;padding:12px 14px;border-radius:6px;line-height:1.5}.filters{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}input,select{padding:10px;border:1px solid #ccd5cb;border-radius:8px;background:white;font-size:14px}input{flex:1;min-width:180px}button{padding:9px 12px;border:0;border-radius:8px;background:#e7ebe5;color:#294536;font-weight:bold}button:disabled{opacity:.45;cursor:not-allowed}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #edf0eb;font-size:14px}th{color:#607267;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.status{font-size:12px;font-weight:bold;border-radius:14px;padding:5px 8px;display:inline-block}.yes{background:#e4f3e9;color:#24613c}.no{background:#fbe9e7;color:#963e32}.pending{background:#fff0cf;color:#76501a}.muted{color:#718078;font-size:13px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.mini{background:#f7f8f4;border-radius:10px;padding:14px}.mini strong{display:block;margin-bottom:6px}.foot{font-size:12px;color:#718078;margin:24px 0}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><div><div class="sub">PEOPLE FOR ANIMALS · THIRUVANANTHAPURAM</div><h1>Reminders & communication</h1><div class="sub">Donor consent, scheduled reminders and communication preferences</div></div><span class="pill">DEVELOPMENT PREVIEW · SAMPLE DATA</span></div>
+<section class="panel"><div class="notice"><strong>Preview only.</strong> This page uses fictional sample records. It is not connected to PFA's donor database, and no WhatsApp messages or emails are sent. Controls are intentionally disabled.</div></section>
+<section class="panel"><h2>Communication consent</h2><p class="muted">Consent is recorded separately by channel and purpose. An opt-out for one channel or purpose must be respected; it must not be treated as consent for another.</p>
+<div class="filters"><input id="consentSearch" type="search" placeholder="Search sample donor or purpose"><select id="channelFilter"><option value="all">All channels</option><option>WhatsApp</option><option>Email</option></select><select id="consentFilter"><option value="all">All consent states</option><option value="Opted in">Opted in</option><option value="Opted out">Opted out</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Sample donor</th><th>Channel</th><th>Purpose</th><th>Consent</th><th>Recorded</th><th>Preference</th></tr></thead><tbody id="consentRows">
+<tr data-name="Anita Rao" data-channel="WhatsApp" data-state="Opted in"><td>Anita Rao</td><td>WhatsApp</td><td>Sponsorship updates</td><td><span class="status yes">Opted in</span></td><td>12 Dec 2026</td><td>May receive this purpose only</td></tr>
+<tr data-name="Anita Rao" data-channel="Email" data-state="Opted out"><td>Anita Rao</td><td>Email</td><td>Fundraising news</td><td><span class="status no">Opted out</span></td><td>12 Dec 2026</td><td>Do not email</td></tr>
+<tr data-name="Joseph Mathew" data-channel="Email" data-state="Opted in"><td>Joseph Mathew</td><td>Email</td><td>Annual remembrance</td><td><span class="status yes">Opted in</span></td><td>10 Dec 2026</td><td>Annual reminder only</td></tr>
+<tr data-name="Meera Nair" data-channel="WhatsApp" data-state="Opted out"><td>Meera Nair</td><td>WhatsApp</td><td>Payment follow-up</td><td><span class="status no">Opted out</span></td><td>08 Dec 2026</td><td>Do not message</td></tr>
+<tr data-name="Ravi Kumar" data-channel="Email" data-state="Opted in"><td>Ravi Kumar</td><td>Email</td><td>Donation acknowledgement</td><td><span class="status yes">Opted in</span></td><td>07 Dec 2026</td><td>Transactional acknowledgement</td></tr>
+</tbody></table></div><p id="consentEmpty" class="muted" hidden>No sample records match these filters.</p></section>
+<section class="panel"><h2>Scheduled reminder queue</h2><p class="muted">Illustrative queue only. Annual remembrance reminders require explicit opt-in. Before any send, the system must re-check current consent and opt-out status.</p>
+<div class="filters"><input id="reminderSearch" type="search" placeholder="Search sample reminder"><select id="reminderType"><option value="all">All reminder types</option><option>Payment follow-up</option><option>Sponsorship day</option><option>Annual remembrance</option></select><select id="reminderStatus"><option value="all">All statuses</option><option>Scheduled</option><option>Held — consent</option><option>Cancelled</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Sample donor</th><th>Reminder</th><th>Channel</th><th>Due</th><th>Queue status</th><th>Preview actions</th></tr></thead><tbody id="reminderRows">
+<tr data-name="Ravi Kumar" data-type="Payment follow-up" data-status="Scheduled"><td>Ravi Kumar</td><td>Payment follow-up</td><td>Email</td><td>18 Dec 2026</td><td><span class="status pending">Scheduled</span></td><td><button disabled>Pause</button> <button disabled>Cancel</button></td></tr>
+<tr data-name="Anita Rao" data-type="Sponsorship day" data-status="Scheduled"><td>Anita Rao</td><td>Sponsorship day</td><td>WhatsApp</td><td>20 Dec 2026</td><td><span class="status pending">Scheduled</span></td><td><button disabled>Pause</button> <button disabled>Cancel</button></td></tr>
+<tr data-name="Joseph Mathew" data-type="Annual remembrance" data-status="Scheduled"><td>Joseph Mathew</td><td>Annual remembrance</td><td>Email</td><td>04 Jan 2027</td><td><span class="status pending">Scheduled · opted in</span></td><td><button disabled>Pause</button> <button disabled>Cancel</button></td></tr>
+<tr data-name="Meera Nair" data-type="Payment follow-up" data-status="Held — consent"><td>Meera Nair</td><td>Payment follow-up</td><td>WhatsApp</td><td>17 Dec 2026</td><td><span class="status no">Held — opted out</span></td><td><button disabled>Resend</button> <button disabled>Cancel</button></td></tr>
+</tbody></table></div><p id="reminderEmpty" class="muted" hidden>No sample reminders match these filters.</p></section>
+<section class="panel"><h2>Safeguards for the live system</h2><div class="cards">
+<div class="mini"><strong>Purpose-specific consent</strong><span class="muted">Store channel, purpose, consent source, timestamp and policy version.</span></div>
+<div class="mini"><strong>Immediate opt-out</strong><span class="muted">Suppress future messages for the opted-out channel and purpose.</span></div>
+<div class="mini"><strong>Pre-send check</strong><span class="muted">Re-check consent at send time; do not rely only on the queue's earlier status.</span></div>
+<div class="mini"><strong>Audit trail</strong><span class="muted">Record consent changes, message attempts, delivery results and authorised admin actions.</span></div>
+</div></section>
+<p class="foot">PFA platform development · Static interface concept · No backend, personal data, message delivery or live reminder scheduling.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function filterRows(tbodyId,emptyId,searchId,filters){const body=$(tbodyId),q=$(searchId).value.trim().toLowerCase();let visible=0;[...body.rows].forEach(row=>{const text=row.innerText.toLowerCase();const okSearch=!q||text.includes(q);const ok=okSearch&&filters(row);row.hidden=!ok;if(ok)visible++});$(emptyId).hidden=visible!==0}
+function updateConsent(){filterRows('consentRows','consentEmpty','consentSearch',r=>($('channelFilter').value==='all'||r.dataset.channel===$('channelFilter').value)&&($('consentFilter').value==='all'||r.dataset.state===$('consentFilter').value))}
+function updateReminders(){filterRows('reminderRows','reminderEmpty','reminderSearch',r=>($('reminderType').value==='all'||r.dataset.type===$('reminderType').value)&&($('reminderStatus').value==='all'||r.dataset.status===$('reminderStatus').value))}
+['consentSearch','channelFilter','consentFilter'].forEach(id=>$(id).addEventListener('input',updateConsent));
+['reminderSearch','reminderType','reminderStatus'].forEach(id=>$(id).addEventListener('input',updateReminders));
+</script></body></html>
