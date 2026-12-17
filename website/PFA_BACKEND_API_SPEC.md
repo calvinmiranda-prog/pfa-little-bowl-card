@@ -9,7 +9,7 @@
 
 Define the server-side contract for the PFA Little Bowl public forms, day-sponsorship calendar, flexible donations, payment verification, acknowledgements, reminders, communications and staff administration.
 
-This specification preserves the journeys documented in the Little Bowl migration specification. Existing values such as the ₹4,000 day-sponsorship amount and ₹100–₹25,000 suggested flexible-donation range are historical configuration references only; PFA must reconfirm them before launch.
+This specification preserves the journeys documented in the Little Bowl migration specification. Current working rules approved by the user are ₹4,000 per Sponsor-a-Day request and a flexible donation minimum of ₹100 with no maximum. PFA's final operational confirmation and approved public wording are still required before launch. The server must enforce these rules from trusted configuration, not browser-supplied amounts.
 
 ## 2. Non-negotiable security rules
 
@@ -117,7 +117,7 @@ Validated input fields:
 - `purpose`, `dedication_message` — optional, length-limited.
 - `communication_consents` — explicit choices only.
 
-Server validates amount limits from server-side configuration, stores a pending request and returns a safe public reference. Custom amounts must never bypass server-side validation.
+Server enforces the ₹100 minimum and no maximum from server-side configuration, stores a pending request and returns a safe public reference. Do not impose a ceiling or trust browser-supplied amounts; PFA must confirm final operational wording before launch.
 
 ### 4.5 Start online payment
 
