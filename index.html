@@ -1,25 +1,54 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#062306">
 <meta property="og:title" content="The Little Bowl Project | PFA Thiruvananthapuram">
-<meta property="og:description" content="Make your special day matter. Support a day of meals for animals in PFA's care.">
+<meta property="og:description" content="Make your special day matter. Sponsor one day of meals for animals in PFA's care.">
 <meta property="og:image" content="https://raw.githubusercontent.com/calvinmiranda-prog/pfa-little-bowl-card/render-migration-draft/Screenshot_20261127-222645~2.jpg">
 <title>The Little Bowl Project — People For Animals</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:12px;background:#062306;display:flex;justify-content:center}
-main{width:min(100%,760px)}.poster{position:relative;width:100%;line-height:0}.poster img{display:block;width:100%;height:auto}
-.hotspot{position:absolute;display:block;z-index:2;background:transparent;border:0;border-radius:8px}.hotspot:focus-visible{outline:3px solid #fff;outline-offset:3px}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px 40px;background:#062306;color:#173b20;font:16px/1.55 system-ui,sans-serif}
+main{width:min(100%,720px);margin:0 auto}
+.intro{color:#fff;text-align:center;padding:4px 8px 18px}
+h1{font-size:clamp(1.8rem,6vw,2.6rem);line-height:1.1;margin:0 0 10px}
+.intro p{margin:0 auto;max-width:560px;color:#e6f0df}
+.poster{position:relative;width:100%;line-height:0;background:#fff;border:3px solid #f4d33d;border-radius:10px;overflow:hidden}
+.poster img{display:block;width:100%;height:auto}
+.hotspot{position:absolute;display:block;z-index:2;background:transparent;border:0;border-radius:8px}
+.hotspot:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .sponsor{left:7%;top:58.5%;width:86%;height:9%}
 .qr{left:56%;top:71.5%;width:41%;height:27%}
 .sunfleurs{left:4%;top:84.5%;width:25%;height:13%}
-.sharebar{display:flex;justify-content:center;padding:14px}.sharebar button{border:1px solid #f4d33d;border-radius:24px;padding:12px 24px;background:#f4d33d;color:#123d19;font-weight:700;font-size:16px}
-</style></head><body><main><div class="poster">
+.actions{display:grid;gap:12px;max-width:520px;margin:20px auto 0;text-align:center}
+.cta{display:block;padding:17px 20px;border-radius:30px;background:#f4d33d;color:#123d19;text-decoration:none;font-size:1.15rem;font-weight:800;box-shadow:0 4px 0 #c69e13}
+.cta small{display:block;font-size:.82rem;font-weight:600}
+.share{border:1px solid #f4d33d;border-radius:24px;padding:12px 24px;background:transparent;color:#fff;font-weight:700;font-size:1rem}
+.foot{color:#dce8d7;text-align:center;font-size:.85rem;margin:18px 8px 0}
+</style>
+</head>
+<body>
+<main>
+<header class="intro">
+<h1>The Little Bowl Project</h1>
+<p>Make your special day matter. Help provide one day of meals for animals in the care of People For Animals, Thiruvananthapuram.</p>
+</header>
+<div class="poster">
 <img src="https://raw.githubusercontent.com/calvinmiranda-prog/pfa-little-bowl-card/render-migration-draft/Screenshot_20261127-222645~2.jpg" alt="The Little Bowl Project poster from People For Animals Thiruvananthapuram">
 <a class="hotspot sponsor" href="./sponsor-a-day.html" aria-label="Sponsor a Day"></a>
 <a class="hotspot qr" href="upi://pay?pa=pfatvm@sbi&pn=People%20For%20Animals%20Thiruvananthapuram&cu=INR&tn=Little%20Bowl%20Donation" aria-label="Donate using UPI"></a>
 <a class="hotspot sunfleurs" href="https://sunfleurs.com" target="_blank" rel="noopener" aria-label="Visit Sunfleurs"></a>
-</div><div class="sharebar"><button id="share" type="button">Share this poster</button></div></main>
+</div>
+<div class="actions">
+<a class="cta" href="./sponsor-a-day.html">SPONSOR A DAY <small>One day of meals · Suggested contribution ₹4,000</small></a>
+<button class="share" id="share" type="button">Share this project</button>
+</div>
+<p class="foot">An initiative by People For Animals, Thiruvananthapuram. Digital platform developed and supported by Sunfleurs.</p>
+</main>
 <script>
 document.getElementById('share').addEventListener('click',async()=>{const data={title:'The Little Bowl Project',text:"Make your special day matter. Support animals in PFA's care.",url:location.href};try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(location.href);alert('Link copied. Share it on WhatsApp.')}}catch(e){if(e.name!=='AbortError')alert('Copy this page address to share.')}});
-</script></body></html>
+</script>
+</body>
+</html>
