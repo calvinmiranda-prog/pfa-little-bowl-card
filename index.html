@@ -19,7 +19,9 @@ h1{font-size:clamp(1.8rem,6vw,2.6rem);line-height:1.1;margin:0 0 10px}
 .poster img{display:block;width:100%;height:auto}
 .hotspot{position:absolute;display:block;z-index:2;background:transparent;border:0;border-radius:8px}
 .hotspot:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.sponsor{left:7%;top:58.5%;width:86%;height:9%}
+.sponsor{left:6%;top:75.5%;width:43%;height:8%}
+.poster-share{left:6%;top:83.5%;width:43%;height:7%;cursor:pointer}
+.sunfleurs{left:5%;top:89%;width:36%;height:8%}
 .qr{left:56%;top:71.5%;width:41%;height:27%}
 .sunfleurs{left:4%;top:84.5%;width:25%;height:13%}
 .actions{display:grid;gap:12px;max-width:520px;margin:20px auto 0;text-align:center}
@@ -40,6 +42,7 @@ h1{font-size:clamp(1.8rem,6vw,2.6rem);line-height:1.1;margin:0 0 10px}
 <a class="hotspot sponsor" href="./sponsor-a-day.html" aria-label="Sponsor a Day"></a>
 <a class="hotspot qr" href="upi://pay?pa=pfatvm@sbi&pn=People%20For%20Animals%20Thiruvananthapuram&cu=INR&tn=Little%20Bowl%20Donation" aria-label="Donate using UPI"></a>
 <a class="hotspot sunfleurs" href="https://sunfleurs.com" target="_blank" rel="noopener" aria-label="Visit Sunfleurs"></a>
+<button class="hotspot poster-share" id="poster-share" type="button" aria-label="Share this project"></button>
 </div>
 <div class="actions">
 <a class="cta" href="./sponsor-a-day.html">SPONSOR A DAY <small>One day of meals · Suggested contribution ₹4,000</small></a>
@@ -48,7 +51,9 @@ h1{font-size:clamp(1.8rem,6vw,2.6rem);line-height:1.1;margin:0 0 10px}
 <p class="foot">An initiative by People For Animals, Thiruvananthapuram. Digital platform developed and supported by Sunfleurs.</p>
 </main>
 <script>
-document.getElementById('share').addEventListener('click',async()=>{const data={title:'The Little Bowl Project',text:"Make your special day matter. Support animals in PFA's care.",url:location.href};try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(location.href);alert('Link copied. Share it on WhatsApp.')}}catch(e){if(e.name!=='AbortError')alert('Copy this page address to share.')}});
+const shareProject=async()=>{const data={title:'The Little Bowl Project',text:"Make your special day matter. Support animals in PFA's care.",url:location.href};try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(location.href);alert('Link copied. Share it on WhatsApp.')}}catch(e){if(e.name!=='AbortError')alert('Copy this page address to share.')}};
+document.getElementById('share').addEventListener('click',shareProject);
+document.getElementById('poster-share').addEventListener('click',shareProject);
 </script>
 </body>
 </html>
