@@ -9,14 +9,17 @@
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:12px;background:#062306;display:flex;justify-content:center}
 main{width:min(100%,760px)}.poster{position:relative;width:100%;line-height:0}.poster img{display:block;width:100%;height:auto}
-.hotspot{position:absolute;display:block;z-index:2;background:transparent;border:0;border-radius:999px}.hotspot:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.more{left:5%;top:67.5%;width:41%;height:6%}.share{left:5%;top:73.5%;width:41%;height:5%}.sunfleurs{left:4%;top:78.5%;width:42%;height:10%}
-@media(min-width:600px){body{padding:20px}}
+.hotspot{position:absolute;display:block;z-index:2;background:transparent;border:0;border-radius:8px}.hotspot:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.sponsor{left:7%;top:58.5%;width:86%;height:9%}
+.qr{left:56%;top:71.5%;width:41%;height:27%}
+.sunfleurs{left:4%;top:84.5%;width:25%;height:13%}
+.sharebar{display:flex;justify-content:center;padding:14px}.sharebar button{border:1px solid #f4d33d;border-radius:24px;padding:12px 24px;background:#f4d33d;color:#123d19;font-weight:700;font-size:16px}
 </style></head><body><main><div class="poster">
 <img src="https://raw.githubusercontent.com/calvinmiranda-prog/pfa-little-bowl-card/render-migration-draft/Screenshot_20261127-222645~2.jpg" alt="The Little Bowl Project poster from People For Animals Thiruvananthapuram">
-<a class="hotspot more" href="./sponsor-a-day.html" aria-label="Click here to know more and sponsor a day"></a>
-<button class="hotspot share" id="share" type="button" aria-label="Share this poster"></button>
-<a class="hotspot sunfleurs" href="https://sunfleurs.com" target="_blank" rel="noopener" aria-label="Learn about Sunfleurs"></a>
-</div></main><script>
+<a class="hotspot sponsor" href="./sponsor-a-day.html" aria-label="Sponsor a Day"></a>
+<a class="hotspot qr" href="upi://pay?pa=pfatvm@sbi&pn=People%20For%20Animals%20Thiruvananthapuram&cu=INR&tn=Little%20Bowl%20Donation" aria-label="Donate using UPI"></a>
+<a class="hotspot sunfleurs" href="https://sunfleurs.com" target="_blank" rel="noopener" aria-label="Visit Sunfleurs"></a>
+</div><div class="sharebar"><button id="share" type="button">Share this poster</button></div></main>
+<script>
 document.getElementById('share').addEventListener('click',async()=>{const data={title:'The Little Bowl Project',text:"Make your special day matter. Support animals in PFA's care.",url:location.href};try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(location.href);alert('Link copied. Share it on WhatsApp.')}}catch(e){if(e.name!=='AbortError')alert('Copy this page address to share.')}});
 </script></body></html>
