@@ -50,7 +50,7 @@ export async function claimOrderAttempt({ pool, requestType, requestId, idempote
     const request = { requestType, requestId, amountPaise, currency };
     const sameKeyResult = await client.query(
       `SELECT id, request_type, request_id, amount_paise, currency, state,
-              provider_order_id, payment_transaction_id
+              provider_order_id, payment_transaction_id, provider_receipt
          FROM public.payment_order_attempts
         WHERE idempotency_key_hash = $1
         FOR UPDATE`,
@@ -77,8 +77,12 @@ export async function claimOrderAttempt({ pool, requestType, requestId, idempote
     if (decision.action !== "claim_new_attempt") {
       await client.query("COMMIT");
       inTransaction = false;
-      return { ...decision, paymentTransactionId: sameKeyResult.rows[0]?.payment_transaction_id
-        ?? activeResult.rows[0]?.payment_transaction_id };
+      return {
+        ...decision,
+        paymentTransactionId: sameKeyResult.rows[0]?.payment_transaction_id
+          ?? activeResult.rows[0]?.payment_transaction_id,
+        receipt: sameKeyResult.rows[0]?.provider_receipt ?? activeResult.rows[0]?.provider_receipt,
+      };
     }
 
     const transactionResult = await client.query(
