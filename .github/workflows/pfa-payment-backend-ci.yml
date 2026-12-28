@@ -53,6 +53,8 @@ jobs:
       - run: node --check src/razorpay-provider.js
       - name: Bootstrap disposable PostgreSQL fixture
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-bootstrap.sql
+      - name: Apply v4 review schema to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql
       - name: Apply additive order-attempt draft to disposable PostgreSQL
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql
       - run: npm test
