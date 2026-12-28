@@ -94,19 +94,40 @@ async function persistOrder({ pool, attempt, order }) {
 }
 
 async function markReconciliationRequired(pool, attemptId, errorCode = "provider_result_uncertain") {
-  await pool.query(
-    `UPDATE public.payment_order_attempts
-        SET state = 'reconciliation_required', last_error_code = $2, updated_at = now()
-      WHERE id = $1 AND state = 'creating'`,
-    [attemptId, String(errorCode).slice(0, 80)],
-  );
-  await pool.query(
-    `UPDATE public.payment_transactions
-        SET status = 'verification_required'
-      WHERE id = (SELECT payment_transaction_id FROM public.payment_order_attempts WHERE id = $1)
-        AND status = 'created'`,
-    [attemptId],
-  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const locked = await client.query(
+      `SELECT state, payment_transaction_id
+         FROM public.payment_order_attempts
+        WHERE id = $1 FOR UPDATE`,
+      [attemptId],
+    );
+    if (locked.rowCount !== 1 || locked.rows[0].state !== "creating") {
+      await client.query("COMMIT");
+      return;
+    }
+    await client.query(
+      `UPDATE public.payment_order_attempts
+          SET state = 'reconciliation_required', last_error_code = $2, updated_at = now()
+        WHERE id = $1 AND state = 'creating'`,
+      [attemptId, String(errorCode).slice(0, 80)],
+    );
+    // Preserve verified_paid and other terminal states. The attempt and
+    // ledger move together so a partial failure cannot split their statuses.
+    await client.query(
+      `UPDATE public.payment_transactions
+          SET status = 'verification_required'
+        WHERE id = $1 AND status = 'created'`,
+      [locked.rows[0].payment_transaction_id],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function createOrRecoverOrder({ pool, provider, attempt, freshClaim = false }) {
