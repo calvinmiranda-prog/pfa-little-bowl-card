@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createOrRecoverOrder, matchesAttempt } from "./provider-orders.js";
+
+const attempt = {
+  id: "attempt-1",
+  request_type: "sponsor_day",
+  request_id: "11111111-1111-4111-8111-111111111111",
+  payment_transaction_id: "22222222-2222-4222-8222-222222222222",
+  amount_paise: 250000,
+  currency: "INR",
+  provider_receipt: "pfa_receipt_123",
+  state: "creating",
+};
+const order = {
+  id: "order_test_1",
+  receipt: attempt.provider_receipt,
+  amount: 250000,
+  currency: "INR",
+  notes: {
+    pfa_payment_transaction_id: attempt.payment_transaction_id,
+    pfa_request_type: attempt.request_type,
+    pfa_request_id: attempt.request_id,
+  },
+};
+
+function fakePool({ currentState = "creating" } = {}) {
+  const log = [];
+  const client = {
+    async query(sql, params = []) {
+      log.push({ sql, params });
+      if (sql.includes("SELECT id, state, provider_order_id")) {
+        return { rowCount: 1, rows: [{
+          id: attempt.id, state: currentState, provider_order_id: null,
+          payment_transaction_id: attempt.payment_transaction_id,
+        }] };
+      }
+      if (sql.includes("UPDATE public.payment_order_attempts")) return { rowCount: 1, rows: [{ id: attempt.id }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() { log.push({ sql: "RELEASE" }); },
+  };
+  return {
+    log,
+    pool: {
+      async connect() { return client; },
+      async query(sql, params = []) { log.push({ sql, params }); return { rowCount: 1, rows: [] }; },
+    },
+  };
+}
+
+test("provider order must match receipt, amount, currency and PFA notes", () => {
+  assert.equal(matchesAttempt(order, attempt), true);
+  assert.equal(matchesAttempt({ ...order, amount: 100 }, attempt), false);
+  assert.equal(matchesAttempt({ ...order, receipt: "other" }, attempt), false);
+  assert.equal(matchesAttempt({ ...order, notes: {} }, attempt), false);
+});
+
+test("successful create persists provider order and marks attempt created", async () => {
+  const { pool, log } = fakePool();
+  let createCalls = 0;
+  const result = await createOrRecoverOrder({
+    pool,
+    provider: { async createOrder(payload) {
+      createCalls += 1;
+      assert.equal(payload.receipt, attempt.provider_receipt);
+      assert.equal(payload.amount, attempt.amount_paise);
+      return order;
+    } },
+    attempt,
+  });
+  assert.deepEqual(result, { action: "order_ready", orderId: "order_test_1" });
+  assert.equal(createCalls, 1);
+  assert.ok(log.some((entry) => entry.sql.includes("UPDATE public.payment_transactions")));
+  assert.ok(log.some((entry) => entry.sql.includes("UPDATE public.payment_order_attempts")));
+  assert.ok(log.some((entry) => entry.sql === "COMMIT"));
+});
+
+test("uncertain provider create is blocked and never creates a replacement", async () => {
+  const { pool, log } = fakePool();
+  let recoveryQueries = 0;
+  const result = await createOrRecoverOrder({
+    pool,
+    provider: {
+      async createOrder() { throw new Error("timeout"); },
+      async getOrdersByReceipt() { recoveryQueries += 1; return { items: [] }; },
+    },
+    attempt,
+  });
+  assert.deepEqual(result, { action: "reconciliation_required" });
+  assert.equal(recoveryQueries, 0);
+  assert.ok(log.some((entry) => entry.sql.includes("state = 'reconciliation_required'")));
+});
+
+test("reconciliation attaches exactly one matching order by saved receipt", async () => {
+  const { pool, log } = fakePool({ currentState: "reconciliation_required" });
+  const result = await createOrRecoverOrder({
+    pool,
+    provider: {
+      async createOrder() { assert.fail("must not create during recovery"); },
+      async getOrdersByReceipt(receipt) {
+        assert.equal(receipt, attempt.provider_receipt);
+        return { items: [order] };
+      },
+    },
+    attempt: { ...attempt, state: "reconciliation_required" },
+  });
+  assert.deepEqual(result, { action: "order_ready", orderId: "order_test_1" });
+  assert.ok(log.some((entry) => entry.sql.includes("UPDATE public.payment_order_attempts")));
+});
+
+test("zero, multiple or mismatched receipt results require manual reconciliation", async () => {
+  for (const items of [[], [order, order], [{ ...order, amount: 1 }]]) {
+    const { pool, log } = fakePool({ currentState: "reconciliation_required" });
+    const result = await createOrRecoverOrder({
+      pool,
+      provider: { async getOrdersByReceipt() { return { items }; } },
+      attempt: { ...attempt, state: "reconciliation_required" },
+    });
+    assert.deepEqual(result, { action: "manual_reconciliation_required" });
+    assert.equal(log.some((entry) => entry.sql.includes("UPDATE public.payment_order_attempts")), false);
+  }
+});
