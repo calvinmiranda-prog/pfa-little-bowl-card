@@ -127,7 +127,10 @@ app.post("/api/payments/orders", jsonParser, async (req, res, next) => {
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch {}
     if (transactionId) {
-      await pool.query("UPDATE public.payment_transactions SET status = 'failed' WHERE id = $1 AND status = 'created'", [transactionId]).catch(() => {});
+      // A network timeout or a failed DB write does not prove Razorpay failed
+      // to create the order. Preserve the attempt for reconciliation instead
+      // of recording a false terminal failure.
+      await pool.query("UPDATE public.payment_transactions SET status = 'verification_required' WHERE id = $1 AND status = 'created'", [transactionId]).catch(() => {});
     }
     next(error);
   } finally { client.release(); }
