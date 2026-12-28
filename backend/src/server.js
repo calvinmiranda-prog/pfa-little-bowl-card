@@ -3,7 +3,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import pg from "pg";
 import { z } from "zod";
-import { verifyCheckoutSignature, verifyWebhookSignature } from "./security.js";
+import { verifyCheckoutSignature, verifyWebhookSignature, canTransitionPaymentToVerifiedPaid } from "./security.js";
 
 const { Pool } = pg;
 const app = express();
@@ -191,7 +191,7 @@ app.post("/api/payments/webhook", requireConfig, express.raw({ type: "applicatio
       await client.query("COMMIT");
       return res.status(200).send("Payment already verified");
     }
-    if (!["created", "pending", "verification_required"].includes(tx.rows[0].status)) {
+    if (!canTransitionPaymentToVerifiedPaid(tx.rows[0].status)) {
       await client.query("UPDATE public.webhook_events SET processing_status = 'rejected', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
       await client.query("COMMIT");
       return res.status(200).send("Payment state does not permit verification; manual review required");
