@@ -1,0 +1,196 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { createApp, createRazorpayPaymentFetcher } from "./server.js";
+
+const ORIGIN = "https://littlebowl.pfa.sunfleurs.com";
+const CONFIG = {
+  PORT: 10000,
+  DATABASE_URL: "postgres://unused",
+  RAZORPAY_KEY_ID: "rzp_test_key",
+  RAZORPAY_KEY_SECRET: "checkout-secret",
+  RAZORPAY_WEBHOOK_SECRET: "webhook-secret",
+  PUBLIC_SITE_ORIGIN: ORIGIN,
+  PFA_ONLINE_MINIMUM_AMOUNT_PAISE: 10000,
+};
+const PAYMENT_TX_ID = "11111111-1111-4111-8111-111111111111";
+const ORDER_ID = "order_test123";
+const PAYMENT_ID = "pay_test123";
+const signature = createHmac("sha256", CONFIG.RAZORPAY_KEY_SECRET)
+  .update(ORDER_ID + "|" + PAYMENT_ID).digest("hex");
+
+async function withServer(app, run) {
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve, reject) => {
+    server.once("listening", resolve);
+    server.once("error", reject);
+  });
+  const address = server.address();
+  try { await run("http://127.0.0.1:" + address.port); }
+  finally { await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())); }
+}
+const noRateLimit = (_req, _res, next) => next();
+const fakePool = {
+  async query() {
+    return {
+      rowCount: 1,
+      rows: [{ id: PAYMENT_TX_ID, gateway_order_id: ORDER_ID, amount_paise: 250000, currency: "INR", status: "pending" }],
+    };
+  },
+};
+
+test("health endpoint is available without payment secrets and exposes no environment", async () => {
+  await withServer(createApp({ rateLimiter: noRateLimit }), async (base) => {
+    const response = await fetch(base + "/health");
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, service: "pfa-little-bowl-payments" });
+    assert.equal(response.headers.get("x-powered-by"), null);
+  });
+});
+
+test("payment routes fail closed when configuration or database is missing", async () => {
+  await withServer(createApp({ rateLimiter: noRateLimit }), async (base) => {
+    const response = await fetch(base + "/api/payments/orders", {
+      method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ requestType: "sponsor_day", requestId: PAYMENT_TX_ID }),
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "Payment service is not configured." });
+  });
+});
+
+test("browser payment endpoints reject foreign origins", async () => {
+  const app = createApp({ config: CONFIG, pool: fakePool, orderHandler: (_req, res) => res.json({ ok: true }), rateLimiter: noRateLimit });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/payments/orders", {
+      method: "POST", headers: { Origin: "https://attacker.example", "Content-Type": "application/json" }, body: "{}",
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "Origin not allowed." });
+    assert.equal(response.headers.get("access-control-allow-origin"), null);
+  });
+});
+
+test("allowed browser preflight returns the exact origin and required headers", async () => {
+  const app = createApp({ config: CONFIG, pool: fakePool, rateLimiter: noRateLimit });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/payments/orders", {
+      method: "OPTIONS",
+      headers: { Origin: ORIGIN, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,idempotency-key" },
+    });
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("access-control-allow-origin"), ORIGIN);
+    assert.equal(response.headers.get("access-control-allow-methods"), "POST, OPTIONS");
+    assert.match(response.headers.get("access-control-allow-headers"), /Idempotency-Key/i);
+  });
+});
+
+test("order route parses JSON and forwards the idempotency key to the handler", async () => {
+  let captured;
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    orderHandler(req, res) {
+      captured = { body: req.body, key: req.get("idempotency-key") };
+      res.status(201).json({ orderId: "order_created" });
+    },
+  });
+  await withServer(app, async (base) => {
+    const body = { requestType: "sponsor_day", requestId: PAYMENT_TX_ID };
+    const response = await fetch(base + "/api/payments/orders", {
+      method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json", "Idempotency-Key": "k".repeat(43) },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { orderId: "order_created" });
+    assert.deepEqual(captured, { body, key: "k".repeat(43) });
+  });
+});
+
+test("checkout verification validates signature, stored order, and captured provider amount", async () => {
+  let fetched = 0;
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    paymentFetcher: async () => { fetched += 1; return { order_id: ORDER_ID, amount: 250000, currency: "INR", status: "captured" }; },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/payments/verify", {
+      method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentTransactionId: PAYMENT_TX_ID, razorpay_order_id: ORDER_ID, razorpay_payment_id: PAYMENT_ID, razorpay_signature: signature }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).status, "signature_verified");
+    assert.equal(fetched, 1);
+  });
+});
+
+test("checkout verification rejects invalid signatures before provider lookup", async () => {
+  let fetched = 0;
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    paymentFetcher: async () => { fetched += 1; throw new Error("must not be called"); },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/payments/verify", {
+      method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentTransactionId: PAYMENT_TX_ID, razorpay_order_id: ORDER_ID, razorpay_payment_id: PAYMENT_ID, razorpay_signature: "0".repeat(64) }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(fetched, 0);
+  });
+});
+
+test("checkout verification does not report success for an uncaptured or mismatched provider payment", async () => {
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    paymentFetcher: async () => ({ order_id: ORDER_ID, amount: 250000, currency: "INR", status: "authorized" }),
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/payments/verify", {
+      method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentTransactionId: PAYMENT_TX_ID, razorpay_order_id: ORDER_ID, razorpay_payment_id: PAYMENT_ID, razorpay_signature: signature }),
+    });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).status, "verification_pending");
+  });
+});
+
+test("webhook route passes exact raw bytes and signature headers to processor", async () => {
+  const rawBody = Buffer.from('{ "event" : "order.paid", "value": 7 }');
+  let received;
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    webhookProcessor: async (args) => {
+      received = args;
+      return { status: 200, body: "Webhook processed" };
+    },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/payments/webhook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-razorpay-signature": "a".repeat(64), "x-razorpay-event-id": "evt_test" },
+      body: rawBody,
+    });
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "Webhook processed");
+    assert.deepEqual(received.rawBody, rawBody);
+    assert.equal(received.signature, "a".repeat(64));
+    assert.equal(received.eventId, "evt_test");
+    assert.equal(received.secret, CONFIG.RAZORPAY_WEBHOOK_SECRET);
+    assert.equal(received.pool, fakePool);
+  });
+});
+
+test("Razorpay payment fetcher encodes the payment ID and uses server-side Basic auth", async () => {
+  let request;
+  const fetchPayment = createRazorpayPaymentFetcher({
+    keyId: "rzp_test_key", keySecret: "secret",
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return { ok: true, json: async () => ({ id: "pay/a" }) };
+    },
+  });
+  const result = await fetchPayment("pay/a");
+  assert.deepEqual(result, { id: "pay/a" });
+  assert.equal(request.url, "https://api.razorpay.com/v1/payments/pay%2Fa");
+  assert.equal(request.options.headers.Authorization, "Basic " + Buffer.from("rzp_test_key:secret").toString("base64"));
+});
