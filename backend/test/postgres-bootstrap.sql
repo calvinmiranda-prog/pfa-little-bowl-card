@@ -1,25 +1,27 @@
--- Disposable CI-only fixture. Never run against a PFA/Supabase project.
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE SCHEMA IF NOT EXISTS private;
+-- Disposable CI-only Supabase compatibility fixture.
+-- Never run this bootstrap or its migrations against a PFA/Sunfleurs project.
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE SCHEMA IF NOT EXISTS auth;
 
-CREATE TABLE public.sponsor_day_requests (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  amount_paise bigint NOT NULL CHECK (amount_paise > 0),
-  currency text NOT NULL DEFAULT 'INR' CHECK (currency = 'INR')
+DO $roles$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
+END
+$roles$;
+
+CREATE TABLE auth.users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid()
 );
-CREATE TABLE public.flexible_donation_requests (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  amount_paise bigint NOT NULL CHECK (amount_paise > 0),
-  currency text NOT NULL DEFAULT 'INR' CHECK (currency = 'INR')
-);
-CREATE TABLE public.payment_transactions (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  sponsor_day_request_id uuid REFERENCES public.sponsor_day_requests(id),
-  flexible_donation_request_id uuid REFERENCES public.flexible_donation_requests(id),
-  amount_paise bigint NOT NULL CHECK (amount_paise > 0),
-  currency text NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
-  CONSTRAINT payment_exactly_one_request CHECK (
-    (sponsor_day_request_id IS NOT NULL)::integer +
-    (flexible_donation_request_id IS NOT NULL)::integer = 1
-  )
-);
+
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+$$;
