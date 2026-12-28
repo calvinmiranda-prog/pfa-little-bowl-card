@@ -215,6 +215,16 @@ app.post("/api/payments/webhook", requireConfig, express.raw({ type: "applicatio
     // are rejected so the webhook cannot bypass the approved transition graph.
     if (tx.rows[0].status === "verified_paid") {
       await client.query("UPDATE public.webhook_events SET processing_status = 'processed', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
+      // Repair a previously split ledger/attempt state if a prior version
+      // recorded the payment before completing its idempotency attempt.
+      await client.query(
+        `UPDATE public.payment_order_attempts
+            SET state = 'completed', reconciled_at = now(), updated_at = now()
+          WHERE payment_transaction_id = $1
+            AND provider_order_id = $2
+            AND state IN ('creating','created','reconciliation_required')`,
+        [tx.rows[0].id, order.id]
+      );
       await client.query("COMMIT");
       return res.status(200).send("Payment already verified");
     }
