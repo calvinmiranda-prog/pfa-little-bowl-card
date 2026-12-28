@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createPublicDonationRequest } from "./public-donation-writer.js";
+
+test("writer passes validated request, privacy evidence and consents to atomic DB function", async () => {
+  let call;
+  const pool = { async query(...args) {
+    call = args;
+    return { rowCount: 1, rows: [{ request_id: "d7a2b0b8-bf2c-4a82-a6f8-3a6c4e1c4f16" }] };
+  } };
+  const result = await createPublicDonationRequest({
+    pool, requestType: "sponsor_day",
+    submission: {
+      ok: true,
+      request: {
+        sponsorshipDate: "2027-01-10", donorName: "Test Donor",
+        dedicationCategory: "birthday", amountPaise: 250000, currency: "INR",
+        privacyNoticeAccepted: true, policyVersion: "policy-1",
+        privacyNoticeVersion: "privacy-1",
+      },
+      consentEvents: [{ purpose: "receipt", channel: "email", consented: true, wordingVersion: "receipt-v1", policyVersion: "policy-1" }],
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.match(call[0], /private\.pfa_create_public_donation_request/);
+  const payload = JSON.parse(call[1][0]);
+  assert.equal(payload.amountPaise, 250000);
+  assert.equal(payload.privacyNoticeAccepted, true);
+  assert.equal(payload.consentEvents[0].wordingVersion, "receipt-v1");
+});
+
+test("writer refuses unvalidated, non-INR or privacy-unacknowledged payloads", async () => {
+  let calls = 0;
+  const pool = { async query() { calls++; return { rowCount: 1, rows: [{ request_id: "x" }] }; } };
+  const invalid = await createPublicDonationRequest({
+    pool, requestType: "flexible_donation",
+    submission: { ok: true, request: { amountPaise: 10000, currency: "USD", privacyNoticeAccepted: true, policyVersion: "p", privacyNoticeVersion: "v" } },
+  });
+  assert.equal(invalid.ok, false);
+  assert.equal(calls, 0);
+});
