@@ -36,6 +36,7 @@ test("Sponsor-a-Day derives amount from policy and rejects client amount/currenc
   assert.equal(result.ok, true);
   assert.equal(result.request.amountPaise, 250000);
   assert.equal(result.request.currency, "INR");
+  assert.equal(result.request.privacyNoticeAccepted, true);
   assert.equal(buildSponsorDaySubmission({ ...base, amountPaise: 1 }, POLICY_RESOLVED).ok, false);
   assert.equal(buildSponsorDaySubmission({ ...base, currency: "USD" }, POLICY_RESOLVED).ok, false);
 });
@@ -50,6 +51,7 @@ test("Flexible donation enforces minimum, maximum and increment in paise", () =>
   const base = { donorName: "Test Donor", phone: "9999999999", privacyNoticeAccepted: true };
   assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 10000 }, POLICY_RESOLVED).ok, true);
   assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 10001 }, POLICY_RESOLVED).ok, false);
+  assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 10000 }, POLICY_RESOLVED).request.privacyNoticeAccepted, true);
   assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 1000001 }, POLICY_RESOLVED).ok, false);
 });
 
