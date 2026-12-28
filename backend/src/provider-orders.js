@@ -82,13 +82,13 @@ async function markReconciliationRequired(pool, attemptId, errorCode = "provider
   );
 }
 
-export async function createOrRecoverOrder({ pool, provider, attempt }) {
+export async function createOrRecoverOrder({ pool, provider, attempt, freshClaim = false }) {
   if (!attempt?.id || !attempt.provider_receipt || !attempt.payment_transaction_id) {
     throw new TypeError("A persisted order attempt is required.");
   }
 
   let order;
-  if (attempt.state === "creating") {
+  if (attempt.state === "creating" && freshClaim === true) {
     try {
       order = await provider.createOrder({
         amount: Number(attempt.amount_paise),
@@ -104,7 +104,17 @@ export async function createOrRecoverOrder({ pool, provider, attempt }) {
       await markReconciliationRequired(pool, attempt.id);
       return { action: "reconciliation_required" };
     }
-  } else if (attempt.state === "reconciliation_required") {
+  } else if (attempt.state === "creating" || attempt.state === "reconciliation_required") {
+    // A process may crash after the provider accepted the create request but
+    // before the DB was updated. A later request must never POST again.
+    if (attempt.state === "creating") {
+      await pool.query(
+        `UPDATE public.payment_order_attempts
+            SET state = 'reconciliation_required', updated_at = now()
+          WHERE id = $1 AND state = 'creating'`,
+        [attempt.id],
+      ).catch(() => {});
+    }
     let results;
     try {
       results = await provider.getOrdersByReceipt(attempt.provider_receipt);
