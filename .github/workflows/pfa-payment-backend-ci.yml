@@ -1,0 +1,34 @@
+name: PFA payment backend checks
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/pfa-payment-backend-ci.yml"
+  push:
+    branches:
+      - "razorpay-backend-prep"
+    paths:
+      - "backend/**"
+      - ".github/workflows/pfa-payment-backend-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node --check src/server.js
+      - run: node --check src/security.js
+      - run: npm test
