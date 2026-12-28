@@ -35,6 +35,9 @@ function fakePool({ currentState = "creating" } = {}) {
           payment_transaction_id: attempt.payment_transaction_id,
         }] };
       }
+      if (sql.includes("SELECT status, gateway_order_id")) {
+        return { rowCount: 1, rows: [{ status: "pending", gateway_order_id: null }] };
+      }
       if (sql.includes("UPDATE public.payment_order_attempts")) return { rowCount: 1, rows: [{ id: attempt.id }] };
       return { rowCount: 1, rows: [] };
     },
@@ -75,6 +78,33 @@ test("successful create persists provider order and marks attempt created", asyn
   assert.ok(log.some((entry) => entry.sql.includes("UPDATE public.payment_transactions")));
   assert.ok(log.some((entry) => entry.sql.includes("UPDATE public.payment_order_attempts")));
   assert.ok(log.some((entry) => entry.sql === "COMMIT"));
+});
+
+test("webhook-verified payment remains verified and completes the order attempt", async () => {
+  const { pool, log } = fakePool();
+  const originalConnect = pool.connect;
+  pool.connect = async () => {
+    const client = await originalConnect();
+    const originalQuery = client.query;
+    client.query = async (sql, params = []) => {
+      if (sql.includes("SELECT status, gateway_order_id")) {
+        log.push({ sql, params });
+        return { rowCount: 1, rows: [{ status: "verified_paid", gateway_order_id: order.id }] };
+      }
+      return originalQuery(sql, params);
+    };
+    return client;
+  };
+  const result = await createOrRecoverOrder({
+    pool,
+    provider: { async createOrder() { return order; } },
+    attempt,
+    freshClaim: true,
+  });
+  assert.deepEqual(result, { action: "already_completed", orderId: order.id });
+  assert.equal(log.some((entry) => entry.sql.includes("SET gateway_order_id = $1, status = 'pending'")), false);
+  assert.ok(log.some((entry) => entry.sql.includes("SET provider_order_id = $1, state = $2")));
+  assert.ok(log.some((entry) => entry.params?.[1] === "completed"));
 });
 
 test("uncertain provider create is blocked and never creates a replacement", async () => {
