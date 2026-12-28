@@ -279,14 +279,22 @@ test("HTTP order handler creates one provider order and reuses it on replay unde
       [requestId],
     );
 
-    const first = await invoke(idempotencyKey);
-    assert.equal(first.statusCode, 201);
-    assert.match(first.body.orderId, /^order_/);
-    assert.equal(first.body.reused, false);
+    // Two simultaneous HTTP requests with the same key must claim one
+    // durable attempt and make at most one provider create call.
+    const concurrentSameKey = await Promise.all([
+      invoke(idempotencyKey),
+      invoke(idempotencyKey),
+    ]);
+    assert.equal(concurrentSameKey.filter((res) => res.statusCode === 201).length, 1);
+    assert.ok(concurrentSameKey.every((res) => [200, 201, 202].includes(res.statusCode)));
+    assert.equal(providerCreates, 1);
+
+    const firstOrder = concurrentSameKey.find((res) => res.statusCode === 201).body.orderId;
+    assert.match(firstOrder, /^order_/);
 
     const replay = await invoke(idempotencyKey);
     assert.equal(replay.statusCode, 200);
-    assert.equal(replay.body.orderId, first.body.orderId);
+    assert.equal(replay.body.orderId, firstOrder);
     assert.equal(replay.body.reused, true);
     assert.equal(providerCreates, 1);
 
