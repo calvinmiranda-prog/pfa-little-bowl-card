@@ -8,6 +8,19 @@ The current route commits a `payment_transactions` row, calls Razorpay, and then
 
 A client retry can also arrive while the first request is still in flight. A database row lock around only the initial request lookup does not serialize the external provider call once the transaction is committed.
 
+## Provider-side recovery capability verified against Razorpay documentation
+
+Razorpay documents the `receipt` field as unique for an order. Creating another order with an already-used receipt is rejected as a duplicate request. The Orders API also supports fetching orders with a `receipt` query parameter. This gives the backend a documented recovery path after an uncertain create response:
+
+- Generate and persist one unique receipt before the first provider call.
+- Always reuse that same receipt for retries of the same logical attempt; never generate a new receipt merely because the HTTP response timed out.
+- If order creation returns an ambiguous result or a duplicate-receipt response, query `GET /v1/orders?receipt=<receipt>` using server credentials.
+- Accept a recovered order only if exactly one matching result is found and its receipt, amount, currency, and PFA transaction metadata all match the persisted attempt.
+- If no order is found, multiple results appear, or any field mismatches, keep the attempt blocked for reconciliation/manual review. Do not blindly create a replacement.
+- Verify the exact query response shape and behavior in Razorpay Test Mode before relying on it operationally.
+
+Razorpay's documentation also says each payment attempt needs its own order; a genuinely new attempt after a confirmed failed/expired attempt therefore needs a new receipt and order, subject to PFA's retry policy.
+
 ## Required behavior
 
 1. The browser supplies a cryptographically random idempotency key for one checkout attempt and reuses exactly that key for network retries. The key is not a payment credential.
