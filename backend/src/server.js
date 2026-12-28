@@ -19,7 +19,7 @@ const env = z.object({
   RAZORPAY_KEY_SECRET: z.string().min(1),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(1),
   PUBLIC_SITE_ORIGIN: z.string().url(),
-  PFA_ONLINE_MINIMUM_AMOUNT_PAISE: z.string().regex(/^[1-9]\\d*$/).transform(Number).optional(),
+  PFA_ONLINE_MINIMUM_AMOUNT_PAISE: z.string().regex(/^[1-9]\d*$/).transform(Number).optional(),
 }).safeParse(process.env);
 
 const pool = env.success ? new Pool({
