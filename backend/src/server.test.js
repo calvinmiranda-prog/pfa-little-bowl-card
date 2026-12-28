@@ -225,3 +225,94 @@ test("environment schema accepts integer paise policy and rejects malformed valu
   assert.equal(environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "15.5" }).success, false);
   assert.equal(environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "abc" }).success, false);
 });
+
+const TEST_DONATION_POLICY = {
+  version: "ci-policy-1",
+  privacyNoticeVersion: "ci-privacy-1",
+  effectiveAt: "2026-12-28T00:00:00.000Z",
+  expiresAt: "2027-12-28T00:00:00.000Z",
+  retentionScheduleId: "ci-retention-1",
+  retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
+  contactFields: { donorNameRequired: true, phone: "optional", email: "optional" },
+  consentRules: [{
+    purpose: "receipt", channel: "email", wordingVersion: "receipt-v1",
+    wording: "CI-only receipt wording.", required: false,
+  }],
+  sponsorDay: {
+    enabled: true, amountPaise: 250000, capacityPerDate: null,
+    allowedCategories: ["memorial", "birthday", "anniversary", "general"],
+    maxMessageLength: 300,
+  },
+  flexibleDonation: {
+    enabled: true, minimumPaise: 10000, maximumPaise: 1000000,
+    incrementPaise: 10000, maxPurposeLength: 200, maxMessageLength: 300,
+  },
+};
+
+test("public donation intake is disabled without an active approved policy", async () => {
+  const app = createApp({ config: CONFIG, pool: fakePool, rateLimiter: noRateLimit });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/donations/requests", {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
+        donorName: "Test", dedicationCategory: "general", privacyNoticeAccepted: true,
+      }),
+    });
+    assert.equal(response.status, 503);
+  });
+});
+
+test("public donation intake derives sponsor amount from policy and returns no donor data", async () => {
+  let captured;
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    donationPolicyRaw: JSON.stringify(TEST_DONATION_POLICY),
+    donationRequestWriter: async (args) => {
+      captured = args;
+      return { ok: true, requestId: "d7a2b0b8-bf2c-4a82-a6f8-3a6c4e1c4f16" };
+    },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/donations/requests", {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
+        donorName: "Test Donor", phone: "9999999999",
+        dedicationCategory: "birthday", privacyNoticeAccepted: true,
+      }),
+    });
+    assert.equal(response.status, 201);
+    const body = await response.json();
+    assert.deepEqual(body, {
+      requestId: "d7a2b0b8-bf2c-4a82-a6f8-3a6c4e1c4f16",
+      requestType: "sponsor_day", status: "pending",
+    });
+    assert.equal(JSON.stringify(body).includes("Test Donor"), false);
+    assert.equal(captured.submission.request.amountPaise, 250000);
+    assert.equal(captured.submission.request.policyVersion, "ci-policy-1");
+    assert.equal(captured.submission.request.privacyNoticeAccepted, true);
+  });
+});
+
+test("public donation intake rejects browser-supplied amount and currency", async () => {
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    donationPolicyRaw: JSON.stringify(TEST_DONATION_POLICY),
+    donationRequestWriter: async () => { throw new Error("writer must not run"); },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/donations/requests", {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
+        donorName: "Test Donor", dedicationCategory: "birthday",
+        privacyNoticeAccepted: true, amountPaise: 1, currency: "USD",
+      }),
+    });
+    assert.equal(response.status, 400);
+  });
+});
