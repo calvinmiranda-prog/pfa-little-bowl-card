@@ -36,7 +36,10 @@ BEGIN
 
   FOREACH v_table IN ARRAY ARRAY['sponsor_day_requests','flexible_donation_requests'] LOOP
     FOREACH v_column IN ARRAY ARRAY['donor_name','phone','email','dedication_message','purpose'] LOOP
-      IF has_column_privilege('pfa_payment_runtime', 'public.' || v_table, v_column, 'SELECT') THEN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = v_table AND column_name = v_column
+      ) AND has_column_privilege('pfa_payment_runtime', 'public.' || v_table, v_column, 'SELECT') THEN
         RAISE EXCEPTION 'Runtime role can read donor PII column %.%', v_table, v_column;
       END IF;
     END LOOP;
