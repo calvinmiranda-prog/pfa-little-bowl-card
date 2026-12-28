@@ -124,3 +124,19 @@ This exposed an important PostgreSQL privilege detail: `SELECT ... FOR SHARE` / 
 - Razorpay Test Mode integration and role-based DB tests remain outstanding.
 
 No SQL migration, role creation, grant, RLS policy, deployment, PR merge, DNS change, or live payment activation is authorised by this document.
+
+
+## 2026-12-29 CI validation update — provider order and webhook paths
+
+The disposable PostgreSQL 17 CI suite now passes the provider-order and webhook integration tests under the dedicated test-only `pfa_payment_runtime` role:
+- [Provider-order integration run](https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52387704785)
+- [Webhook permission and integration run](https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52388217505)
+
+The provider-order test exercises initial order persistence and stale-attempt recovery without a second provider create call. The webhook test verifies HMAC before database access, processes a valid `order.paid` event in one transaction, marks the ledger `verified_paid`, completes the linked order attempt, and acknowledges a duplicate event without applying a second transition.
+
+Important limits:
+- These tests use fictional records and a disposable PostgreSQL service.
+- CI-only grants and permissive row policies test the database mechanics; they are not an approved production access model.
+- No Razorpay Test Mode request was made; provider API behaviour and receipt-recovery pagination still need Test Mode validation.
+- No production Supabase migration, role/grant/policy change, backend deployment, public-page cutover, PR merge, or live payment activation occurred.
+- PFA approval of the business rules and staff/data access matrix remains outstanding.
