@@ -29,7 +29,7 @@ test("create order sends Basic Auth and exact persisted receipt payload", async 
   assert.deepEqual(JSON.parse(request.options.body), payload);
 });
 
-test("receipt lookup encodes receipt and requests bounded first page", async () => {
+test("receipt lookup encodes receipt and completes a short page", async () => {
   let url;
   const provider = createRazorpayProvider({
     keyId: "key",
@@ -48,14 +48,35 @@ test("receipt lookup encodes receipt and requests bounded first page", async () 
   assert.equal(result.items.length, 1);
 });
 
-test("receipt lookup marks a truncated page incomplete", async () => {
+test("receipt lookup marks a capped full-page scan incomplete", async () => {
   const provider = createRazorpayProvider({
     keyId: "key",
     keySecret: "secret",
-    fetchImpl: async () => response(200, { entity: "collection", count: 101, items: Array.from({ length: 100 }, (_, i) => ({ id: String(i) })) }),
+    fetchImpl: async () => response(200, { entity: "collection", count: 100, items: Array.from({ length: 100 }, (_, i) => ({ id: String(i) })) }),
   });
   const result = await provider.getOrdersByReceipt("pfa_receipt");
   assert.equal(result.incomplete, true);
+});
+
+test("receipt lookup paginates and aggregates results until a short page", async () => {
+  const requested = [];
+  const provider = createRazorpayProvider({
+    keyId: "key",
+    keySecret: "secret",
+    fetchImpl: async (url) => {
+      const parsed = new URL(url);
+      requested.push(parsed.searchParams.get("skip"));
+      const skip = Number(parsed.searchParams.get("skip"));
+      const items = skip === 0
+        ? Array.from({ length: 100 }, (_, i) => ({ id: String(i) }))
+        : [{ id: "last" }];
+      return response(200, { entity: "collection", count: items.length, items });
+    },
+  });
+  const result = await provider.getOrdersByReceipt("pfa_receipt");
+  assert.deepEqual(requested, ["0", "100"]);
+  assert.equal(result.incomplete, false);
+  assert.equal(result.items.length, 101);
 });
 
 test("provider errors expose only a generic message and safe code", async () => {
