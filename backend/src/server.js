@@ -183,15 +183,26 @@ app.post("/api/payments/webhook", requireConfig, express.raw({ type: "applicatio
       await client.query("COMMIT");
       return res.status(200).send("Payment event did not match an open PFA order");
     }
+    // A distinct event for an already-paid transaction is acknowledged
+    // without attempting a second ledger transition. Terminal/unknown states
+    // are rejected so the webhook cannot bypass the approved transition graph.
+    if (tx.rows[0].status === "verified_paid") {
+      await client.query("UPDATE public.webhook_events SET processing_status = 'processed', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
+      await client.query("COMMIT");
+      return res.status(200).send("Payment already verified");
+    }
+    if (!["created", "pending", "verification_required"].includes(tx.rows[0].status)) {
+      await client.query("UPDATE public.webhook_events SET processing_status = 'rejected', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
+      await client.query("COMMIT");
+      return res.status(200).send("Payment state does not permit verification; manual review required");
+    }
     // Mark the event processed within this same transaction first. The v4
     // payment integrity trigger requires a processed, signature-valid event.
     await client.query("UPDATE public.webhook_events SET processing_status = 'processed', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
-    if (tx.rows[0].status !== "verified_paid") {
-      await client.query(
-        "UPDATE public.payment_transactions SET gateway_payment_id = $1, gateway_event_id = $2, status = 'verified_paid', verification_source = 'gateway_webhook', verified_at = now() WHERE id = $3",
-        [payment.id, eventId, tx.rows[0].id]
-      );
-    }
+    await client.query(
+      "UPDATE public.payment_transactions SET gateway_payment_id = $1, gateway_event_id = $2, status = 'verified_paid', verification_source = 'gateway_webhook', verified_at = now() WHERE id = $3",
+      [payment.id, eventId, tx.rows[0].id]
+    );
     await client.query("COMMIT");
     return res.status(200).send("Webhook processed");
   } catch (error) {
