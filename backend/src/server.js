@@ -78,7 +78,10 @@ async function razorpay(path, body) {
   return payload;
 }
 
-app.get("/health", (_req, res) => res.json({ ok: true, service: "pfa-little-bowl-payments" }));\n\napp.use("/api/payments/orders", requireConfig, enforceBrowserOrigin);\napp.use("/api/payments/verify", requireConfig, enforceBrowserOrigin);
+app.get("/health", (_req, res) => res.json({ ok: true, service: "pfa-little-bowl-payments" }));
+
+app.use("/api/payments/orders", requireConfig, enforceBrowserOrigin);
+app.use("/api/payments/verify", requireConfig, enforceBrowserOrigin);
 
 app.post("/api/payments/orders", jsonParser, async (req, res, next) => {
   const parsed = orderSchema.safeParse(req.body);
