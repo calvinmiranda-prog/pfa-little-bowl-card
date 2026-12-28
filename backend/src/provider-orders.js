@@ -41,19 +41,44 @@ async function persistOrder({ pool, attempt, order }) {
       throw new Error("Attempt state does not permit provider order attachment.");
     }
 
-    await client.query(
-      `UPDATE public.payment_transactions
-          SET gateway_order_id = $1, status = 'pending'
-        WHERE id = $2 AND gateway = 'razorpay'
-          AND status IN ('created','verification_required','pending')`,
-      [order.id, current.payment_transaction_id],
+    // Lock the ledger row as well as the attempt. A webhook can verify the
+    // payment while the provider-order response is being persisted.
+    const payment = await client.query(
+      `SELECT status, gateway_order_id
+         FROM public.payment_transactions
+        WHERE id = $1 AND gateway = 'razorpay'
+        FOR UPDATE`,
+      [current.payment_transaction_id],
     );
+    if (payment.rowCount !== 1) throw new Error("Payment transaction disappeared during order attachment.");
+    const paymentStatus = payment.rows[0].status;
+    const alreadyVerified = paymentStatus === "verified_paid";
+
+    if (alreadyVerified) {
+      if (payment.rows[0].gateway_order_id !== order.id) {
+        throw new Error("Verified payment is linked to a different provider order.");
+      }
+    } else {
+      const ledgerUpdate = await client.query(
+        `UPDATE public.payment_transactions
+            SET gateway_order_id = $1, status = 'pending'
+          WHERE id = $2 AND gateway = 'razorpay'
+            AND status IN ('created','verification_required','pending')
+          RETURNING id`,
+        [order.id, current.payment_transaction_id],
+      );
+      if (ledgerUpdate.rowCount !== 1) {
+        throw new Error("Payment transaction is not in a state that permits order attachment.");
+      }
+    }
+
+    const nextState = alreadyVerified ? "completed" : "created";
     const updated = await client.query(
       `UPDATE public.payment_order_attempts
-          SET provider_order_id = $1, state = 'created', reconciled_at = now()
-        WHERE id = $2 AND state IN ('creating','reconciliation_required','created')
+          SET provider_order_id = $1, state = $2, reconciled_at = now()
+        WHERE id = $3 AND state IN ('creating','reconciliation_required','created')
         RETURNING id`,
-      [order.id, attempt.id],
+      [order.id, nextState, attempt.id],
     );
     if (updated.rowCount !== 1) throw new Error("Could not attach recovered provider order.");
     await client.query("COMMIT");
