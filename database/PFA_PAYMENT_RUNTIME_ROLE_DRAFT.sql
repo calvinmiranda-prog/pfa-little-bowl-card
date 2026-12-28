@@ -1,5 +1,5 @@
 -- PFA Little Bowl — dedicated payment runtime role and RLS policy candidate
--- STATUS: REVIEW DRAFT. CI validation pending; not approved for PFA production.
+-- STATUS: REVIEW DRAFT. Applied and validated in disposable PostgreSQL 17 CI, including the restricted-role payment flow and negative privilege checks. Still not approved for PFA production.
 -- Apply only after the v4 schema and payment_order_attempts schema.
 -- The role is NOLOGIN. Provision a separate LOGIN principal out-of-band and
 -- grant membership only after inspecting the deployment's connection model.
