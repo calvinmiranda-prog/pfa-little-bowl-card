@@ -15,16 +15,9 @@
 
 begin;
 
-do $role$
-begin
-  if not exists (select 1 from pg_catalog.pg_roles where rolname = 'pfa_payment_runtime') then
-    create role pfa_payment_runtime
-      nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
-  end if;
-end
-$role$;
-
-alter role pfa_payment_runtime
+-- Deliberately fail if this role already exists: reusing an existing role
+-- could preserve unknown column grants or memberships. Reconcile it manually.
+create role pfa_payment_runtime
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
 
 grant usage on schema public to pfa_payment_runtime;
