@@ -156,12 +156,14 @@ export async function createOrRecoverOrder({ pool, provider, attempt, freshClaim
     // A process may crash after the provider accepted the create request but
     // before the DB was updated. A later request must never POST again.
     if (attempt.state === "creating") {
-      await pool.query(
-        `UPDATE public.payment_order_attempts
-            SET state = 'reconciliation_required', updated_at = now()
-          WHERE id = $1 AND state = 'creating'`,
-        [attempt.id],
-      ).catch(() => {});
+      // Treat a stale in-flight create as uncertain in one transaction,
+      // including the ledger status. If that transaction fails, do not
+      // continue to provider lookup with an unrecorded state change.
+      try {
+        await markReconciliationRequired(pool, attempt.id, "stale_create_recovery");
+      } catch {
+        return { action: "reconciliation_required" };
+      }
     }
     let results;
     try {
