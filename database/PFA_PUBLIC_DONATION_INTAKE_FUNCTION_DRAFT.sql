@@ -75,15 +75,18 @@ begin
      or v_policy->>'retentionEffectiveAt' <> p_payload->>'retentionEffectiveAt' then
     raise exception 'No matching active PFA donation policy';
   end if;
-  if jsonb_typeof(v_policy->'contactFields') <> 'object'
-     or jsonb_typeof(v_policy->'consentRules') <> 'array'
-     or jsonb_typeof(v_policy->'sponsorDay') <> 'object'
-     or jsonb_typeof(v_policy->'flexibleDonation') <> 'object'
+  if coalesce(jsonb_typeof(v_policy->'contactFields'),'') <> 'object'
+     or coalesce(jsonb_typeof(v_policy->'consentRules'),'') <> 'array'
+     or coalesce(jsonb_typeof(v_policy->'sponsorDay'),'') <> 'object'
+     or coalesce(jsonb_typeof(v_policy->'flexibleDonation'),'') <> 'object'
      or nullif(v_policy->'sponsorDay'->>'amountPaise','') is null
      or nullif(v_policy->'sponsorDay'->>'maxMessageLength','') is null
+     or coalesce(jsonb_typeof(v_policy->'sponsorDay'->'allowedCategories'),'') <> 'array'
      or nullif(v_policy->'flexibleDonation'->>'minimumPaise','') is null
      or nullif(v_policy->'flexibleDonation'->>'maximumPaise','') is null
-     or nullif(v_policy->'flexibleDonation'->>'incrementPaise','') is null then
+     or nullif(v_policy->'flexibleDonation'->>'incrementPaise','') is null
+     or nullif(v_policy->'flexibleDonation'->>'maxPurposeLength','') is null
+     or nullif(v_policy->'flexibleDonation'->>'maxMessageLength','') is null then
     raise exception 'Active PFA donation policy is incomplete';
   end if;
 
