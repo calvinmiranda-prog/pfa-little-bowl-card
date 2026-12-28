@@ -1,15 +1,16 @@
 # PFA Razorpay order idempotency — implementation gate
 
-Status: engineering contract / draft. Not an executable migration and not approval to deploy.
+Status: implemented in the isolated backend branch and validated by disposable PostgreSQL CI. This is not approval to deploy or migrate PFA.
 
 ## Verified baseline
 
-- GitHub Actions run #48 passed on 2026-12-28.
-- The run installed backend dependencies, syntax-checked server.js, security.js and idempotency.js, then ran `npm test`.
-- The pure helper tests cover key validation/hash, same-key replay, request/amount mismatch, active-attempt exclusion, uncertain states and terminal states.
-- The current HTTP order route does not yet call the helper and does not yet use `payment_order_attempts`. Therefore these tests do not establish HTTP/database concurrency safety.
+- GitHub Actions push run #52403501588 and pull-request run #52403507423 passed on commit `1a2f8a1d14e938d45fa79db69fc698eab3a4008c`.
+- CI installs backend dependencies, syntax-checks the service modules, applies the review schema plus additive idempotency and restricted-role SQL to disposable PostgreSQL 17, asserts privilege boundaries, exercises the payment flow under `pfa_payment_runtime`, and runs `npm test`.
+- The HTTP order route calls `claimOrderAttempt` and `createOrRecoverOrder`; it requires an idempotency key, claims the ledger/attempt before the provider call, reuses a stored order on replay, and blocks uncertain provider outcomes for reconciliation.
+- PostgreSQL integration tests exercise same-key replay, different-key conflict, concurrent distinct-key claims, immutable attempt fields, restricted-role donor-PII denial and request-status trigger synchronization.
+- These are disposable-database tests. They do not establish compatibility with a live Supabase pooler/session mode or Razorpay Test Mode behavior.
 
-## Required order-creation transaction
+## Implemented order-creation transaction
 
 1. Require an `Idempotency-Key` header. Validate 32–128 URL-safe characters and store only SHA-256 digest bytes.
 2. Begin a PostgreSQL transaction and lock the selected donation request row with `FOR UPDATE`. Re-read amount and currency from the database; never accept either from the browser.
@@ -23,7 +24,7 @@ Status: engineering contract / draft. Not an executable migration and not approv
 6. Call Razorpay outside the DB transaction. Attach the returned order ID and move attempt to `created` in a short DB transaction.
 7. If the provider response is uncertain (timeout, connection reset, or DB write failure after provider success), move to `reconciliation_required` when possible. Never create a second receipt/order automatically.
 
-## Recovery requirements
+## Implemented recovery behavior
 
 - Query Razorpay orders by the persisted receipt.
 - Require exactly one matching order and validate receipt, amount, currency and PFA transaction/request metadata before attaching it.
@@ -38,18 +39,19 @@ Status: engineering contract / draft. Not an executable migration and not approv
 - If the payment/order mapping is missing or ambiguous, roll back event deduplication so provider retry remains possible, or persist a separately designed durable reconciliation queue.
 - Preserve the existing rule: checkout signature verification alone does not mark a donation paid; the verified webhook is authoritative.
 
-## Required tests before staging
+## Validation coverage and remaining staging tests
 
-- Same key / same request under concurrent HTTP requests creates exactly one attempt and one provider order.
-- Same key / different request or amount returns conflict.
-- Different keys / same request cannot create parallel active attempts.
-- Provider timeout after successful order creation recovers by receipt without creating a second order.
-- Provider timeout before order creation remains blocked until a safe provider-side reconciliation outcome.
-- Database failure after provider success is recoverable.
-- Duplicate webhook delivery produces one ledger transition and one completed attempt.
-- Wrong order receipt, amount, currency, transaction metadata, or ambiguous provider results never verify a donation.
-- RLS and grants tested using the intended dedicated non-superuser, non-BYPASSRLS database identity.
+- **Covered in CI:** same-key replay and database-level concurrent distinct-key claims; different-key active-attempt conflict; immutable request/amount/receipt fields; restricted role cannot read donor PII or alter financial terms; payment and webhook ledger transitions under the NOLOGIN runtime role.
+- **Covered by isolated unit/integration tests:** provider receipt matching, uncertain create outcomes, duplicate webhook delivery, amount/currency mismatch, terminal-state protection and raw-body signature verification.
+- **Still required in staging:** concurrent HTTP requests against the actual connection pool; real Razorpay Test Mode timeout/retry and receipt lookup behavior; failure injection after provider success; Test Mode webhook retries and duplicate delivery; Supabase session/pooler effective-role verification; operational reconciliation and alerting.
 
 ## Explicit non-goals until approved
 
 No migration execution, database role/grant/policy changes, Razorpay credentials, staging payment, production deployment, public DNS change, PR merge, or live payment activation.
+
+
+## Explicit release blockers
+
+- Public donation-request creation and opaque public status-reference endpoints are not implemented. They depend on PFA-approved donor fields, privacy notice, consent, retention and amount/date rules.
+- Sponsor-a-Day price, flexible-donation minimum/maximum/increment, and date capacity rules remain unset. The helper validators fail closed but are not yet connected to a public request-creation route.
+- No PFA production migration, database login, Render deployment, Razorpay credentials, Test Mode transaction, webhook configuration, DNS/site change, PR merge or live checkout activation has occurred.
