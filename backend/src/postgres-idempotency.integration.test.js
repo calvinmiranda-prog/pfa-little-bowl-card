@@ -360,6 +360,15 @@ test("public donation writer inserts request, consent and privacy evidence atomi
          active = true`,
       ["ci-policy-1", JSON.stringify(policyDocument)],
     );
+    const policyCheck = await pool.query(
+      "SELECT policy_version, active, effective_at <= now() AS effective, expires_at > now() AS unexpired, policy_document->>'version' AS document_version, policy_document->>'privacyNoticeVersion' AS privacy_version, policy_document->>'retentionScheduleId' AS retention_id, policy_document->>'retentionEffectiveAt' AS retention_at FROM private.pfa_donation_policy_versions WHERE policy_version = $1",
+      ["ci-policy-1"],
+    );
+    assert.deepEqual(policyCheck.rows[0], {
+      policy_version: "ci-policy-1", active: true, effective: true, unexpired: true,
+      document_version: "ci-policy-1", privacy_version: "ci-privacy-1",
+      retention_id: "ci-retention-1", retention_at: "2026-12-28T00:00:00.000Z",
+    });
     const created = await createPublicDonationRequest({
       pool: runtimePool,
       requestType: "sponsor_day",
