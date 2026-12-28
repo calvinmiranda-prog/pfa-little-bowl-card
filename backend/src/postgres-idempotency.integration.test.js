@@ -308,3 +308,81 @@ test("HTTP order handler creates one provider order and reuses it on replay unde
     await pool.end();
   }
 });
+
+test("public donation writer inserts request, consent and privacy evidence atomically under restricted runtime role", {
+  skip: !databaseUrl,
+}, async () => {
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const runtimePool = {
+    async query(...args) {
+      const client = await pool.connect();
+      try {
+        await client.query("SET ROLE pfa_payment_runtime");
+        return await client.query(...args);
+      } finally {
+        await client.query("RESET ROLE").catch(() => {});
+        client.release();
+      }
+    },
+  };
+  const { createPublicDonationRequest } = await import("./public-donation-writer.js");
+  let requestId;
+  try {
+    const created = await createPublicDonationRequest({
+      pool: runtimePool,
+      requestType: "sponsor_day",
+      submission: {
+        ok: true,
+        request: {
+          sponsorshipDate: "2027-01-10",
+          donorName: "CI Public Intake Donor",
+          phone: "9999999999",
+          dedicationCategory: "birthday",
+          amountPaise: 250000,
+          currency: "INR",
+          privacyNoticeAccepted: true,
+          policyVersion: "ci-policy-1",
+          privacyNoticeVersion: "ci-privacy-1",
+        },
+        consentEvents: [{
+          purpose: "receipt",
+          channel: "email",
+          consented: true,
+          wordingVersion: "ci-receipt-v1",
+          policyVersion: "ci-policy-1",
+        }],
+      },
+    });
+    assert.equal(created.ok, true);
+    requestId = created.requestId;
+    const stored = await pool.query(
+      "SELECT amount_paise, currency, privacy_notice_version, privacy_notice_accepted_at FROM public.sponsor_day_requests WHERE id = $1",
+      [requestId],
+    );
+    assert.equal(Number(stored.rows[0].amount_paise), 250000);
+    assert.equal(stored.rows[0].currency, "INR");
+    assert.equal(stored.rows[0].privacy_notice_version, "ci-privacy-1");
+    assert.ok(stored.rows[0].privacy_notice_accepted_at);
+    const consent = await pool.query(
+      "SELECT purpose, channel, consented, policy_version, wording_version FROM public.communication_consents WHERE sponsor_day_request_id = $1",
+      [requestId],
+    );
+    assert.deepEqual(consent.rows[0], {
+      purpose: "receipt", channel: "email", consented: true,
+      policy_version: "ci-policy-1", wording_version: "ci-receipt-v1",
+    });
+    const audit = await pool.query(
+      "SELECT action, entity_type, after_snapshot FROM public.admin_audit_log WHERE entity_id = $1",
+      [requestId],
+    );
+    assert.equal(audit.rows[0].action, "public_donation_request_created");
+    assert.equal(audit.rows[0].after_snapshot.privacy_notice_version, "ci-privacy-1");
+  } finally {
+    if (requestId) {
+      await pool.query("DELETE FROM public.communication_consents WHERE sponsor_day_request_id = $1", [requestId]).catch(() => {});
+      await pool.query("DELETE FROM public.admin_audit_log WHERE entity_id = $1", [requestId]).catch(() => {});
+      await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [requestId]).catch(() => {});
+    }
+    await pool.end();
+  }
+});
