@@ -44,6 +44,8 @@ test("order handler maps a new durable claim to a provider order response", asyn
       return { async query(sql) {
         calls.push(sql);
         if (sql.includes("FROM public.sponsor_day_requests")) return { rowCount: 1, rows: [{ id: "req", amount_paise: 250000, currency: "INR" }] };
+        if (sql.includes("SELECT id, state, provider_order_id")) return { rowCount: 1, rows: [{ id: "attempt", state: "creating", provider_order_id: null, payment_transaction_id: "pay-tx" }] };
+        if (sql.includes("SELECT status, gateway_order_id")) return { rowCount: 1, rows: [{ status: "pending", gateway_order_id: null }] };
         if (sql.includes("INSERT INTO public.payment_order_attempts")) return { rowCount: 1, rows: [{ id: "attempt", provider_receipt: "pfa_receipt", state: "creating" }] };
         if (sql.includes("idempotency_key_hash")) return { rowCount: 0, rows: [] };
         if (sql.includes("state IN")) return { rowCount: 0, rows: [] };
