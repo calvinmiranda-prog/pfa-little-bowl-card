@@ -13,6 +13,7 @@ on:
     paths:
       - "backend/**"
       - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
+      - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
 
 permissions:
