@@ -78,6 +78,7 @@ export function buildSponsorDaySubmission(input, policy) {
       amountPaise: policy.sponsorDay.amountPaise,
       currency: "INR",
       policyVersion: policy.version,
+      privacyNoticeAccepted: true,
       privacyNoticeVersion: policy.privacyNoticeVersion,
     },
     consentEvents: consent.events,
