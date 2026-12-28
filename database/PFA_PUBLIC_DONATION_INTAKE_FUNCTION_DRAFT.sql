@@ -3,6 +3,20 @@
 -- function. Do not apply to the live PFA project until formally reviewed.
 begin;
 
+-- Trusted policy snapshots are installed only by an authorised PFA migration/
+-- administration process. The payment runtime role receives no table access.
+create table if not exists private.pfa_donation_policy_versions (
+  policy_version text primary key,
+  policy_document jsonb not null,
+  effective_at timestamptz not null,
+  expires_at timestamptz not null,
+  active boolean not null default false,
+  created_at timestamptz not null default now(),
+  constraint pfa_donation_policy_document_object check (jsonb_typeof(policy_document) = 'object'),
+  constraint pfa_donation_policy_window check (expires_at > effective_at)
+);
+revoke all on table private.pfa_donation_policy_versions from public, anon, authenticated, pfa_payment_runtime;
+
 alter table public.sponsor_day_requests
   add column if not exists privacy_notice_version text,
   add column if not exists privacy_notice_accepted_at timestamptz;
@@ -25,6 +39,10 @@ declare
   v_privacy_version text;
   v_amount bigint;
   v_consent jsonb;
+  v_policy jsonb;
+  v_phone text;
+  v_email text;
+  v_message text;
 begin
   if jsonb_typeof(p_payload) <> 'object'
      or coalesce(p_payload->>'privacyNoticeAccepted','false') <> 'true'
@@ -43,6 +61,93 @@ begin
     raise exception 'Invalid donation amount';
   end if;
 
+  select policy_document into v_policy
+  from private.pfa_donation_policy_versions
+  where policy_version = v_policy_version
+    and active = true
+    and effective_at <= now()
+    and expires_at > now()
+  for share;
+  if v_policy is null
+     or v_policy->>'version' <> v_policy_version
+     or v_policy->>'privacyNoticeVersion' <> v_privacy_version
+     or v_policy->>'retentionScheduleId' <> p_payload->>'retentionScheduleId'
+     or v_policy->>'retentionEffectiveAt' <> p_payload->>'retentionEffectiveAt' then
+    raise exception 'No matching active PFA donation policy';
+  end if;
+
+  v_phone := nullif(p_payload->>'phone','');
+  v_email := nullif(p_payload->>'email','');
+  if nullif(trim(p_payload->>'donorName'),'') is null then
+    raise exception 'Donor name is required';
+  end if;
+  if v_policy->'contactFields'->>'phone' = 'required' and v_phone is null then
+    raise exception 'Phone number is required';
+  end if;
+  if v_policy->'contactFields'->>'email' = 'required' and v_email is null then
+    raise exception 'Email address is required';
+  end if;
+  if v_policy->'contactFields'->>'phone' = 'not_collected' and v_phone is not null then
+    raise exception 'Phone number is not permitted by policy';
+  end if;
+  if v_policy->'contactFields'->>'email' = 'not_collected' and v_email is not null then
+    raise exception 'Email address is not permitted by policy';
+  end if;
+
+  v_message := nullif(p_payload->>'dedicationMessage','');
+  if v_request_type = 'sponsor_day' then
+    if v_amount <> (v_policy->'sponsorDay'->>'amountPaise')::bigint
+       or coalesce((v_policy->'sponsorDay'->>'enabled')::boolean, false) is not true
+       or not (v_policy->'sponsorDay'->'allowedCategories' ? (p_payload->>'dedicationCategory'))
+       or length(coalesce(v_message,'')) > (v_policy->'sponsorDay'->>'maxMessageLength')::integer then
+      raise exception 'Sponsor-a-Day request does not match active policy';
+    end if;
+  elsif v_request_type = 'flexible_donation' then
+    if coalesce((v_policy->'flexibleDonation'->>'enabled')::boolean, false) is not true
+       or v_amount < (v_policy->'flexibleDonation'->>'minimumPaise')::bigint
+       or v_amount > (v_policy->'flexibleDonation'->>'maximumPaise')::bigint
+       or mod(v_amount - (v_policy->'flexibleDonation'->>'minimumPaise')::bigint,
+              (v_policy->'flexibleDonation'->>'incrementPaise')::bigint) <> 0
+       or length(coalesce(p_payload->>'purpose','')) > (v_policy->'flexibleDonation'->>'maxPurposeLength')::integer
+       or length(coalesce(v_message,'')) > (v_policy->'flexibleDonation'->>'maxMessageLength')::integer then
+      raise exception 'Flexible donation does not match active policy';
+    end if;
+  else
+    raise exception 'Unsupported donation request type';
+  end if;
+
+  if jsonb_typeof(coalesce(p_payload->'consentEvents','[]'::jsonb)) <> 'array' then
+    raise exception 'Invalid consent events';
+  end if;
+  for v_consent in
+    select value from jsonb_array_elements(coalesce(p_payload->'consentEvents','[]'::jsonb))
+  loop
+    if v_consent->>'policyVersion' <> v_policy_version
+       or not exists (
+         select 1 from jsonb_array_elements(v_policy->'consentRules') rule
+         where rule->>'purpose' = v_consent->>'purpose'
+           and rule->>'channel' = v_consent->>'channel'
+           and rule->>'wordingVersion' = v_consent->>'wordingVersion'
+       ) then
+      raise exception 'Consent event is not approved by active policy';
+    end if;
+  end loop;
+  if exists (
+    select 1
+    from jsonb_array_elements(v_policy->'consentRules') rule
+    where coalesce((rule->>'required')::boolean, false)
+      and not exists (
+        select 1
+        from jsonb_array_elements(coalesce(p_payload->'consentEvents','[]'::jsonb)) event
+        where event->>'purpose' = rule->>'purpose'
+          and event->>'channel' = rule->>'channel'
+          and event->>'wordingVersion' = rule->>'wordingVersion'
+          and event->>'consented' = 'true'
+      )
+  ) then
+    raise exception 'Required consent missing';
+  end if;
+
   if v_request_type = 'sponsor_day' then
     insert into public.sponsor_day_requests (
       sponsorship_date, donor_name, phone, email, dedication_category,
@@ -50,8 +155,8 @@ begin
       privacy_notice_version, privacy_notice_accepted_at
     ) values (
       (p_payload->>'sponsorshipDate')::date,
-      p_payload->>'donorName', nullif(p_payload->>'phone',''),
-      nullif(p_payload->>'email',''), p_payload->>'dedicationCategory',
+      p_payload->>'donorName', v_phone,
+      v_email, p_payload->>'dedicationCategory',
       nullif(p_payload->>'dedicationMessage',''), v_amount, 'INR',
       v_privacy_version, now()
     ) returning id into v_request_id;
@@ -60,13 +165,11 @@ begin
       donor_name, phone, email, amount_paise, currency, purpose,
       dedication_message, privacy_notice_version, privacy_notice_accepted_at
     ) values (
-      p_payload->>'donorName', nullif(p_payload->>'phone',''),
-      nullif(p_payload->>'email',''), v_amount, 'INR',
+      p_payload->>'donorName', v_phone,
+      v_email, v_amount, 'INR',
       nullif(p_payload->>'purpose',''), nullif(p_payload->>'dedicationMessage',''),
       v_privacy_version, now()
     ) returning id into v_request_id;
-  else
-    raise exception 'Unsupported donation request type';
   end if;
 
   for v_consent in select value from jsonb_array_elements(coalesce(p_payload->'consentEvents','[]'::jsonb))
