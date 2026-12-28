@@ -79,8 +79,9 @@ export function buildSponsorDaySubmission(input, policy) {
       currency: "INR",
       policyVersion: policy.version,
       privacyNoticeAccepted: true,
-      privacyNoticeAccepted: true,
       privacyNoticeVersion: policy.privacyNoticeVersion,
+      retentionScheduleId: policy.retentionScheduleId,
+      retentionEffectiveAt: policy.retentionEffectiveAt,
     },
     consentEvents: consent.events,
   };
@@ -117,6 +118,8 @@ export function buildFlexibleDonationSubmission(input, policy) {
       policyVersion: policy.version,
       privacyNoticeAccepted: true,
       privacyNoticeVersion: policy.privacyNoticeVersion,
+      retentionScheduleId: policy.retentionScheduleId,
+      retentionEffectiveAt: policy.retentionEffectiveAt,
     },
     consentEvents: consent.events,
   };
