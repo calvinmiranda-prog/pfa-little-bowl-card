@@ -83,12 +83,8 @@ BEGIN
 END
 $$;
 
--- Validate the persisted status through the only request column exposed to
--- the runtime identity, then reset role for owner-side assertions/cleanup.
-SELECT payment_status
-  FROM public.sponsor_day_requests
- WHERE id = '11111111-1111-4111-8111-111111111111';
-
+-- The runtime identity intentionally cannot read the request's payment_status
+-- summary. Reset role; the database owner verifies the trigger result below.
 RESET ROLE;
 
 DO $$
