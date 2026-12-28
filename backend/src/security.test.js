@@ -11,6 +11,7 @@ test("checkout signature accepts exact order/payment pair", () => {
   assert.equal(verifyCheckoutSignature({ orderId, paymentId, signature, secret }), true);
   assert.equal(verifyCheckoutSignature({ orderId: "order_other", paymentId, signature, secret }), false);
   assert.equal(verifyCheckoutSignature({ orderId, paymentId, signature: signature.toUpperCase(), secret }), true);
+  assert.equal(verifyCheckoutSignature({ orderId, paymentId, signature: signature + "zz", secret }), false);
 });
 
 test("webhook signature checks the exact raw request bytes", () => {
@@ -18,6 +19,8 @@ test("webhook signature checks the exact raw request bytes", () => {
   const raw = Buffer.from('{"event":"order.paid"}');
   const signature = createHmac("sha256", secret).update(raw).digest("hex");
   assert.equal(verifyWebhookSignature(raw, signature, secret), true);
+  assert.equal(verifyWebhookSignature(raw, signature + "zz", secret), false);
+  assert.equal(verifyWebhookSignature(raw, " " + signature, secret), false);
   assert.equal(verifyWebhookSignature(Buffer.from('{"event": "order.paid"}'), signature, secret), false);
 });
 
