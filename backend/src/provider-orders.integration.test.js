@@ -23,6 +23,7 @@ test("provider order persistence and recovery work under restricted runtime role
     },
   };
   const requestId = randomUUID();
+  const staleRequestId = randomUUID();
   const paymentId = randomUUID();
   const attemptId = randomUUID();
   const receipt = "pfa_" + randomUUID().replaceAll("-", "");
@@ -34,7 +35,7 @@ test("provider order persistence and recovery work under restricted runtime role
     provider_receipt: receipt,
     payment_transaction_id: paymentId,
     request_type: "sponsor_day",
-    request_id: requestId,
+    request_id: staleRequestId,
     amount_paise: 125000,
     currency: "INR",
   };
@@ -94,15 +95,19 @@ test("provider order persistence and recovery work under restricted runtime role
     const stalePaymentId = randomUUID();
     const staleReceipt = "pfa_" + randomUUID().replaceAll("-", "");
     await admin.query(
+      "INSERT INTO public.sponsor_day_requests (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency) VALUES ($1, CURRENT_DATE, 'CI Stale Test', 'general', 125000, 'INR')",
+      [staleRequestId],
+    );
+    await admin.query(
       "INSERT INTO public.payment_transactions (id, sponsor_day_request_id, gateway, amount_paise, currency, status, payment_method) VALUES ($1, $2, 'razorpay', 125000, 'INR', 'created', 'online')",
-      [stalePaymentId, requestId],
+      [stalePaymentId, staleRequestId],
     );
     await admin.query(
       `INSERT INTO public.payment_order_attempts
        (id, request_type, request_id, idempotency_key_hash, payment_transaction_id,
         amount_paise, currency, provider_receipt, state)
        VALUES ($1, 'sponsor_day', $2, $3, $4, 125000, 'INR', $5, 'creating')`,
-      [staleAttemptId, requestId, createHash("sha256").update(randomUUID()).digest(), stalePaymentId, staleReceipt],
+      [staleAttemptId, staleRequestId, createHash("sha256").update(randomUUID()).digest(), stalePaymentId, staleReceipt],
     );
     let createCalls = 0;
     let lookupCalls = 0;
@@ -134,9 +139,9 @@ test("provider order persistence and recovery work under restricted runtime role
       status: "verification_required",
     });
   } finally {
-    await admin.query("DELETE FROM public.payment_order_attempts WHERE request_id = $1", [requestId]).catch(() => {});
-    await admin.query("DELETE FROM public.payment_transactions WHERE sponsor_day_request_id = $1", [requestId]).catch(() => {});
-    await admin.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [requestId]).catch(() => {});
+    await admin.query("DELETE FROM public.payment_order_attempts WHERE request_id IN ($1, $2)", [requestId, staleRequestId]).catch(() => {});
+    await admin.query("DELETE FROM public.payment_transactions WHERE sponsor_day_request_id IN ($1, $2)", [requestId, staleRequestId]).catch(() => {});
+    await admin.query("DELETE FROM public.sponsor_day_requests WHERE id IN ($1, $2)", [requestId, staleRequestId]).catch(() => {});
     await admin.end();
   }
 });
