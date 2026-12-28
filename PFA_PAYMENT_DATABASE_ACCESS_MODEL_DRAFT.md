@@ -61,6 +61,20 @@ Run the complete transaction tests using the exact proposed dedicated runtime ro
 
 Do not solve these blockers by granting broad access to `service_role`, using `postgres` as the runtime login, disabling RLS, or making trigger functions SECURITY DEFINER without a separate least-privilege ownership review.
 
+
+## Disposable PostgreSQL 17 validation update (2026-12-29)
+
+The exact v4 review SQL and the additive order-attempt SQL were copied to this isolated preparation branch with their review-only/draft warnings preserved. GitHub Actions now starts a fresh PostgreSQL 17 service for each CI run, creates only a minimal Supabase-compatible `auth` fixture and roles, then applies both SQL files in order.
+
+Latest successful run:
+- [PostgreSQL integration CI](https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52386203056)
+- The full v4 schema parsed and executed in the disposable database.
+- The additive `payment_order_attempts` draft parsed and executed after v4.
+- Integration checks exercised request/payment linkage, amount and identity immutability, invalid completion without a provider order ID, uniqueness, valid `creating -> created -> completed` progression, and RLS enabled on the attempts table.
+- The fixture created a `pfa_payment_runtime` role with `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, and `NOBYPASSRLS`; the test confirmed those attributes and confirmed that the role cannot read donor fields under the current deny-by-default grants.
+
+**Scope limitation:** this is a syntax/schema and deny-by-default role check, not proof that the restricted role can perform the real order/webhook workflow. The current SQL intentionally grants it no payment-table privileges or RLS policies. The v4 and idempotency triggers' invoker-rights side effects have not yet been validated under a working least-privilege runtime permission set. Do not infer production readiness from this CI pass.
+
 ## Required tests before any migration
 
 1. Connect using the proposed backend login and prove it is not superuser, not a role creator, not database creator, and not BYPASSRLS.
