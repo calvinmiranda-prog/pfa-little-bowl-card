@@ -10,6 +10,7 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
 }, async () => {
   const pool = new pg.Pool({ connectionString: databaseUrl });
   const sponsorRequestId = randomUUID();
+  const claimRequestId = randomUUID();
   const paymentId = randomUUID();
   const attemptId = randomUUID();
   const keyHash = createHash("sha256").update(randomUUID()).digest();
@@ -121,7 +122,6 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
       roleClient.release();
     }
 
-    const claimRequestId = randomUUID();
     await pool.query(
       "INSERT INTO public.sponsor_day_requests (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency) VALUES ($1, CURRENT_DATE, 'Runtime Test Donor', 'general', 125000, 'INR')",
       [claimRequestId],
