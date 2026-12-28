@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import pg from "pg";
+import { randomUUID, createHash } from "node:crypto";
+import { createOrRecoverOrder } from "./provider-orders.js";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+test("provider order persistence and recovery work under restricted runtime role", {
+  skip: !databaseUrl,
+}, async () => {
+  const admin = new pg.Pool({ connectionString: databaseUrl });
+  const runtime = {
+    async connect() {
+      const client = await admin.connect();
+      await client.query("SET ROLE pfa_payment_runtime");
+      return {
+        query: (...args) => client.query(...args),
+        release: async () => {
+          await client.query("RESET ROLE");
+          client.release();
+        },
+      };
+    },
+  };
+  const requestId = randomUUID();
+  const paymentId = randomUUID();
+  const attemptId = randomUUID();
+  const receipt = "pfa_" + randomUUID().replaceAll("-", "");
+  const keyHash = createHash("sha256").update(randomUUID()).digest();
+  const orderId = "order_" + randomUUID().replaceAll("-", "");
+  const attempt = {
+    id: attemptId,
+    state: "creating",
+    provider_receipt: receipt,
+    payment_transaction_id: paymentId,
+    request_type: "sponsor_day",
+    request_id: requestId,
+    amount_paise: 125000,
+    currency: "INR",
+  };
+  try {
+    await admin.query(
+      "INSERT INTO public.sponsor_day_requests (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency) VALUES ($1, CURRENT_DATE, 'CI Provider Test', 'general', 125000, 'INR')",
+      [requestId],
+    );
+    await admin.query(
+      "INSERT INTO public.payment_transactions (id, sponsor_day_request_id, gateway, amount_paise, currency, status, payment_method) VALUES ($1, $2, 'razorpay', 125000, 'INR', 'created', 'online')",
+      [paymentId, requestId],
+    );
+    await admin.query(
+      `INSERT INTO public.payment_order_attempts
+       (id, request_type, request_id, idempotency_key_hash, payment_transaction_id,
+        amount_paise, currency, provider_receipt, state)
+       VALUES ($1, 'sponsor_day', $2, $3, $4, 125000, 'INR', $5, 'creating')`,
+      [attemptId, requestId, keyHash, paymentId, receipt],
+    );
+
+    const provider = {
+      async createOrder(input) {
+        assert.equal(input.receipt, receipt);
+        return {
+          id: orderId, receipt, amount: 125000, currency: "INR",
+          notes: {
+            pfa_payment_transaction_id: paymentId,
+            pfa_request_type: "sponsor_day",
+            pfa_request_id: requestId,
+          },
+        };
+      },
+      async getOrdersByReceipt() { throw new Error("Lookup should not be needed"); },
+    };
+    const result = await createOrRecoverOrder({
+      pool: runtime, provider, attempt, freshClaim: true,
+    });
+    assert.deepEqual(result, { action: "order_ready", orderId });
+
+    const stored = await admin.query(
+      `SELECT a.state, a.provider_order_id, p.status, p.gateway_order_id
+         FROM public.payment_order_attempts a
+         JOIN public.payment_transactions p ON p.id = a.payment_transaction_id
+        WHERE a.id = $1`,
+      [attemptId],
+    );
+    assert.deepEqual(stored.rows[0], {
+      state: "created",
+      provider_order_id: orderId,
+      status: "pending",
+      gateway_order_id: orderId,
+    });
+
+    // An uncertain create is moved atomically to reconciliation_required;
+    // subsequent recovery performs lookup only and never posts another order.
+    const staleAttemptId = randomUUID();
+    const stalePaymentId = randomUUID();
+    const staleReceipt = "pfa_" + randomUUID().replaceAll("-", "");
+    await admin.query(
+      "INSERT INTO public.payment_transactions (id, sponsor_day_request_id, gateway, amount_paise, currency, status, payment_method) VALUES ($1, $2, 'razorpay', 125000, 'INR', 'created', 'online')",
+      [stalePaymentId, requestId],
+    );
+    await admin.query(
+      `INSERT INTO public.payment_order_attempts
+       (id, request_type, request_id, idempotency_key_hash, payment_transaction_id,
+        amount_paise, currency, provider_receipt, state)
+       VALUES ($1, 'sponsor_day', $2, $3, $4, 125000, 'INR', $5, 'creating')`,
+      [staleAttemptId, requestId, createHash("sha256").update(randomUUID()).digest(), stalePaymentId, staleReceipt],
+    );
+    let createCalls = 0;
+    let lookupCalls = 0;
+    const recoveryProvider = {
+      async createOrder() { createCalls++; throw new Error("Must not POST on stale claim"); },
+      async getOrdersByReceipt(gotReceipt) {
+        lookupCalls++;
+        assert.equal(gotReceipt, staleReceipt);
+        return { items: [] };
+      },
+    };
+    const recovered = await createOrRecoverOrder({
+      pool: runtime,
+      provider: recoveryProvider,
+      attempt: { ...attempt, id: staleAttemptId, payment_transaction_id: stalePaymentId, provider_receipt: staleReceipt },
+      freshClaim: false,
+    });
+    assert.equal(recovered.action, "manual_reconciliation_required");
+    assert.equal(createCalls, 0);
+    assert.equal(lookupCalls, 1);
+    const stale = await admin.query(
+      `SELECT a.state, p.status FROM public.payment_order_attempts a
+       JOIN public.payment_transactions p ON p.id = a.payment_transaction_id
+       WHERE a.id = $1`,
+      [staleAttemptId],
+    );
+    assert.deepEqual(stale.rows[0], {
+      state: "reconciliation_required",
+      status: "verification_required",
+    });
+  } finally {
+    await admin.query("DELETE FROM public.payment_order_attempts WHERE request_id = $1", [requestId]).catch(() => {});
+    await admin.query("DELETE FROM public.payment_transactions WHERE sponsor_day_request_id = $1", [requestId]).catch(() => {});
+    await admin.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [requestId]).catch(() => {});
+    await admin.end();
+  }
+});
