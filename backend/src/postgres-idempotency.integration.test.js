@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { randomUUID, createHash } from "node:crypto";
 import { claimOrderAttempt } from "./order-attempts.js";
+import { createOrderHandler } from "./order-handler.js";
+import { createOrRecoverOrder } from "./provider-orders.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
@@ -208,6 +210,93 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
     await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [claimRequestId]).catch(() => {});
     await pool.query("DELETE FROM public.payment_transactions WHERE id = $1", [paymentId]).catch(() => {});
     await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [sponsorRequestId]).catch(() => {});
+    await pool.end();
+  }
+});
+
+
+test("HTTP order handler creates one provider order and reuses it on replay under restricted PostgreSQL role", {
+  skip: !databaseUrl,
+}, async () => {
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const requestId = randomUUID();
+  const idempotencyKey = randomUUID().replaceAll("-", "");
+  let providerCreates = 0;
+  const runtimePool = {
+    async connect() {
+      const client = await pool.connect();
+      await client.query("SET ROLE pfa_payment_runtime");
+      return {
+        query: (...args) => client.query(...args),
+        release: async () => {
+          await client.query("RESET ROLE");
+          client.release();
+        },
+      };
+    },
+  };
+  const provider = {
+    async createOrder(payload) {
+      providerCreates += 1;
+      return {
+        id: "order_" + randomUUID().replaceAll("-", ""),
+        receipt: payload.receipt,
+        amount: payload.amount,
+        currency: payload.currency,
+        notes: payload.notes,
+      };
+    },
+    async getOrdersByReceipt() {
+      return { items: [], incomplete: false, count: 0 };
+    },
+  };
+  const handler = createOrderHandler({
+    pool: runtimePool,
+    provider,
+    keyId: "rzp_test_key",
+    orderPolicy: { minimumOnlineAmountPaise: 10000 }, // Disposable CI policy only.
+    claimAttempt: claimOrderAttempt,
+    orderFlow: createOrRecoverOrder,
+  });
+  const invoke = async (key) => {
+    const res = {
+      statusCode: 200,
+      body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(value) { this.body = value; return this; },
+    };
+    const req = {
+      body: { requestType: "sponsor_day", requestId },
+      get(name) { return name.toLowerCase() === "idempotency-key" ? key : undefined; },
+    };
+    await handler(req, res, (error) => { throw error; });
+    return res;
+  };
+
+  try {
+    await pool.query(
+      "INSERT INTO public.sponsor_day_requests (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency) VALUES ($1, CURRENT_DATE, 'CI HTTP Donor', 'general', 75000, 'INR')",
+      [requestId],
+    );
+
+    const first = await invoke(idempotencyKey);
+    assert.equal(first.statusCode, 201);
+    assert.match(first.body.orderId, /^order_/);
+    assert.equal(first.body.reused, false);
+
+    const replay = await invoke(idempotencyKey);
+    assert.equal(replay.statusCode, 200);
+    assert.equal(replay.body.orderId, first.body.orderId);
+    assert.equal(replay.body.reused, true);
+    assert.equal(providerCreates, 1);
+
+    const differentKey = await invoke(randomUUID().replaceAll("-", ""));
+    assert.equal(differentKey.statusCode, 409);
+    assert.equal(providerCreates, 1);
+  } finally {
+    await pool.query("DELETE FROM public.payment_order_attempts WHERE request_id = $1", [requestId]).catch(() => {});
+    await pool.query("DELETE FROM public.payment_transactions WHERE sponsor_day_request_id = $1", [requestId]).catch(() => {});
+    await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [requestId]).catch(() => {});
     await pool.end();
   }
 });
