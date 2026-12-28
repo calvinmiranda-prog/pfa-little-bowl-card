@@ -42,7 +42,7 @@ test("claim locks the request, creates ledger and attempt, then commits", async 
     { when: (sql) => sql.includes("INSERT INTO public.payment_order_attempts"), result: { rowCount: 1, rows: [{ id: "attempt-1", provider_receipt: "pfa_testreceipt", state: "creating" }] } },
   ]);
 
-  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey });
+  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey, minimumOnlineAmountPaise: 10000 });
   assert.equal(result.action, "claimed");
   assert.equal(result.attemptId, "attempt-1");
   assert.equal(result.paymentTransactionId, "22222222-2222-4222-8222-222222222222");
@@ -65,7 +65,7 @@ test("same idempotency key for a different request is committed as a conflict wi
     }] } },
     { when: (sql) => sql.includes("state IN"), result: { rowCount: 0, rows: [] } },
   ]);
-  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey });
+  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey, minimumOnlineAmountPaise: 10000 });
   assert.equal(result.action, "conflict");
   assert.equal(result.reason, "idempotency_key_reused_for_different_request");
   assert.equal(calls.some((call) => call.sql.includes("INSERT INTO public.payment_transactions")), false);
@@ -76,8 +76,32 @@ test("missing donation request rolls back without creating an attempt", async ()
   const { pool, calls } = fakePool([
     { when: (sql) => sql.includes("FROM public.sponsor_day_requests"), result: { rowCount: 0, rows: [] } },
   ]);
-  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey });
+  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey, minimumOnlineAmountPaise: 10000 });
   assert.deepEqual(result, { action: "not_found" });
   assert.ok(calls.some((call) => call.sql === "ROLLBACK"));
   assert.equal(calls.some((call) => call.sql.includes("INSERT INTO")), false);
+});
+
+test("checkout fails closed when PFA has not configured an online minimum", async () => {
+  let connected = false;
+  const result = await claimOrderAttempt({
+    pool: { async connect() { connected = true; throw new Error("must not connect"); } },
+    requestType: "sponsor_day",
+    requestId,
+    idempotencyKey: validKey,
+  });
+  assert.deepEqual(result, { action: "payment_policy_not_configured" });
+  assert.equal(connected, false);
+});
+
+test("configured online minimum is applied from server policy", async () => {
+  let connected = false;
+  const result = await claimOrderAttempt({
+    pool: { async connect() { connected = true; throw new Error("stop after policy check"); } },
+    requestType: "sponsor_day",
+    requestId,
+    idempotencyKey: validKey,
+    minimumOnlineAmountPaise: 500000,
+  });
+  assert.equal(connected, true);
 });
