@@ -13,31 +13,30 @@ SET ROLE pfa_payment_runtime;
 -- Claim the payment ledger row. Its invoker-rights triggers must be able to
 -- validate request terms and update only the request payment-status summary.
 INSERT INTO public.payment_transactions
-  (id, sponsor_day_request_id, gateway, amount_paise, currency, status, payment_method)
+  (sponsor_day_request_id, gateway, amount_paise, currency, status, payment_method)
 VALUES
-  ('22222222-2222-4222-8222-222222222222',
-   '11111111-1111-4111-8111-111111111111',
-   'razorpay', 50000, 'INR', 'created', 'online');
+  ('11111111-1111-4111-8111-111111111111',
+   'razorpay', 50000, 'INR', 'created', 'online')
+RETURNING id AS payment_id \gset
 
 -- Persist the durable idempotency attempt and exercise its match trigger.
 INSERT INTO public.payment_order_attempts
-  (id, request_type, request_id, idempotency_key_hash,
+  (request_type, request_id, idempotency_key_hash,
    payment_transaction_id, amount_paise, currency, provider_receipt, state)
 VALUES
-  ('33333333-3333-4333-8333-333333333333',
-   'sponsor_day', '11111111-1111-4111-8111-111111111111',
+  ('sponsor_day', '11111111-1111-4111-8111-111111111111',
    decode(repeat('a', 64), 'hex'),
-   '22222222-2222-4222-8222-222222222222',
-   50000, 'INR', 'ci_pfa_runtime_flow_001', 'creating');
+   :'payment_id', 50000, 'INR', 'ci_pfa_runtime_flow_001', 'creating')
+RETURNING id AS attempt_id \gset
 
 -- Simulate a provider order being persisted after an external provider call.
 UPDATE public.payment_transactions
    SET gateway_order_id = 'order_ci_pfa_001', status = 'pending'
- WHERE id = '22222222-2222-4222-8222-222222222222';
+ WHERE id = :'payment_id';
 
 UPDATE public.payment_order_attempts
    SET provider_order_id = 'order_ci_pfa_001', state = 'created'
- WHERE id = '33333333-3333-4333-8333-333333333333';
+ WHERE id = :'attempt_id';
 
 -- The event is marked processed before the ledger transition, as required by
 -- the v4 invoker-rights trigger which validates webhook evidence.
@@ -57,11 +56,11 @@ UPDATE public.payment_transactions
        status = 'verified_paid',
        verification_source = 'gateway_webhook',
        verified_at = now()
- WHERE id = '22222222-2222-4222-8222-222222222222';
+ WHERE id = :'payment_id';
 
 UPDATE public.payment_order_attempts
    SET state = 'completed', reconciled_at = now(), updated_at = now()
- WHERE id = '33333333-3333-4333-8333-333333333333';
+ WHERE id = :'attempt_id';
 
 -- Runtime role must not be able to read donor PII or change the amount.
 DO $$
@@ -99,11 +98,11 @@ BEGIN
     RAISE EXCEPTION 'Payment summary trigger did not set request status to paid';
   END IF;
   IF (SELECT status FROM public.payment_transactions
-       WHERE id = '22222222-2222-4222-8222-222222222222') <> 'verified_paid' THEN
+       WHERE id = :'payment_id') <> 'verified_paid' THEN
     RAISE EXCEPTION 'Payment ledger did not reach verified_paid';
   END IF;
   IF (SELECT state FROM public.payment_order_attempts
-       WHERE id = '33333333-3333-4333-8333-333333333333') <> 'completed' THEN
+       WHERE id = :'attempt_id') <> 'completed' THEN
     RAISE EXCEPTION 'Order attempt did not reach completed';
   END IF;
 END
