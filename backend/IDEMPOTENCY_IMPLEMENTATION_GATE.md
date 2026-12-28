@@ -41,7 +41,7 @@ Status: implemented in the isolated backend branch and validated by disposable P
 
 ## Validation coverage and remaining staging tests
 
-- **Covered in CI:** same-key replay and database-level concurrent distinct-key claims; different-key active-attempt conflict; immutable request/amount/receipt fields; restricted role cannot read donor PII or alter financial terms; payment and webhook ledger transitions under the NOLOGIN runtime role; end-to-end HTTP order handler replay and conflict behavior using the real PostgreSQL-backed claim path.
+- **Covered in CI:** same-key replay and database-level concurrent distinct-key claims; different-key active-attempt conflict; immutable request/amount/receipt fields; restricted role cannot read donor PII or alter financial terms; payment and webhook ledger transitions under the NOLOGIN runtime role; end-to-end HTTP order handler replay and conflict behavior using the real PostgreSQL-backed claim path, including two simultaneous same-key HTTP requests; checkout verification also requires the provider-returned payment ID to match the submitted payment ID.
 - **Covered by isolated unit/integration tests:** provider receipt matching, uncertain create outcomes, duplicate webhook delivery, amount/currency mismatch, terminal-state protection and raw-body signature verification.
 - **Still required in staging:** concurrent HTTP requests against the actual connection pool; real Razorpay Test Mode timeout/retry and receipt lookup behavior; failure injection after provider success; Test Mode webhook retries and duplicate delivery; Supabase session/pooler effective-role verification; operational reconciliation and alerting.
 
@@ -60,3 +60,10 @@ No migration execution, database role/grant/policy changes, Razorpay credentials
 Latest validation after adding the HTTP/PostgreSQL integration test:
 - Push run #52403778855 passed on commit `9872a6a298e9a074d42885097e6e65e31a4653bc`.
 - URL: https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52403778855
+
+
+Latest checkout-identity hardening:
+- Provider payment identity is now checked in addition to order ID, amount, currency and captured status during checkout verification.
+- Regression test rejects a captured provider response whose payment ID differs from the submitted payment ID.
+- Push CI: https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52404206972 — passed.
+- Pull-request CI: https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52404213556 — passed.
