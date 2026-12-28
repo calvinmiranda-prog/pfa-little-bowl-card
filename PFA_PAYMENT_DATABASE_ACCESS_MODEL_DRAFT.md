@@ -53,7 +53,7 @@ The following are concrete blockers, not hypothetical permission tidy-ups:
 4. **The v4 `pfa_sync_request_payment_status()` trigger is invoker-rights and updates the request summary.** Payment INSERT/UPDATE therefore also needs a safe path for the trigger to read the ledger and update only the linked request's `payment_status`. A column grant alone is not enough if RLS blocks the row; a broad request UPDATE grant is not acceptable.
 5. **The idempotency trigger is also invoker-rights.** `pfa_check_order_attempt_matches_payment()` reads `payment_transactions` with `FOR SHARE`. The payment service needs the exact read access required by this trigger when inserting/updating an attempt. The order-attempt table also needs RLS policies and grants for the dedicated role; none are present in the draft.
 6. **The webhook route has a multi-table transaction.** It inserts/deduplicates and updates `webhook_events`, locks and reads `payment_transactions`, updates payment evidence/status, then completes `payment_order_attempts`. Every table privilege, column privilege, RLS policy and trigger side effect must work under the same restricted runtime role. Testing only with the Supabase `postgres` role would prove nothing about the production permission boundary.
-7. **The existing `/api/payments/orders` route is still the legacy non-idempotent implementation.** The new claim/recovery/provider modules are intentionally not wired into it. Do not deploy or enable the current server route as a production payment endpoint until the idempotent flow is integrated and the legacy path is removed or safely disabled.
+7. **The `/api/payments/orders` route is now wired to the idempotent claim/recovery handler on the preparation branch.** It requires `Idempotency-Key`, claims the durable attempt before provider calls, and returns a fail-closed 503 when `PFA_ONLINE_MINIMUM_AMOUNT_PAISE` is absent. This is branch code only: the live PFA service has not been deployed, the additive table is not installed in the PFA project, and the server still needs approved production database privileges and policy configuration. Do not deploy or enable it as a production payment endpoint yet.
 
 ### Required proof before wiring the route
 
@@ -172,3 +172,10 @@ The next permission review should compare the complete SQL statement inventory f
 - request-summary trigger reads/updates.
 
 No role, grant, RLS policy, migration, secret, deployment, DNS or payment setting was changed in the PFA Supabase project by this CI work.
+
+
+## Documentation correction — idempotent order handler wiring
+
+The preparation branch's `backend/src/server.js` now imports `createOrderHandler` and wires `POST /api/payments/orders` to the idempotent `claimOrderAttempt()` / `createOrRecoverOrder()` path. The route requires an `Idempotency-Key` and passes the server-side `PFA_ONLINE_MINIMUM_AMOUNT_PAISE` configuration. If no minimum is configured, the claim function fails closed before opening a database connection.
+
+The earlier statement in this document that the idempotent handler was not wired is superseded by the corrected finding above. This is only the Git branch state; it does not mean the route is deployed or usable against the current PFA Supabase project. The additive table and production grants/policies are still absent there, and no PFA-approved payment minimum has been supplied.
