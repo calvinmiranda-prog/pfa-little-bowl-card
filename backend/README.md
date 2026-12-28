@@ -7,6 +7,7 @@ This directory is an isolated backend draft on the `razorpay-backend-prep` branc
 - Preparation code only; not deployed and not connected to a database.
 - Requires a dedicated PFA Supabase/Postgres project. Do not point it at either Sunfleurs project.
 - Requires Razorpay **Test Mode** credentials for staging.
+- The disposable PostgreSQL CI fixture passes, including the restricted-role payment-flow test and Node test suite.
 - No live payment activation, real donor data, production migration or public cutover is authorised by this branch.
 
 ## Routes
@@ -23,14 +24,15 @@ This directory is an isolated backend draft on the `razorpay-backend-prep` branc
 3. Use a disposable PFA staging database created after PFA approval and schema review.
 4. Run `npm install`, then `npm test`, then `npm start`.
 
-The database connection must use the dedicated PFA project's direct/session Postgres connection string. Keep all credentials out of GitHub and browser code. Use a dedicated restricted database role rather than a broadly privileged owner where possible; the current draft expects permission to execute the payment workflow and must be reconciled with the final database grants.
+The database connection must use the dedicated PFA project's direct/session Postgres connection string and a dedicated login principal (for example `pfa_payment_api_login`) that is a member of `pfa_payment_runtime`. The SQL draft creates only the restricted NOLOGIN role; the login principal and its credential must be provisioned out-of-band. Do not connect the application as `postgres`, Supabase `service_role`, or another broad owner. Keep all credentials out of GitHub and browser code. Confirm the effective database role on a staging connection before testing any endpoint.
 
 ## Required work before staging
 
-- Reconcile every SQL column, constraint and trigger against the final approved PFA migration. The current v4 SQL is a review draft and has not been parsed or executed.
+- Reconcile every SQL column, constraint and trigger against the final approved PFA migration. CI currently applies the review SQL only to a disposable PostgreSQL fixture; it has not been applied to PFA's database.
 - Add the PFA-approved public request creation/reference workflow and a non-enumerable public payment status reference.
-- Implement the reviewed durable order-idempotency and reconciliation design in [ORDER_IDEMPOTENCY_DESIGN.md](./ORDER_IDEMPOTENCY_DESIGN.md); the current route is not yet safe for automatic retries after uncertain provider outcomes.
+- The current code implements durable idempotency and conservative provider-order reconciliation; complete staging tests for retry races, provider timeouts, and manual-reconciliation cases before enabling checkout.
 - Review refunds, multiple payment attempts, webhook replay/concurrency and audit writes.
+- Add HTTP-level tests for `/health`, origin/preflight enforcement, order creation, checkout verification, raw-body webhook handling, and configuration-failure behavior.
 - Browser payment endpoints now enforce the configured exact origin; verify browser preflight behavior against the final Little Bowl origin in staging.
 - Add operational alerts and reconciliation monitoring.
 - Run the full PFA staging security checklist with fictional donor records.
