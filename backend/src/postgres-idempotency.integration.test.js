@@ -11,6 +11,7 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
   const pool = new pg.Pool({ connectionString: databaseUrl });
   const sponsorRequestId = randomUUID();
   const claimRequestId = randomUUID();
+  const concurrentRequestId = randomUUID();
   const paymentId = randomUUID();
   const attemptId = randomUUID();
   const keyHash = createHash("sha256").update(randomUUID()).digest();
@@ -178,8 +179,30 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
     });
     assert.equal(otherKey.action, "conflict");
 
+    // Exercise actual PostgreSQL row locking with two concurrent distinct keys.
+    await pool.query(
+      "INSERT INTO public.sponsor_day_requests (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency) VALUES ($1, CURRENT_DATE, 'CI Concurrent Claim Donor', 'general', 125000, 'INR')",
+      [concurrentRequestId],
+    );
+    const concurrentClaims = await Promise.all([
+      claimOrderAttempt({
+        pool: runtimePool, requestType: "sponsor_day", requestId: concurrentRequestId,
+        idempotencyKey: randomUUID().replaceAll("-", ""), minimumOnlineAmountPaise: 10000,
+      }),
+      claimOrderAttempt({
+        pool: runtimePool, requestType: "sponsor_day", requestId: concurrentRequestId,
+        idempotencyKey: randomUUID().replaceAll("-", ""), minimumOnlineAmountPaise: 10000,
+      }),
+    ]);
+    assert.equal(concurrentClaims.filter((result) => result.action === "claimed").length, 1);
+    assert.equal(concurrentClaims.filter((result) => result.action === "conflict").length, 1);
+
+
   } finally {
     await pool.query("DELETE FROM public.payment_order_attempts WHERE id = $1", [attemptId]).catch(() => {});
+    await pool.query("DELETE FROM public.payment_order_attempts WHERE request_id = $1", [concurrentRequestId]).catch(() => {});
+    await pool.query("DELETE FROM public.payment_transactions WHERE sponsor_day_request_id = $1", [concurrentRequestId]).catch(() => {});
+    await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [concurrentRequestId]).catch(() => {});
     await pool.query("DELETE FROM public.payment_order_attempts WHERE request_id = $1", [claimRequestId]).catch(() => {});
     await pool.query("DELETE FROM public.payment_transactions WHERE sponsor_day_request_id = $1", [claimRequestId]).catch(() => {});
     await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [claimRequestId]).catch(() => {});
