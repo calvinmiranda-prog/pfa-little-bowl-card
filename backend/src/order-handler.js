@@ -6,7 +6,8 @@ export function createOrderHandler({ pool, provider, keyId }) {
   return async function handleOrder(req, res, next) {
     const parsed = req.body;
     if (!parsed || !["sponsor_day", "flexible_donation"].includes(parsed.requestType)
-        || typeof parsed.requestId !== "string") {
+        || typeof parsed.requestId !== "string"
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parsed.requestId)) {
       return res.status(400).json({ error: "Invalid order request." });
     }
     const idempotencyKey = req.get("idempotency-key");
