@@ -53,10 +53,17 @@ test("flexible donation amount requires explicit server min/max policy", () => {
   assert.deepEqual(validateFlexibleDonationAmount(25000, undefined), {
     ok: false, reason: "policy_not_configured",
   });
-  assert.deepEqual(validateFlexibleDonationAmount(5000, {
-    minimumPaise: 10000, maximumPaise: 1000000,
-  }), { ok: false, reason: "amount_out_of_policy" });
+  const policy = { minimumPaise: 10000, maximumPaise: 1000000, incrementPaise: 5000 };
+  assert.deepEqual(validateFlexibleDonationAmount(5000, policy), {
+    ok: false, reason: "amount_out_of_policy",
+  });
+  assert.deepEqual(validateFlexibleDonationAmount(12000, policy), {
+    ok: false, reason: "amount_out_of_policy",
+  });
+  assert.deepEqual(validateFlexibleDonationAmount(25000, policy), {
+    ok: true, amountPaise: 25000, currency: "INR",
+  });
   assert.deepEqual(validateFlexibleDonationAmount(25000, {
     minimumPaise: 10000, maximumPaise: 1000000,
-  }), { ok: true, amountPaise: 25000, currency: "INR" });
+  }), { ok: false, reason: "policy_not_configured" });
 });
