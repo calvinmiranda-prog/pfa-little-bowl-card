@@ -17,7 +17,7 @@ const env = z.object({
   RAZORPAY_KEY_ID: z.string().min(1),
   RAZORPAY_KEY_SECRET: z.string().min(1),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(1),
-  PUBLIC_SITE_ORIGIN: z.string().url().optional(),
+  PUBLIC_SITE_ORIGIN: z.string().url(),
 }).safeParse(process.env);
 
 const pool = env.success ? new Pool({
@@ -44,10 +44,21 @@ function requireConfig(req, res, next) {
   if (!env.success || !pool) return res.status(503).json({ error: "Payment service is not configured." });
   next();
 }
-function expectedOrigin(req, res, next) {
-  const allowed = env.data.PUBLIC_SITE_ORIGIN;
-  const origin = req.get("origin");
-  if (allowed && origin && origin !== allowed) return res.status(403).json({ error: "Origin not allowed." });
+function enforceBrowserOrigin(req, res, next) {
+  // Browser payment endpoints accept requests only from the explicitly
+  // configured public donation site. Razorpay webhooks use a separate route.
+  const allowedOrigin = new URL(env.data.PUBLIC_SITE_ORIGIN).origin;
+  const requestOrigin = req.get("origin");
+  if (!requestOrigin || requestOrigin !== allowedOrigin) {
+    return res.status(403).json({ error: "Origin not allowed." });
+  }
+  res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+  res.setHeader("Vary", "Origin");
+  if (req.method === "OPTIONS") {
+    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    return res.status(204).end();
+  }
   next();
 }
 async function razorpay(path, body) {
@@ -67,9 +78,9 @@ async function razorpay(path, body) {
   return payload;
 }
 
-app.get("/health", (_req, res) => res.json({ ok: true, service: "pfa-little-bowl-payments" }));
+app.get("/health", (_req, res) => res.json({ ok: true, service: "pfa-little-bowl-payments" }));\n\napp.use("/api/payments", requireConfig, enforceBrowserOrigin);
 
-app.post("/api/payments/orders", requireConfig, expectedOrigin, jsonParser, async (req, res, next) => {
+app.post("/api/payments/orders", jsonParser, async (req, res, next) => {
   const parsed = orderSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid order request." });
   const { requestType, requestId } = parsed.data;
@@ -119,7 +130,7 @@ app.post("/api/payments/orders", requireConfig, expectedOrigin, jsonParser, asyn
   } finally { client.release(); }
 });
 
-app.post("/api/payments/verify", requireConfig, expectedOrigin, jsonParser, async (req, res, next) => {
+app.post("/api/payments/verify", jsonParser, async (req, res, next) => {
   const parsed = checkoutSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid payment verification request." });
   const { paymentTransactionId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = parsed.data;
