@@ -43,12 +43,15 @@ export const flexibleDonationRequestSchema = z.object({
 export function validateFlexibleDonationAmount(amountPaise, config) {
   if (!config || !Number.isSafeInteger(config.minimumPaise)
       || !Number.isSafeInteger(config.maximumPaise)
+      || !Number.isSafeInteger(config.incrementPaise)
       || config.minimumPaise <= 0
-      || config.maximumPaise < config.minimumPaise) {
+      || config.maximumPaise < config.minimumPaise
+      || config.incrementPaise <= 0) {
     return { ok: false, reason: "policy_not_configured" };
   }
   if (!Number.isSafeInteger(amountPaise) || amountPaise < config.minimumPaise
-      || amountPaise > config.maximumPaise) {
+      || amountPaise > config.maximumPaise
+      || (amountPaise - config.minimumPaise) % config.incrementPaise !== 0) {
     return { ok: false, reason: "amount_out_of_policy" };
   }
   return { ok: true, amountPaise, currency: "INR" };
