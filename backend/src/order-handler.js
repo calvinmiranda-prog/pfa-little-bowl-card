@@ -2,7 +2,7 @@ import { claimOrderAttempt } from "./order-attempts.js";
 import { createOrRecoverOrder } from "./provider-orders.js";
 
 /** Idempotent HTTP order handler. Provider calls happen only after durable claim commit. */
-export function createOrderHandler({ pool, provider, keyId, claimAttempt = claimOrderAttempt, orderFlow = createOrRecoverOrder }) {
+export function createOrderHandler({ pool, provider, keyId, orderPolicy, claimAttempt = claimOrderAttempt, orderFlow = createOrRecoverOrder }) {
   return async function handleOrder(req, res, next) {
     const parsed = req.body;
     if (!parsed || !["sponsor_day", "flexible_donation"].includes(parsed.requestType)
@@ -17,7 +17,9 @@ export function createOrderHandler({ pool, provider, keyId, claimAttempt = claim
     try {
       const claim = await claimAttempt({
         pool, requestType: parsed.requestType, requestId: parsed.requestId, idempotencyKey,
+        minimumOnlineAmountPaise: orderPolicy?.minimumOnlineAmountPaise,
       });
+      if (claim.action === "payment_policy_not_configured") return res.status(503).json({ error: "Online donation policy has not been configured." });
       if (claim.action === "not_found") return res.status(404).json({ error: "Donation request not found." });
       if (claim.action === "ineligible_amount") return res.status(400).json({ error: "Donation amount or currency is not eligible for online checkout." });
       if (claim.action === "invalid_idempotency_key") return res.status(400).json({ error: "Invalid Idempotency-Key." });
