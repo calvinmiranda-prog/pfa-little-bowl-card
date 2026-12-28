@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import pg from "pg";
+import { randomUUID, createHash } from "node:crypto";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
+  skip: !databaseUrl,
+}, async () => {
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const sponsorRequestId = randomUUID();
+  const paymentId = randomUUID();
+  const attemptId = randomUUID();
+  const keyHash = createHash("sha256").update(randomUUID()).digest();
+  const receipt = "pfa_" + randomUUID().replaceAll("-", "");
+  const providerOrderId = "order_" + randomUUID().replaceAll("-", "");
+  try {
+    await pool.query(
+      "INSERT INTO public.sponsor_day_requests (id, amount_paise, currency) VALUES ($1, 250000, 'INR')",
+      [sponsorRequestId],
+    );
+    await pool.query(
+      `INSERT INTO public.payment_transactions
+         (id, sponsor_day_request_id, amount_paise, currency)
+       VALUES ($1, $2, 250000, 'INR')`,
+      [paymentId, sponsorRequestId],
+    );
+
+    await pool.query(
+      `INSERT INTO public.payment_order_attempts
+         (id, request_type, request_id, idempotency_key_hash,
+          payment_transaction_id, amount_paise, currency, provider_receipt, state)
+       VALUES ($1, 'sponsor_day', $2, $3, $4, 250000, 'INR', $5, 'creating')`,
+      [attemptId, sponsorRequestId, keyHash, paymentId, receipt],
+    );
+
+    await assert.rejects(
+      pool.query(
+        `UPDATE public.payment_order_attempts SET amount_paise = 250001 WHERE id = $1`,
+        [attemptId],
+      ),
+      /identity and financial snapshot are immutable|amount\/currency does not match/i,
+    );
+
+    await assert.rejects(
+      pool.query(
+        `UPDATE public.payment_order_attempts SET state = 'completed' WHERE id = $1`,
+        [attemptId],
+      ),
+      /provider_order_id|check constraint/i,
+    );
+
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO public.payment_order_attempts
+           (request_type, request_id, idempotency_key_hash,
+            payment_transaction_id, amount_paise, currency, provider_receipt, state)
+         VALUES ('sponsor_day', $1, $2, $3, 250000, 'INR', $4, 'creating')`,
+        [sponsorRequestId, createHash("sha256").update(randomUUID()).digest(), randomUUID(), "pfa_" + randomUUID().replaceAll("-", "")],
+      ),
+      /payment transaction does not exist/i,
+    );
+
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO public.payment_order_attempts
+           (request_type, request_id, idempotency_key_hash,
+            payment_transaction_id, amount_paise, currency, provider_receipt, state)
+         VALUES ('sponsor_day', $1, $2, $3, 250000, 'INR', $4, 'creating')`,
+        [sponsorRequestId, createHash("sha256").update(randomUUID()).digest(), paymentId, "pfa_" + randomUUID().replaceAll("-", "")],
+      ),
+      /duplicate key|unique constraint/i,
+    );
+
+    await pool.query(
+      `UPDATE public.payment_order_attempts
+          SET state = 'created', provider_order_id = $1
+        WHERE id = $2`,
+      [providerOrderId, attemptId],
+    );
+    await pool.query(
+      `UPDATE public.payment_order_attempts
+          SET state = 'completed', reconciled_at = now()
+        WHERE id = $1`,
+      [attemptId],
+    );
+
+    const stored = await pool.query(
+      "SELECT state, provider_order_id FROM public.payment_order_attempts WHERE id = $1",
+      [attemptId],
+    );
+    assert.equal(stored.rows[0].state, "completed");
+    assert.equal(stored.rows[0].provider_order_id, providerOrderId);
+
+    const rls = await pool.query(
+      "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.payment_order_attempts'::regclass",
+    );
+    assert.equal(rls.rows[0].relrowsecurity, true);
+  } finally {
+    await pool.query("DELETE FROM public.payment_order_attempts WHERE id = $1", [attemptId]).catch(() => {});
+    await pool.query("DELETE FROM public.payment_transactions WHERE id = $1", [paymentId]).catch(() => {});
+    await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [sponsorRequestId]).catch(() => {});
+    await pool.end();
+  }
+});
