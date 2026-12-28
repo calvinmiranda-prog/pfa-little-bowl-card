@@ -68,6 +68,7 @@ test("successful create persists provider order and marks attempt created", asyn
       return order;
     } },
     attempt,
+    freshClaim: true,
   });
   assert.deepEqual(result, { action: "order_ready", orderId: "order_test_1" });
   assert.equal(createCalls, 1);
@@ -86,6 +87,7 @@ test("uncertain provider create is blocked and never creates a replacement", asy
       async getOrdersByReceipt() { recoveryQueries += 1; return { items: [] }; },
     },
     attempt,
+    freshClaim: true,
   });
   assert.deepEqual(result, { action: "reconciliation_required" });
   assert.equal(recoveryQueries, 0);
@@ -120,4 +122,20 @@ test("zero, multiple or mismatched receipt results require manual reconciliation
     assert.deepEqual(result, { action: "manual_reconciliation_required" });
     assert.equal(log.some((entry) => entry.sql.includes("UPDATE public.payment_order_attempts")), false);
   }
+});
+
+test("stale creating attempt is reconciled by receipt and never posted again", async () => {
+  const { pool, log } = fakePool({ currentState: "creating" });
+  let createCalls = 0;
+  const result = await createOrRecoverOrder({
+    pool,
+    provider: {
+      async createOrder() { createCalls += 1; throw new Error("must not be called"); },
+      async getOrdersByReceipt() { return { items: [order] }; },
+    },
+    attempt,
+  });
+  assert.deepEqual(result, { action: "order_ready", orderId: "order_test_1" });
+  assert.equal(createCalls, 0);
+  assert.ok(log.some((entry) => entry.sql.includes("state = 'reconciliation_required'")));
 });
