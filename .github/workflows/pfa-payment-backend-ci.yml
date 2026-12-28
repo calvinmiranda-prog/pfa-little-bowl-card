@@ -1,6 +1,7 @@
 name: PFA payment backend checks
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "backend/**"
