@@ -191,7 +191,21 @@ app.post("/api/payments/webhook", requireConfig, express.raw({ type: "applicatio
       "SELECT id, amount_paise, currency, status FROM public.payment_transactions WHERE gateway = 'razorpay' AND gateway_order_id = $1 FOR UPDATE",
       [order.id]
     );
-    if (!tx.rowCount || Number(tx.rows[0].amount_paise) !== payment.amount || tx.rows[0].currency !== payment.currency || order.amount !== payment.amount || order.currency !== payment.currency) {
+    // A valid webhook can race the DB write that attaches the Razorpay order
+    // ID, or arrive while that write is recovering from a transient failure.
+    // Roll back the event-ID insert and ask Razorpay to retry rather than
+    // permanently deduplicating an event that has not yet been reconciled.
+    if (tx.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return res.status(503).send("Order is not linked yet; retry webhook delivery");
+    }
+    // More than one ledger row for one provider order is an integrity issue.
+    // Do not select an arbitrary row or mark the event processed.
+    if (tx.rowCount !== 1) {
+      await client.query("ROLLBACK");
+      return res.status(503).send("Order mapping is ambiguous; manual reconciliation required");
+    }
+    if (Number(tx.rows[0].amount_paise) !== payment.amount || tx.rows[0].currency !== payment.currency || order.amount !== payment.amount || order.currency !== payment.currency) {
       await client.query("UPDATE public.webhook_events SET processing_status = 'rejected', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
       await client.query("COMMIT");
       return res.status(200).send("Payment event did not match an open PFA order");
