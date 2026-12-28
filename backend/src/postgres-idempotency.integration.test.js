@@ -151,6 +151,14 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
     assert.equal(claim.amountPaise, 125000);
     assert.equal(claim.currency, "INR");
 
+    // The payment INSERT ran under the NO-BYPASSRLS runtime role. Confirm
+    // the v4 invoker-rights AFTER trigger updated only the request summary.
+    const syncedSummary = await pool.query(
+      "SELECT payment_status FROM public.sponsor_day_requests WHERE id = $1",
+      [claimRequestId],
+    );
+    assert.equal(syncedSummary.rows[0].payment_status, "pending");
+
     const replay = await claimOrderAttempt({
       pool: runtimePool,
       requestType: "sponsor_day",
