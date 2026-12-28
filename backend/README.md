@@ -29,8 +29,10 @@ The database connection must use the dedicated PFA project's direct/session Post
 
 - Reconcile every SQL column, constraint and trigger against the final approved PFA migration. The current v4 SQL is a review draft and has not been parsed or executed.
 - Add the PFA-approved public request creation/reference workflow and a non-enumerable public payment status reference.
-- Review transaction retries, order-creation failures, refunds, multiple payment attempts, webhook replay/concurrency and audit writes.
-- Add CORS restricted to the final Little Bowl origin, request idempotency for order creation, and operational alerts.
+- Implement the reviewed durable order-idempotency and reconciliation design in [ORDER_IDEMPOTENCY_DESIGN.md](./ORDER_IDEMPOTENCY_DESIGN.md); the current route is not yet safe for automatic retries after uncertain provider outcomes.
+- Review refunds, multiple payment attempts, webhook replay/concurrency and audit writes.
+- Browser payment endpoints now enforce the configured exact origin; verify browser preflight behavior against the final Little Bowl origin in staging.
+- Add operational alerts and reconciliation monitoring.
 - Run the full PFA staging security checklist with fictional donor records.
 - Add a frontend checkout button only after the backend is deployed to a private staging URL and end-to-end tests pass.
 
