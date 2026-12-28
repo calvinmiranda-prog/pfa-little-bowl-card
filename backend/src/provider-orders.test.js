@@ -35,6 +35,11 @@ function fakePool({ currentState = "creating" } = {}) {
           payment_transaction_id: attempt.payment_transaction_id,
         }] };
       }
+      if (sql.includes("SELECT state, payment_transaction_id")) {
+        return { rowCount: 1, rows: [{
+          state: currentState, payment_transaction_id: attempt.payment_transaction_id,
+        }] };
+      }
       if (sql.includes("SELECT status, gateway_order_id")) {
         return { rowCount: 1, rows: [{ status: "pending", gateway_order_id: null }] };
       }
