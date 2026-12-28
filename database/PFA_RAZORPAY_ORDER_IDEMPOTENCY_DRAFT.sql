@@ -129,7 +129,7 @@ begin
 
   if new.state is distinct from old.state and not (
     (old.state = 'creating'
-      and new.state in ('created','reconciliation_required','failed_confirmed'))
+      and new.state in ('created','reconciliation_required','failed_confirmed','completed'))
     or
     (old.state = 'created'
       and new.state in ('reconciliation_required','completed'))
