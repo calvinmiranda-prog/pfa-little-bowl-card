@@ -15,3 +15,7 @@ export function verifyWebhookSignature(rawBody, signature, secret) {
   try { supplied = Buffer.from(signature, "hex"); } catch { return false; }
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
+
+export function canTransitionPaymentToVerifiedPaid(status) {
+  return ["created", "pending", "verification_required"].includes(status);
+}
