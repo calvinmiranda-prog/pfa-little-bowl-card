@@ -57,6 +57,8 @@ export function createApp({
   orderProvider = null,
   paymentFetcher = null,
   orderHandler = null,
+  donationPolicyRaw = null,
+  donationRequestWriter = createPublicDonationRequest,
   webhookProcessor = processRazorpayWebhook,
   rateLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }),
 } = {}) {
