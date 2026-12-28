@@ -50,7 +50,9 @@ test("order handler maps a new durable claim to a provider order response", asyn
         if (sql.includes("idempotency_key_hash")) return { rowCount: 0, rows: [] };
         if (sql.includes("state IN")) return { rowCount: 0, rows: [] };
         if (sql.includes("INSERT INTO public.payment_transactions")) return { rowCount: 1, rows: [{ id: "pay-tx" }] };
-        return { rowCount: 0, rows: [] };
+        if (sql.includes("SELECT id, state, provider_order_id")) return { rowCount: 1, rows: [{ id: "attempt", state: "creating", provider_order_id: null, payment_transaction_id: "pay-tx" }] };
+        if (sql.includes("SELECT status, gateway_order_id")) return { rowCount: 1, rows: [{ status: "pending", gateway_order_id: null }] };
+        return { rowCount: 1, rows: [{ id: "attempt" }] };
       }, release() {} };
     },
     async query(sql) {
