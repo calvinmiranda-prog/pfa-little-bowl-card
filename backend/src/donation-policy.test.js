@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  resolveDonationPolicy,
+  resolveSponsorDayTerms,
+  resolveFlexibleDonationTerms,
+} from "./donation-policy.js";
+
+const NOW = new Date("2026-12-29T00:00:00.000Z");
+const VALID_POLICY = {
+  version: "pfa-policy-test-1",
+  privacyNoticeVersion: "privacy-test-1",
+  effectiveAt: "2026-12-28T00:00:00.000Z",
+  expiresAt: "2027-12-28T00:00:00.000Z",
+  retentionScheduleId: "approved-retention-test",
+  retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
+  contactFields: { donorNameRequired: true, phone: "optional", email: "optional" },
+  consentRules: [{
+    purpose: "receipt", channel: "email", wordingVersion: "receipt-v1",
+    wording: "Test-only approved receipt wording.", required: false,
+  }],
+  sponsorDay: {
+    enabled: true, amountPaise: 250000, capacityPerDate: null,
+    allowedCategories: ["memorial", "birthday", "anniversary", "general"],
+    maxMessageLength: 300,
+  },
+  flexibleDonation: {
+    enabled: true, minimumPaise: 10000, maximumPaise: 10000000,
+    incrementPaise: 10000, maxPurposeLength: 200, maxMessageLength: 300,
+  },
+};
+
+test("missing policy fails closed", () => {
+  assert.deepEqual(resolveDonationPolicy(undefined, NOW), { enabled: false, reason: "policy_missing", policy: null });
+});
+
+test("malformed JSON fails closed", () => {
+  assert.equal(resolveDonationPolicy("{not-json", NOW).reason, "policy_invalid_json");
+});
+
+test("incomplete policy fails closed rather than supplying defaults", () => {
+  const incomplete = { ...VALID_POLICY };
+  delete incomplete.retentionScheduleId;
+  const result = resolveDonationPolicy(incomplete, NOW);
+  assert.equal(result.enabled, false);
+  assert.equal(result.reason, "policy_invalid");
+});
+
+test("not-yet-effective policy fails closed", () => {
+  const future = { ...VALID_POLICY, effectiveAt: "2027-01-01T00:00:00.000Z" };
+  assert.equal(resolveDonationPolicy(future, NOW).reason, "policy_not_yet_effective");
+});
+
+test("expired policy fails closed", () => {
+  const expired = { ...VALID_POLICY, expiresAt: "2026-12-28T23:59:59.000Z" };
+  assert.equal(resolveDonationPolicy(expired, NOW).reason, "policy_expired");
+});
+
+test("contradictory amount bounds fail closed", () => {
+  const invalid = { ...VALID_POLICY, flexibleDonation: { ...VALID_POLICY.flexibleDonation, maximumPaise: 5000 } };
+  assert.equal(resolveDonationPolicy(invalid, NOW).reason, "policy_invalid");
+});
+
+test("duplicate consent purpose/channel entries fail closed", () => {
+  const invalid = { ...VALID_POLICY, consentRules: [...VALID_POLICY.consentRules, ...VALID_POLICY.consentRules] };
+  assert.equal(resolveDonationPolicy(invalid, NOW).reason, "policy_invalid");
+});
+
+test("valid policy returns server-owned sponsor terms and INR currency", () => {
+  const result = resolveDonationPolicy(JSON.stringify(VALID_POLICY), NOW);
+  assert.equal(result.enabled, true);
+  assert.deepEqual(resolveSponsorDayTerms(result.policy), {
+    amountPaise: 250000, currency: "INR", capacityPerDate: null,
+    allowedCategories: ["memorial", "birthday", "anniversary", "general"],
+    maxMessageLength: 300, policyVersion: "pfa-policy-test-1",
+    privacyNoticeVersion: "privacy-test-1",
+  });
+});
+
+test("disabled donation type produces no terms", () => {
+  const policy = { ...VALID_POLICY, sponsorDay: { ...VALID_POLICY.sponsorDay, enabled: false } };
+  const result = resolveDonationPolicy(policy, NOW);
+  assert.equal(result.enabled, true);
+  assert.equal(resolveSponsorDayTerms(result.policy), null);
+  assert.notEqual(resolveFlexibleDonationTerms(result.policy), null);
+});
+
+test("flexible donation terms expose only approved bounds and increment", () => {
+  const result = resolveDonationPolicy(VALID_POLICY, NOW);
+  assert.deepEqual(resolveFlexibleDonationTerms(result.policy), {
+    minimumPaise: 10000, maximumPaise: 10000000, incrementPaise: 10000,
+    currency: "INR", maxPurposeLength: 200, maxMessageLength: 300,
+    policyVersion: "pfa-policy-test-1", privacyNoticeVersion: "privacy-test-1",
+  });
+});
