@@ -27,10 +27,16 @@ ON public.payment_transactions TO pfa_payment_runtime;
 GRANT INSERT (sponsor_day_request_id, flexible_donation_request_id, gateway,
               amount_paise, currency, status, payment_method)
 ON public.payment_transactions TO pfa_payment_runtime;
+-- SELECT ... FOR SHARE in the idempotency integrity trigger requires UPDATE
+-- privilege on at least one column; gateway_order_id is the narrow lock token.
+GRANT UPDATE (gateway_order_id)
+ON public.payment_transactions TO pfa_payment_runtime;
 CREATE POLICY ci_runtime_payment_select ON public.payment_transactions
   FOR SELECT TO pfa_payment_runtime USING (true);
 CREATE POLICY ci_runtime_payment_insert ON public.payment_transactions
   FOR INSERT TO pfa_payment_runtime WITH CHECK (true);
+CREATE POLICY ci_runtime_payment_update ON public.payment_transactions
+  FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
 
 GRANT SELECT (id, request_type, request_id, idempotency_key_hash,
               payment_transaction_id, amount_paise, currency, provider_order_id,
