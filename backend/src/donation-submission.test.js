@@ -17,7 +17,7 @@ const POLICY = {
     { purpose: "marketing", channel: "whatsapp", wordingVersion: "marketing-v1", wording: "Marketing wording test.", required: false },
   ],
   sponsorDay: {
-    enabled: true, amountPaise: 250000, capacityPerDate: null,
+    enabled: true, amountPaise: 250000,
     allowedCategories: ["memorial", "birthday", "anniversary", "general"], maxMessageLength: 300,
   },
   flexibleDonation: {
