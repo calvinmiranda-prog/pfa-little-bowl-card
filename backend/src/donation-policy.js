@@ -32,7 +32,6 @@ export const donationPolicySchema = z.object({
   sponsorDay: z.object({
     enabled: z.boolean(),
     amountPaise: positivePaise,
-    capacityPerDate: z.number().int().positive().safe().nullable(),
     allowedCategories: z.array(z.enum(["memorial", "birthday", "anniversary", "general"])).min(1),
     maxMessageLength: z.number().int().min(0).max(2000),
   }).strict(),
@@ -92,7 +91,6 @@ export function resolveSponsorDayTerms(policy) {
   return {
     amountPaise: policy.sponsorDay.amountPaise,
     currency: "INR",
-    capacityPerDate: policy.sponsorDay.capacityPerDate,
     allowedCategories: [...policy.sponsorDay.allowedCategories],
     maxMessageLength: policy.sponsorDay.maxMessageLength,
     policyVersion: policy.version,
