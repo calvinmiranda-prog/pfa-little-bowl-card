@@ -142,7 +142,8 @@ export function createApp({
       });
     } catch (error) { next(error); }
   });
-\n  app.post("/api/payments/orders", jsonParser, (req, res, next) => handleOrder(req, res, next));
+
+  app.post("/api/payments/orders", jsonParser, (req, res, next) => handleOrder(req, res, next));
 
   app.post("/api/payments/verify", jsonParser, async (req, res, next) => {
     const parsed = checkoutSchema.safeParse(req.body);
