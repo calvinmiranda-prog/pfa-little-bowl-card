@@ -72,7 +72,7 @@ test("order handler maps a new durable claim to a provider order response", asyn
   });
   const res = response();
   await handler(request({ requestType: "sponsor_day", requestId: "11111111-1111-4111-8111-111111111111" }, "K".repeat(43)), res, (e) => { throw e; });
-  assert.equal(res.statusCode, 201);
+  assert.equal(res.statusCode, 201, JSON.stringify(res.body));
   assert.equal(res.body.orderId, "order_123");
   assert.equal(res.body.paymentTransactionId, "pay-tx");
 });
