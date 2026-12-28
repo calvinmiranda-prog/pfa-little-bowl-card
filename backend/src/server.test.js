@@ -317,3 +317,30 @@ test("public donation intake rejects browser-supplied amount and currency", asyn
     assert.equal(response.status, 400);
   });
 });
+
+test("public policy endpoint fails closed when no approved policy is configured", async () => {
+  const app = createApp({ config: CONFIG, pool: fakePool, rateLimiter: noRateLimit });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/donations/policy", { headers: { Origin: ORIGIN } });
+    assert.equal(response.status, 503);
+  });
+});
+
+test("public policy endpoint returns approved terms and privacy wording only", async () => {
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    donationPolicyRaw: JSON.stringify(TEST_DONATION_POLICY),
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/donations/policy", { headers: { Origin: ORIGIN } });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.policyVersion, "ci-policy-1");
+    assert.equal(body.privacyNotice.version, "ci-privacy-1");
+    assert.equal(body.privacyNotice.text, TEST_DONATION_POLICY.privacyNoticeText);
+    assert.equal(body.sponsorDay.amountPaise, 250000);
+    assert.equal(body.sponsorDay.currency, "INR");
+    assert.equal(body.flexibleDonation.minimumPaise, 10000);
+    assert.equal(JSON.stringify(body).includes("retentionScheduleId"), false);
+  });
+});
