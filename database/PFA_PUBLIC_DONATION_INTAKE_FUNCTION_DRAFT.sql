@@ -75,6 +75,17 @@ begin
      or v_policy->>'retentionEffectiveAt' <> p_payload->>'retentionEffectiveAt' then
     raise exception 'No matching active PFA donation policy';
   end if;
+  if jsonb_typeof(v_policy->'contactFields') <> 'object'
+     or jsonb_typeof(v_policy->'consentRules') <> 'array'
+     or jsonb_typeof(v_policy->'sponsorDay') <> 'object'
+     or jsonb_typeof(v_policy->'flexibleDonation') <> 'object'
+     or nullif(v_policy->'sponsorDay'->>'amountPaise','') is null
+     or nullif(v_policy->'sponsorDay'->>'maxMessageLength','') is null
+     or nullif(v_policy->'flexibleDonation'->>'minimumPaise','') is null
+     or nullif(v_policy->'flexibleDonation'->>'maximumPaise','') is null
+     or nullif(v_policy->'flexibleDonation'->>'incrementPaise','') is null then
+    raise exception 'Active PFA donation policy is incomplete';
+  end if;
 
   v_phone := nullif(p_payload->>'phone','');
   v_email := nullif(p_payload->>'email','');
@@ -96,14 +107,15 @@ begin
 
   v_message := nullif(p_payload->>'dedicationMessage','');
   if v_request_type = 'sponsor_day' then
-    if v_amount <> (v_policy->'sponsorDay'->>'amountPaise')::bigint
+    if v_amount is distinct from (v_policy->'sponsorDay'->>'amountPaise')::bigint
        or coalesce((v_policy->'sponsorDay'->>'enabled')::boolean, false) is not true
-       or not (v_policy->'sponsorDay'->'allowedCategories' ? (p_payload->>'dedicationCategory'))
+       or coalesce(v_policy->'sponsorDay'->'allowedCategories' ? (p_payload->>'dedicationCategory'), false) is not true
        or length(coalesce(v_message,'')) > (v_policy->'sponsorDay'->>'maxMessageLength')::integer then
       raise exception 'Sponsor-a-Day request does not match active policy';
     end if;
   elsif v_request_type = 'flexible_donation' then
     if coalesce((v_policy->'flexibleDonation'->>'enabled')::boolean, false) is not true
+       or (v_policy->'flexibleDonation'->>'incrementPaise')::bigint <= 0
        or v_amount < (v_policy->'flexibleDonation'->>'minimumPaise')::bigint
        or v_amount > (v_policy->'flexibleDonation'->>'maximumPaise')::bigint
        or mod(v_amount - (v_policy->'flexibleDonation'->>'minimumPaise')::bigint,
