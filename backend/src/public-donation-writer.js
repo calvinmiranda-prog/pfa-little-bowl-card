@@ -14,7 +14,9 @@ export async function createPublicDonationRequest({ pool, requestType, submissio
       || submission.request.amountPaise <= 0
       || submission.request.privacyNoticeAccepted !== true
       || typeof submission.request.policyVersion !== "string"
-      || typeof submission.request.privacyNoticeVersion !== "string") {
+      || typeof submission.request.privacyNoticeVersion !== "string"
+      || typeof submission.request.retentionScheduleId !== "string"
+      || typeof submission.request.retentionEffectiveAt !== "string") {
     return { ok: false, reason: "invalid_validated_submission" };
   }
 
