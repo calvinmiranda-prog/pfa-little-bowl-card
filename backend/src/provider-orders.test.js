@@ -127,6 +127,23 @@ test("uncertain provider create is blocked and never creates a replacement", asy
   assert.deepEqual(result, { action: "reconciliation_required" });
   assert.equal(recoveryQueries, 0);
   assert.ok(log.some((entry) => entry.sql.includes("state = 'reconciliation_required'")));
+  assert.ok(log.some((entry) => entry.sql === "BEGIN"));
+  assert.ok(log.some((entry) => entry.sql === "COMMIT"));
+  assert.ok(log.some((entry) => entry.sql.includes("SET status = 'verification_required'")));
+});
+
+test("reconciliation failure does not downgrade a completed attempt", async () => {
+  const { pool, log } = fakePool({ currentState: "completed" });
+  const result = await createOrRecoverOrder({
+    pool,
+    provider: { async createOrder() { throw new Error("timeout"); } },
+    attempt,
+    freshClaim: true,
+  });
+  assert.deepEqual(result, { action: "reconciliation_required" });
+  assert.equal(log.some((entry) => entry.sql.includes("SET state = 'reconciliation_required'")), false);
+  assert.equal(log.some((entry) => entry.sql.includes("SET status = 'verification_required'")), false);
+  assert.ok(log.some((entry) => entry.sql === "COMMIT"));
 });
 
 test("reconciliation attaches exactly one matching order by saved receipt", async () => {
