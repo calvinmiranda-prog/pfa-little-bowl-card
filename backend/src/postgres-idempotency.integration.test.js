@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { randomUUID, createHash } from "node:crypto";
+import { claimOrderAttempt } from "./order-attempts.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
@@ -119,8 +120,58 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
       await roleClient.query("RESET ROLE");
       roleClient.release();
     }
+
+    const claimRequestId = randomUUID();
+    await pool.query(
+      "INSERT INTO public.sponsor_day_requests (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency) VALUES ($1, CURRENT_DATE, 'Runtime Test Donor', 'general', 125000, 'INR')",
+      [claimRequestId],
+    );
+    const runtimePool = {
+      async connect() {
+        const client = await pool.connect();
+        await client.query("SET ROLE pfa_payment_runtime");
+        return {
+          query: (...args) => client.query(...args),
+          release: async () => {
+            await client.query("RESET ROLE");
+            client.release();
+          },
+        };
+      },
+    };
+    const idempotencyKey = randomUUID().replaceAll("-", "");
+    const claim = await claimOrderAttempt({
+      pool: runtimePool,
+      requestType: "sponsor_day",
+      requestId: claimRequestId,
+      idempotencyKey,
+    });
+    assert.equal(claim.action, "claimed");
+    assert.equal(claim.amountPaise, 125000);
+    assert.equal(claim.currency, "INR");
+
+    const replay = await claimOrderAttempt({
+      pool: runtimePool,
+      requestType: "sponsor_day",
+      requestId: claimRequestId,
+      idempotencyKey,
+    });
+    assert.equal(replay.action, "reconcile_or_wait");
+    assert.equal(replay.attemptId, claim.attemptId);
+
+    const otherKey = await claimOrderAttempt({
+      pool: runtimePool,
+      requestType: "sponsor_day",
+      requestId: claimRequestId,
+      idempotencyKey: randomUUID().replaceAll("-", ""),
+    });
+    assert.equal(otherKey.action, "conflict");
+
   } finally {
     await pool.query("DELETE FROM public.payment_order_attempts WHERE id = $1", [attemptId]).catch(() => {});
+    await pool.query("DELETE FROM public.payment_order_attempts WHERE request_id = $1", [claimRequestId]).catch(() => {});
+    await pool.query("DELETE FROM public.payment_transactions WHERE sponsor_day_request_id = $1", [claimRequestId]).catch(() => {});
+    await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [claimRequestId]).catch(() => {});
     await pool.query("DELETE FROM public.payment_transactions WHERE id = $1", [paymentId]).catch(() => {});
     await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [sponsorRequestId]).catch(() => {});
     await pool.end();
