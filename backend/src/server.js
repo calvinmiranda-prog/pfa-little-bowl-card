@@ -110,6 +110,7 @@ export function createApp({
   });
 
   app.get("/api/donations/policy", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     const activePolicy = resolveDonationPolicy(donationPolicyRaw, new Date());
     if (!activePolicy.enabled) {
       return res.status(503).json({ error: "Donation intake is not currently available." });
