@@ -84,68 +84,16 @@ app.get("/health", (_req, res) => res.json({ ok: true, service: "pfa-little-bowl
 app.use("/api/payments/orders", requireConfig, enforceBrowserOrigin);
 app.use("/api/payments/verify", requireConfig, enforceBrowserOrigin);
 
-app.post("/api/payments/orders", jsonParser, async (req, res, next) => {
-  const parsed = orderSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Invalid order request." });
-  const { requestType, requestId } = parsed.data;
-  const table = requestType === "sponsor_day" ? "sponsor_day_requests" : "flexible_donation_requests";
-  const fk = requestType === "sponsor_day" ? "sponsor_day_request_id" : "flexible_donation_request_id";
-  const client = await pool.connect();
-  let clientReleased = false;
-  let transactionId;
-  try {
-    await client.query("BEGIN");
-    const request = await client.query(
-      `SELECT id, amount_paise, currency FROM public.${table} WHERE id = $1 FOR UPDATE`, [requestId]
-    );
-    if (!request.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Donation request not found." }); }
-    const amount = Number(request.rows[0].amount_paise);
-    if (!Number.isSafeInteger(amount) || amount < 10000 || request.rows[0].currency !== "INR") {
-      await client.query("ROLLBACK"); return res.status(400).json({ error: "Donation amount or currency is not eligible for online checkout." });
-    }
-    const inserted = await client.query(
-      `INSERT INTO public.payment_transactions (${fk}, gateway, amount_paise, currency, status, payment_method)
-       VALUES ($1, 'razorpay', $2, 'INR', 'created', 'online') RETURNING id`,
-      [requestId, amount]
-    );
-    transactionId = inserted.rows[0].id;
-    await client.query("COMMIT");
-    // Release the database connection before the external Razorpay call.
-    // Otherwise concurrent requests can exhaust the small pool while each
-    // waits for a second connection to persist its provider response.
-    client.release();
-    clientReleased = true;
+import { createRazorpayProvider } from "./razorpay-provider.js";
+import { createOrderHandler } from "./order-handler.js";
 
-    const order = await razorpay("/orders", {
-      amount, currency: "INR", receipt: "pfa_" + transactionId.replaceAll("-", "").slice(0, 32),
-      notes: { pfa_payment_transaction_id: transactionId, pfa_request_type: requestType, pfa_request_id: requestId },
-    });
-    await pool.query(
-      "UPDATE public.payment_transactions SET gateway_order_id = $1, status = 'pending' WHERE id = $2 AND status = 'created'",
-      [order.id, transactionId]
-    );
-    return res.status(201).json({
-      paymentTransactionId: transactionId,
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      keyId: env.data.RAZORPAY_KEY_ID,
-    });
-  } catch (error) {
-    if (!clientReleased) {
-      try { await client.query("ROLLBACK"); } catch {}
-    }
-    if (transactionId) {
-      // A network timeout or a failed DB write does not prove Razorpay failed
-      // to create the order. Preserve the attempt for reconciliation instead
-      // of recording a false terminal failure.
-      await pool.query("UPDATE public.payment_transactions SET status = 'verification_required' WHERE id = $1 AND status = 'created'", [transactionId]).catch(() => {});
-    }
-    next(error);
-  } finally {
-    if (!clientReleased) client.release();
-  }
-});
+const orderProvider = env.success
+  ? createRazorpayProvider({ keyId: env.data.RAZORPAY_KEY_ID, keySecret: env.data.RAZORPAY_KEY_SECRET })
+  : null;
+
+app.post("/api/payments/orders", jsonParser, (req, res, next) =>
+  createOrderHandler({ pool, provider: orderProvider, keyId: env.data.RAZORPAY_KEY_ID })(req, res, next)
+);
 
 app.post("/api/payments/verify", jsonParser, async (req, res, next) => {
   const parsed = checkoutSchema.safeParse(req.body);
