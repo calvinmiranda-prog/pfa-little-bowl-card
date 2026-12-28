@@ -10,6 +10,7 @@ const NOW = new Date("2026-12-29T00:00:00.000Z");
 const VALID_POLICY = {
   version: "pfa-policy-test-1",
   privacyNoticeVersion: "privacy-test-1",
+  privacyNoticeText: "Test-only privacy notice text.",
   effectiveAt: "2026-12-28T00:00:00.000Z",
   expiresAt: "2027-12-28T00:00:00.000Z",
   retentionScheduleId: "approved-retention-test",
