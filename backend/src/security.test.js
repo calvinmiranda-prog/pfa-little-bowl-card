@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { verifyCheckoutSignature, verifyWebhookSignature, canTransitionPaymentToVerifiedPaid } from "./security.js";
+import { verifyCheckoutSignature, verifyWebhookSignature, canTransitionPaymentToVerifiedPaid, isAllowedBrowserOrigin } from "./security.js";
 
 test("checkout signature accepts exact order/payment pair", () => {
   const secret = "test_secret";
@@ -35,4 +35,15 @@ test("only allowed payment states can transition to verified_paid", () => {
   for (const status of ["verified_paid", "failed", "refunded", "unknown", null]) {
     assert.equal(canTransitionPaymentToVerifiedPaid(status), false);
   }
+});
+
+test("browser origin allowlist matches only the configured site origin", () => {
+  const site = "https://littlebowl.pfa.sunfleurs.com/donate";
+  assert.equal(isAllowedBrowserOrigin("https://littlebowl.pfa.sunfleurs.com", site), true);
+  assert.equal(isAllowedBrowserOrigin("https://littlebowl.pfa.sunfleurs.com.evil.example", site), false);
+  assert.equal(isAllowedBrowserOrigin("https://evil.example", site), false);
+  assert.equal(isAllowedBrowserOrigin("http://littlebowl.pfa.sunfleurs.com", site), false);
+  assert.equal(isAllowedBrowserOrigin(undefined, site), false);
+  assert.equal(isAllowedBrowserOrigin("null", "file:///tmp/index.html"), false);
+  assert.equal(isAllowedBrowserOrigin("https://littlebowl.pfa.sunfleurs.com", "not a URL"), false);
 });
