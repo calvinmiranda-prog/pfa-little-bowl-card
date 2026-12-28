@@ -122,7 +122,7 @@ export async function createOrRecoverOrder({ pool, provider, attempt, freshClaim
       return { action: "reconciliation_required" };
     }
     const items = Array.isArray(results?.items) ? results.items : [];
-    if (items.length !== 1 || !matchesAttempt(items[0], attempt)) {
+    if (results?.incomplete === true || items.length !== 1 || !matchesAttempt(items[0], attempt)) {
       return { action: "manual_reconciliation_required" };
     }
     order = items[0];
