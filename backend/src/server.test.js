@@ -239,7 +239,7 @@ const TEST_DONATION_POLICY = {
     wording: "CI-only receipt wording.", required: false,
   }],
   sponsorDay: {
-    enabled: true, amountPaise: 250000, capacityPerDate: null,
+    enabled: true, amountPaise: 250000,
     allowedCategories: ["memorial", "birthday", "anniversary", "general"],
     maxMessageLength: 300,
   },
