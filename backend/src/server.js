@@ -57,7 +57,7 @@ function enforceBrowserOrigin(req, res, next) {
   res.setHeader("Vary", "Origin");
   if (req.method === "OPTIONS") {
     res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Idempotency-Key");
     return res.status(204).end();
   }
   next();
