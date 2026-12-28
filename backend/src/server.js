@@ -90,6 +90,7 @@ app.post("/api/payments/orders", jsonParser, async (req, res, next) => {
   const table = requestType === "sponsor_day" ? "sponsor_day_requests" : "flexible_donation_requests";
   const fk = requestType === "sponsor_day" ? "sponsor_day_request_id" : "flexible_donation_request_id";
   const client = await pool.connect();
+  let clientReleased = false;
   let transactionId;
   try {
     await client.query("BEGIN");
@@ -108,6 +109,11 @@ app.post("/api/payments/orders", jsonParser, async (req, res, next) => {
     );
     transactionId = inserted.rows[0].id;
     await client.query("COMMIT");
+    // Release the database connection before the external Razorpay call.
+    // Otherwise concurrent requests can exhaust the small pool while each
+    // waits for a second connection to persist its provider response.
+    client.release();
+    clientReleased = true;
 
     const order = await razorpay("/orders", {
       amount, currency: "INR", receipt: "pfa_" + transactionId.replaceAll("-", "").slice(0, 32),
@@ -125,7 +131,9 @@ app.post("/api/payments/orders", jsonParser, async (req, res, next) => {
       keyId: env.data.RAZORPAY_KEY_ID,
     });
   } catch (error) {
-    try { await client.query("ROLLBACK"); } catch {}
+    if (!clientReleased) {
+      try { await client.query("ROLLBACK"); } catch {}
+    }
     if (transactionId) {
       // A network timeout or a failed DB write does not prove Razorpay failed
       // to create the order. Preserve the attempt for reconciliation instead
@@ -133,7 +141,9 @@ app.post("/api/payments/orders", jsonParser, async (req, res, next) => {
       await pool.query("UPDATE public.payment_transactions SET status = 'verification_required' WHERE id = $1 AND status = 'created'", [transactionId]).catch(() => {});
     }
     next(error);
-  } finally { client.release(); }
+  } finally {
+    if (!clientReleased) client.release();
+  }
 });
 
 app.post("/api/payments/verify", jsonParser, async (req, res, next) => {
