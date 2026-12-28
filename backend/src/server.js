@@ -3,7 +3,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import pg from "pg";
 import { z } from "zod";
-import { verifyCheckoutSignature, verifyWebhookSignature, canTransitionPaymentToVerifiedPaid } from "./security.js";
+import { verifyCheckoutSignature, verifyWebhookSignature, canTransitionPaymentToVerifiedPaid, isAllowedBrowserOrigin } from "./security.js";
 
 const { Pool } = pg;
 const app = express();
@@ -49,7 +49,7 @@ function enforceBrowserOrigin(req, res, next) {
   // configured public donation site. Razorpay webhooks use a separate route.
   const allowedOrigin = new URL(env.data.PUBLIC_SITE_ORIGIN).origin;
   const requestOrigin = req.get("origin");
-  if (!requestOrigin || requestOrigin !== allowedOrigin) {
+  if (!isAllowedBrowserOrigin(requestOrigin, env.data.PUBLIC_SITE_ORIGIN)) {
     return res.status(403).json({ error: "Origin not allowed." });
   }
   res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
