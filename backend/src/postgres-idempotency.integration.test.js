@@ -21,8 +21,8 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
     );
     await pool.query(
       `INSERT INTO public.payment_transactions
-         (id, sponsor_day_request_id, amount_paise, currency)
-       VALUES ($1, $2, 250000, 'INR')`,
+         (id, sponsor_day_request_id, amount_paise, currency, payment_method)
+       VALUES ($1, $2, 250000, 'INR', 'online')`,
       [paymentId, sponsorRequestId],
     );
 
