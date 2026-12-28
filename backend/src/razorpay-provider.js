@@ -40,17 +40,28 @@ export function createRazorpayProvider({ keyId, keySecret, fetchImpl = fetch }) 
       if (typeof receipt !== "string" || receipt.length < 1 || receipt.length > 40) {
         throw new TypeError("Invalid Razorpay receipt.");
       }
-      const params = new URLSearchParams({ receipt, count: "100", skip: "0" });
-      const result = await request("/orders?" + params.toString());
-      if (!Array.isArray(result.items) || !Number.isInteger(result.count)) {
-        throw new Error("Razorpay returned an unexpected order collection.");
+      const items = [];
+      const pageSize = 100;
+      const maxPages = 5;
+      for (let page = 0; page < maxPages; page += 1) {
+        const params = new URLSearchParams({
+          receipt,
+          count: String(pageSize),
+          skip: String(page * pageSize),
+        });
+        const result = await request("/orders?" + params.toString());
+        if (!Array.isArray(result.items) || !Number.isInteger(result.count)
+            || result.count !== result.items.length) {
+          throw new Error("Razorpay returned an unexpected order collection.");
+        }
+        items.push(...result.items);
+        if (result.items.length < pageSize) {
+          return { items, incomplete: false, count: items.length };
+        }
       }
-      // This first page is sufficient only when it is complete. Never treat a
-      // truncated page as a unique match; caller must keep the attempt blocked.
-      if (result.count > result.items.length) {
-        return { items: result.items, incomplete: true, count: result.count };
-      }
-      return { items: result.items, incomplete: false, count: result.count };
+      // A full final page means there may be more matches. Do not claim the
+      // receipt lookup is exhaustive after the bounded recovery scan.
+      return { items, incomplete: true, count: items.length };
     },
   });
 }
