@@ -229,6 +229,7 @@ test("environment schema accepts integer paise policy and rejects malformed valu
 const TEST_DONATION_POLICY = {
   version: "ci-policy-1",
   privacyNoticeVersion: "ci-privacy-1",
+  privacyNoticeText: "CI-only privacy notice. No real donor data is collected.",
   effectiveAt: "2026-12-28T00:00:00.000Z",
   expiresAt: "2027-12-28T00:00:00.000Z",
   retentionScheduleId: "ci-retention-1",
