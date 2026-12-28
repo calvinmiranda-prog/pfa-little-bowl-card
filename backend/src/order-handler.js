@@ -2,7 +2,7 @@ import { claimOrderAttempt } from "./order-attempts.js";
 import { createOrRecoverOrder } from "./provider-orders.js";
 
 /** Idempotent HTTP order handler. Provider calls happen only after durable claim commit. */
-export function createOrderHandler({ pool, provider, keyId }) {
+export function createOrderHandler({ pool, provider, keyId, claimAttempt = claimOrderAttempt, orderFlow = createOrRecoverOrder }) {
   return async function handleOrder(req, res, next) {
     const parsed = req.body;
     if (!parsed || !["sponsor_day", "flexible_donation"].includes(parsed.requestType)
@@ -15,7 +15,7 @@ export function createOrderHandler({ pool, provider, keyId }) {
       return res.status(428).json({ error: "Idempotency-Key header is required." });
     }
     try {
-      const claim = await claimOrderAttempt({
+      const claim = await claimAttempt({
         pool, requestType: parsed.requestType, requestId: parsed.requestId, idempotencyKey,
       });
       if (claim.action === "not_found") return res.status(404).json({ error: "Donation request not found." });
@@ -51,7 +51,7 @@ export function createOrderHandler({ pool, provider, keyId }) {
         provider_order_id: claim.providerOrderId ?? null,
         state: claim.state,
       };
-      const outcome = await createOrRecoverOrder({
+      const outcome = await orderFlow({
         pool, provider, attempt, freshClaim: claim.action === "claimed",
       });
       if (outcome.action === "order_ready" || outcome.action === "already_completed") {
