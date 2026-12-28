@@ -16,7 +16,7 @@ create table public.payment_order_attempts (
 
   -- Store only the SHA-256 digest of the client idempotency key, never the
   -- raw key. The API must validate a high-entropy key before hashing it.
-  idempotency_key_hash bytea not null
+  idempotency_key_hash bytea not null unique
     check (octet_length(idempotency_key_hash) = 32),
 
   payment_transaction_id uuid not null unique
@@ -46,9 +46,6 @@ create table public.payment_order_attempts (
   updated_at timestamptz not null default now(),
   reconciled_at timestamptz,
 
-  constraint payment_order_attempts_idempotency_unique
-    unique (idempotency_key_hash),
-
   constraint payment_order_attempts_provider_order_state
     check (
       (state in ('created','completed') and provider_order_id is not null)
@@ -66,6 +63,53 @@ create unique index payment_order_attempts_one_active_per_request
 create index payment_order_attempts_reconciliation_queue
   on public.payment_order_attempts(created_at)
   where state in ('creating','reconciliation_required');
+
+
+create or replace function private.pfa_check_order_attempt_matches_payment()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+declare
+  v_request_id uuid;
+  v_request_type text;
+  v_amount bigint;
+  v_currency text;
+begin
+  select p.sponsor_day_request_id, p.flexible_donation_request_id,
+         p.amount_paise, p.currency
+    into v_request_id, v_request_type, v_amount, v_currency
+    from public.payment_transactions as p
+   where p.id = new.payment_transaction_id
+   for share;
+
+  if not found then
+    raise exception 'Payment transaction does not exist';
+  end if;
+
+  if v_request_type is not null then
+    if new.request_type <> 'sponsor_day'
+       or new.request_id <> v_request_type then
+      raise exception 'Order attempt request does not match payment transaction';
+    end if;
+  else
+    if new.request_type <> 'flexible_donation'
+       or new.request_id <> v_request_id then
+      raise exception 'Order attempt request does not match payment transaction';
+    end if;
+  end if;
+
+  if new.amount_paise <> v_amount or new.currency <> v_currency then
+    raise exception 'Order attempt amount/currency does not match payment transaction';
+  end if;
+
+  return new;
+end;
+$;
+
+create trigger pfa_order_attempt_matches_payment
+before insert or update on public.payment_order_attempts
+for each row execute function private.pfa_check_order_attempt_matches_payment();
 
 create or replace function private.pfa_guard_order_attempt_update()
 returns trigger
