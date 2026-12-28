@@ -7,12 +7,16 @@ const REQUESTS = Object.freeze({
 });
 
 /** Claims one durable order attempt in a short PostgreSQL transaction. */
-export async function claimOrderAttempt({ pool, requestType, requestId, idempotencyKey }) {
+export async function claimOrderAttempt({ pool, requestType, requestId, idempotencyKey, minimumOnlineAmountPaise }) {
   const mapping = REQUESTS[requestType];
   if (!mapping) return { action: "invalid_request" };
   let keyHash;
   try { keyHash = hashIdempotencyKey(idempotencyKey); }
   catch { return { action: "invalid_idempotency_key" }; }
+
+  if (!Number.isSafeInteger(minimumOnlineAmountPaise) || minimumOnlineAmountPaise <= 0) {
+    return { action: "payment_policy_not_configured" };
+  }
 
   const client = await pool.connect();
   let inTransaction = false;
@@ -29,7 +33,7 @@ export async function claimOrderAttempt({ pool, requestType, requestId, idempote
     }
     const amountPaise = Number(requestResult.rows[0].amount_paise);
     const currency = requestResult.rows[0].currency;
-    if (!Number.isSafeInteger(amountPaise) || amountPaise < 10000 || currency !== "INR") {
+    if (!Number.isSafeInteger(amountPaise) || amountPaise < minimumOnlineAmountPaise || currency !== "INR") {
       await client.query("ROLLBACK"); inTransaction = false;
       return { action: "ineligible_amount" };
     }
