@@ -8,7 +8,7 @@ import { verifyCheckoutSignature, isAllowedBrowserOrigin } from "./security.js";
 import { processRazorpayWebhook } from "./webhook-processor.js";
 import { createRazorpayProvider } from "./razorpay-provider.js";
 import { createOrderHandler } from "./order-handler.js";
-import { resolveDonationPolicy } from "./donation-policy.js";
+import { resolveDonationPolicy, resolveSponsorDayTerms, resolveFlexibleDonationTerms } from "./donation-policy.js";
 import { buildSponsorDaySubmission, buildFlexibleDonationSubmission } from "./donation-submission.js";
 import { createPublicDonationRequest } from "./public-donation-writer.js";
 
@@ -107,6 +107,25 @@ export function createApp({
     provider: orderProvider,
     keyId: config?.RAZORPAY_KEY_ID,
     orderPolicy: { minimumOnlineAmountPaise: config?.PFA_ONLINE_MINIMUM_AMOUNT_PAISE ?? null },
+  });
+
+  app.get("/api/donations/policy", (req, res) => {
+    const activePolicy = resolveDonationPolicy(donationPolicyRaw, new Date());
+    if (!activePolicy.enabled) {
+      return res.status(503).json({ error: "Donation intake is not currently available." });
+    }
+    const policy = activePolicy.policy;
+    return res.json({
+      policyVersion: policy.version,
+      privacyNotice: {
+        version: policy.privacyNoticeVersion,
+        text: policy.privacyNoticeText,
+      },
+      contactFields: policy.contactFields,
+      consentRules: policy.consentRules,
+      sponsorDay: resolveSponsorDayTerms(policy),
+      flexibleDonation: resolveFlexibleDonationTerms(policy),
+    });
   });
 
   app.post("/api/donations/requests", jsonParser, async (req, res, next) => {
