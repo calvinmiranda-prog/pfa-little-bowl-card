@@ -23,6 +23,7 @@ const consentRule = z.object({
 export const donationPolicySchema = z.object({
   version: nonBlank,
   privacyNoticeVersion: nonBlank,
+  privacyNoticeText: nonBlank.max(12000),
   effectiveAt: isoTimestamp,
   expiresAt: isoTimestamp,
   retentionScheduleId: nonBlank,
