@@ -16,7 +16,7 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
   const providerOrderId = "order_" + randomUUID().replaceAll("-", "");
   try {
     await pool.query(
-      "INSERT INTO public.sponsor_day_requests (id, amount_paise, currency) VALUES ($1, 250000, 'INR')",
+      "INSERT INTO public.sponsor_day_requests (id, donor_name, dedication_category, amount_paise, currency) VALUES ($1, 'CI Test Donor', 'general', 250000, 'INR')",
       [sponsorRequestId],
     );
     await pool.query(
@@ -96,6 +96,24 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
       "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.payment_order_attempts'::regclass",
     );
     assert.equal(rls.rows[0].relrowsecurity, true);
+
+    const role = await pool.query(
+      `SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls
+         FROM pg_roles WHERE rolname = 'pfa_payment_runtime'`,
+    );
+    assert.deepEqual(role.rows[0], {
+      rolsuper: false,
+      rolcreatedb: false,
+      rolcreaterole: false,
+      rolbypassrls: false,
+    });
+
+    await pool.query("SET ROLE pfa_payment_runtime");
+    await assert.rejects(
+      pool.query("SELECT donor_name FROM public.sponsor_day_requests"),
+      /permission denied/i,
+    );
+    await pool.query("RESET ROLE");
   } finally {
     await pool.query("DELETE FROM public.payment_order_attempts WHERE id = $1", [attemptId]).catch(() => {});
     await pool.query("DELETE FROM public.payment_transactions WHERE id = $1", [paymentId]).catch(() => {});
