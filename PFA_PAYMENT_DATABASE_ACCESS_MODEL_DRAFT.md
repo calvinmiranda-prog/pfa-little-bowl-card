@@ -140,3 +140,14 @@ Important limits:
 - No Razorpay Test Mode request was made; provider API behaviour and receipt-recovery pagination still need Test Mode validation.
 - No production Supabase migration, role/grant/policy change, backend deployment, public-page cutover, PR merge, or live payment activation occurred.
 - PFA approval of the business rules and staff/data access matrix remains outstanding.
+
+
+### Early webhook delivery retry test — passed (2026-12-29)
+
+- [Corrected early-webhook retry CI run](https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52389201916)
+- The test now constructs a structurally valid, correctly HMAC-signed `order.paid` webhook for an order ID that is not yet mapped to a PFA payment transaction.
+- The processor returns HTTP 503 and rolls back the deduplication event row, allowing Razorpay's retry to be processed after the order mapping is persisted.
+- The normal mapped webhook then verifies the payment, completes the attempt, and duplicate delivery is acknowledged.
+- This is a disposable PostgreSQL/fictional-data integration test only; no Razorpay API request, PFA production database write, deployment, or live payment activation occurred.
+
+The next implementation gate remains the HTTP order-creation route: the existing route still creates a fresh payment transaction/order per call and does not use the tested idempotency claim/recovery modules. It must be replaced and tested end-to-end before any payment endpoint is deployed. The frontend currently has no Razorpay checkout flow on the sponsor page; the SBI UPI path remains the only presented payment method.
