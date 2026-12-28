@@ -3,7 +3,8 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import pg from "pg";
 import { z } from "zod";
-import { verifyCheckoutSignature, verifyWebhookSignature, canTransitionPaymentToVerifiedPaid, isAllowedBrowserOrigin } from "./security.js";
+import { verifyCheckoutSignature, isAllowedBrowserOrigin } from "./security.js";
+import { processRazorpayWebhook } from "./webhook-processor.js";
 
 const { Pool } = pg;
 const app = express();
@@ -169,94 +170,16 @@ app.post("/api/payments/verify", jsonParser, async (req, res, next) => {
 });
 
 app.post("/api/payments/webhook", requireConfig, express.raw({ type: "application/json", limit: "256kb" }), async (req, res, next) => {
-  const signature = req.get("x-razorpay-signature");
-  const eventId = req.get("x-razorpay-event-id");
-  if (!verifyWebhookSignature(req.body, signature, env.data.RAZORPAY_WEBHOOK_SECRET)) return res.status(400).send("Invalid webhook signature");
-  if (!eventId || eventId.length > 128) return res.status(400).send("Missing event ID");
-  let event;
-  try { event = JSON.parse(req.body.toString("utf8")); } catch { return res.status(400).send("Invalid JSON"); }
-  if (event.event !== "order.paid") return res.status(200).send("Event ignored");
-  const order = event.payload?.order?.entity;
-  const payment = event.payload?.payment?.entity;
-  if (!order?.id || !payment?.id || payment.order_id !== order.id || payment.status !== "captured") return res.status(400).send("Invalid payment event");
-  const client = await pool.connect();
   try {
-    await client.query("BEGIN");
-    const seen = await client.query(
-      "INSERT INTO public.webhook_events (provider, provider_event_id, event_type, signature_valid, processing_status, payload_redacted) VALUES ('razorpay', $1, $2, true, 'received', $3::jsonb) ON CONFLICT (provider, provider_event_id) DO NOTHING RETURNING id",
-      [eventId, event.event, JSON.stringify({ order_id: order.id, payment_id: payment.id, amount: payment.amount, currency: payment.currency })]
-    );
-    if (!seen.rowCount) { await client.query("COMMIT"); return res.status(200).send("Duplicate event acknowledged"); }
-    const tx = await client.query(
-      "SELECT id, amount_paise, currency, status FROM public.payment_transactions WHERE gateway = 'razorpay' AND gateway_order_id = $1 FOR UPDATE",
-      [order.id]
-    );
-    // A valid webhook can race the DB write that attaches the Razorpay order
-    // ID, or arrive while that write is recovering from a transient failure.
-    // Roll back the event-ID insert and ask Razorpay to retry rather than
-    // permanently deduplicating an event that has not yet been reconciled.
-    if (tx.rowCount === 0) {
-      await client.query("ROLLBACK");
-      return res.status(503).send("Order is not linked yet; retry webhook delivery");
-    }
-    // More than one ledger row for one provider order is an integrity issue.
-    // Do not select an arbitrary row or mark the event processed.
-    if (tx.rowCount !== 1) {
-      await client.query("ROLLBACK");
-      return res.status(503).send("Order mapping is ambiguous; manual reconciliation required");
-    }
-    if (Number(tx.rows[0].amount_paise) !== payment.amount || tx.rows[0].currency !== payment.currency || order.amount !== payment.amount || order.currency !== payment.currency) {
-      await client.query("UPDATE public.webhook_events SET processing_status = 'rejected', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
-      await client.query("COMMIT");
-      return res.status(200).send("Payment event did not match an open PFA order");
-    }
-    // A distinct event for an already-paid transaction is acknowledged
-    // without attempting a second ledger transition. Terminal/unknown states
-    // are rejected so the webhook cannot bypass the approved transition graph.
-    if (tx.rows[0].status === "verified_paid") {
-      await client.query("UPDATE public.webhook_events SET processing_status = 'processed', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
-      // Repair a previously split ledger/attempt state if a prior version
-      // recorded the payment before completing its idempotency attempt.
-      await client.query(
-        `UPDATE public.payment_order_attempts
-            SET state = 'completed', reconciled_at = now(), updated_at = now()
-          WHERE payment_transaction_id = $1
-            AND provider_order_id = $2
-            AND state IN ('creating','created','reconciliation_required')`,
-        [tx.rows[0].id, order.id]
-      );
-      await client.query("COMMIT");
-      return res.status(200).send("Payment already verified");
-    }
-    if (!canTransitionPaymentToVerifiedPaid(tx.rows[0].status)) {
-      await client.query("UPDATE public.webhook_events SET processing_status = 'rejected', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
-      await client.query("COMMIT");
-      return res.status(200).send("Payment state does not permit verification; manual review required");
-    }
-    // Mark the event processed within this same transaction first. The v4
-    // payment integrity trigger requires a processed, signature-valid event.
-    await client.query("UPDATE public.webhook_events SET processing_status = 'processed', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
-    await client.query(
-      "UPDATE public.payment_transactions SET gateway_payment_id = $1, gateway_event_id = $2, status = 'verified_paid', verification_source = 'gateway_webhook', verified_at = now() WHERE id = $3",
-      [payment.id, eventId, tx.rows[0].id]
-    );
-    // Keep the idempotency attempt in sync with the authoritative ledger.
-    // This is atomic with the verified_paid transition and harmless for
-    // legacy transactions that do not have an order-attempt row.
-    await client.query(
-      `UPDATE public.payment_order_attempts
-          SET state = 'completed', reconciled_at = now(), updated_at = now()
-        WHERE payment_transaction_id = $1
-          AND provider_order_id = $2
-          AND state IN ('creating','created','reconciliation_required')`,
-      [tx.rows[0].id, order.id]
-    );
-    await client.query("COMMIT");
-    return res.status(200).send("Webhook processed");
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    next(error);
-  } finally { client.release(); }
+    const result = await processRazorpayWebhook({
+      pool,
+      rawBody: req.body,
+      signature: req.get("x-razorpay-signature"),
+      eventId: req.get("x-razorpay-event-id"),
+      secret: env.data.RAZORPAY_WEBHOOK_SECRET,
+    });
+    return res.status(result.status).send(result.body);
+  } catch (error) { next(error); }
 });
 
 app.use((error, _req, res, _next) => {
