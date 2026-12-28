@@ -8,6 +8,9 @@ import { verifyCheckoutSignature, isAllowedBrowserOrigin } from "./security.js";
 import { processRazorpayWebhook } from "./webhook-processor.js";
 import { createRazorpayProvider } from "./razorpay-provider.js";
 import { createOrderHandler } from "./order-handler.js";
+import { resolveDonationPolicy } from "./donation-policy.js";
+import { buildSponsorDaySubmission, buildFlexibleDonationSubmission } from "./donation-submission.js";
+import { createPublicDonationRequest } from "./public-donation-writer.js";
 
 const { Pool } = pg;
 
@@ -92,7 +95,7 @@ export function createApp({
 
   app.get("/health", (_req, res) => res.json({ ok: true, service: "pfa-little-bowl-payments" }));
 
-  app.use("/api/payments/orders", requireConfig, enforceBrowserOrigin);
+  app.use("/api/donations/requests", requireConfig, enforceBrowserOrigin);\n  app.use("/api/payments/orders", requireConfig, enforceBrowserOrigin);
   app.use("/api/payments/verify", requireConfig, enforceBrowserOrigin);
 
   const handleOrder = orderHandler ?? createOrderHandler({
@@ -101,7 +104,43 @@ export function createApp({
     keyId: config?.RAZORPAY_KEY_ID,
     orderPolicy: { minimumOnlineAmountPaise: config?.PFA_ONLINE_MINIMUM_AMOUNT_PAISE ?? null },
   });
-  app.post("/api/payments/orders", jsonParser, (req, res, next) => handleOrder(req, res, next));
+
+  app.post("/api/donations/requests", jsonParser, async (req, res, next) => {
+    const envelope = z.object({
+      requestType: z.enum(["sponsor_day", "flexible_donation"]),
+    }).passthrough().safeParse(req.body);
+    if (!envelope.success) return res.status(400).json({ error: "Invalid donation request." });
+
+    const { requestType, ...submissionInput } = envelope.data;
+    const activePolicy = resolveDonationPolicy(donationPolicyRaw, new Date());
+    if (!activePolicy.enabled) {
+      return res.status(503).json({ error: "Donation intake is not currently available." });
+    }
+
+    const submission = requestType === "sponsor_day"
+      ? buildSponsorDaySubmission(submissionInput, activePolicy.policy)
+      : buildFlexibleDonationSubmission(submissionInput, activePolicy.policy);
+    if (!submission.ok) {
+      return res.status(submission.status).json({
+        error: submission.status === 503
+          ? "This donation option is not currently available."
+          : "Donation request details are invalid.",
+      });
+    }
+
+    try {
+      const created = await donationRequestWriter({ pool, requestType, submission });
+      if (!created?.ok || !created.requestId) {
+        return res.status(500).json({ error: "Donation request could not be created." });
+      }
+      return res.status(201).json({
+        requestId: created.requestId,
+        requestType,
+        status: "pending",
+      });
+    } catch (error) { next(error); }
+  });
+\n  app.post("/api/payments/orders", jsonParser, (req, res, next) => handleOrder(req, res, next));
 
   app.post("/api/payments/verify", jsonParser, async (req, res, next) => {
     const parsed = checkoutSchema.safeParse(req.body);
@@ -188,7 +227,7 @@ export function buildRuntime({ env = process.env, fetchImpl = fetch } = {}) {
   return {
     config,
     pool,
-    app: createApp({ config, pool, orderProvider, paymentFetcher }),
+    app: createApp({ config, pool, orderProvider, paymentFetcher, donationPolicyRaw: config.PFA_DONATION_POLICY_JSON ?? null }),
   };
 }
 
