@@ -53,6 +53,24 @@ test("Razorpay webhook verifies and completes payment under restricted runtime r
     );
 
     const args = { pool: runtime, rawBody, signature, eventId, secret };
+
+    // A valid webhook arriving before its order mapping exists must be
+    // retryable: return 503 and roll back the dedupe row.
+    const earlyOrderId = "order_early_" + randomUUID().replaceAll("-", "");
+    const earlyBody = Buffer.from(rawBody.toString().replace(orderId, earlyOrderId));
+    const earlyEventId = "evt_early_" + randomUUID();
+    const earlySignature = createHmac("sha256", secret).update(earlyBody).digest("hex");
+    const early = await processRazorpayWebhook({
+      pool: runtime, rawBody: earlyBody, signature: earlySignature,
+      eventId: earlyEventId, secret,
+    });
+    assert.equal(early.status, 503);
+    const rolledBack = await admin.query(
+      "SELECT id FROM public.webhook_events WHERE provider = 'razorpay' AND provider_event_id = $1",
+      [earlyEventId],
+    );
+    assert.equal(rolledBack.rowCount, 0);
+
     const processed = await processRazorpayWebhook(args);
     assert.deepEqual(processed, { status: 200, body: "Webhook processed" });
 
