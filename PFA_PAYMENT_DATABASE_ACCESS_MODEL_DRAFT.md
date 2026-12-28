@@ -75,6 +75,21 @@ Latest successful run:
 
 **Scope limitation:** this is a syntax/schema and deny-by-default role check, not proof that the restricted role can perform the real order/webhook workflow. The current SQL intentionally grants it no payment-table privileges or RLS policies. The v4 and idempotency triggers' invoker-rights side effects have not yet been validated under a working least-privilege runtime permission set. Do not infer production readiness from this CI pass.
 
+
+### Restricted-role claim workflow test (CI-only permissions)
+
+A second CI-only permission fixture was added, and the actual `claimOrderAttempt()` module was run with `SET ROLE pfa_payment_runtime` against PostgreSQL 17. The latest run passed:
+- [Restricted-role PostgreSQL integration run](https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52386643391)
+- A first order claim succeeded through the real v4 and idempotency triggers.
+- Replaying the same idempotency key returned the existing in-progress attempt instead of inserting another.
+- A different key for the same request was rejected as a conflict.
+- Donor fields remained inaccessible to the runtime role.
+- The role remained non-superuser and `NOBYPASSRLS`.
+
+This exposed an important PostgreSQL privilege detail: `SELECT ... FOR SHARE` / `FOR UPDATE` requires UPDATE privilege on at least one column of the locked table. In the test fixture, narrow column grants were needed for request `payment_status`, payment `gateway_order_id`, and attempt `state` to support the lock paths and trigger side effects. These are test-only grants/policies, not an approved production policy. They must be reviewed against the full webhook and provider-order update workflows before production grants can be drafted.
+
+**Still unproven:** full webhook processing under the restricted role; provider order persistence and reconciliation under the role; event-table privileges and row-level policies; concurrent claims; and the exact production RLS predicates. The CI policy fixture uses permissive row predicates solely to test the mechanics and must not be copied into production.
+
 ## Required tests before any migration
 
 1. Connect using the proposed backend login and prove it is not superuser, not a role creator, not database creator, and not BYPASSRLS.
