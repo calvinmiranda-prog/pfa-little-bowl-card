@@ -89,7 +89,9 @@ begin
       'amount_paise', v_amount,
       'currency', 'INR',
       'policy_version', v_policy_version,
-      'privacy_notice_version', v_privacy_version
+      'privacy_notice_version', v_privacy_version,
+      'retention_schedule_id', p_payload->>'retentionScheduleId',
+      'retention_effective_at', p_payload->>'retentionEffectiveAt'
     )
   );
 
