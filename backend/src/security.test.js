@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { verifyCheckoutSignature, verifyWebhookSignature } from "./security.js";
+import { verifyCheckoutSignature, verifyWebhookSignature, canTransitionPaymentToVerifiedPaid } from "./security.js";
 
 test("checkout signature accepts exact order/payment pair", () => {
   const secret = "test_secret";
@@ -26,4 +26,13 @@ test("malformed signatures fail closed", () => {
   assert.equal(verifyCheckoutSignature({ orderId:"x", paymentId:"y", signature:"a".repeat(64), secret:"z" }), false);
   assert.equal(verifyWebhookSignature(Buffer.from("{}"), "bad", "z"), false);
   assert.equal(verifyWebhookSignature("{}", "a".repeat(64), "z"), false);
+});
+
+test("only allowed payment states can transition to verified_paid", () => {
+  for (const status of ["created", "pending", "verification_required"]) {
+    assert.equal(canTransitionPaymentToVerifiedPaid(status), true);
+  }
+  for (const status of ["verified_paid", "failed", "refunded", "unknown", null]) {
+    assert.equal(canTransitionPaymentToVerifiedPaid(status), false);
+  }
 });
