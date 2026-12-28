@@ -20,7 +20,7 @@ const VALID_POLICY = {
     wording: "Test-only approved receipt wording.", required: false,
   }],
   sponsorDay: {
-    enabled: true, amountPaise: 250000, capacityPerDate: null,
+    enabled: true, amountPaise: 250000,
     allowedCategories: ["memorial", "birthday", "anniversary", "general"],
     maxMessageLength: 300,
   },
@@ -70,7 +70,7 @@ test("valid policy returns server-owned sponsor terms and INR currency", () => {
   const result = resolveDonationPolicy(JSON.stringify(VALID_POLICY), NOW);
   assert.equal(result.enabled, true);
   assert.deepEqual(resolveSponsorDayTerms(result.policy), {
-    amountPaise: 250000, currency: "INR", capacityPerDate: null,
+    amountPaise: 250000, currency: "INR",
     allowedCategories: ["memorial", "birthday", "anniversary", "general"],
     maxMessageLength: 300, policyVersion: "pfa-policy-test-1",
     privacyNoticeVersion: "privacy-test-1",
