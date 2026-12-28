@@ -72,7 +72,7 @@ test("provider errors expose only a generic message and safe code", async () => 
   });
 });
 
-test("invalid credentials and receipt values are rejected", () => {
+test("invalid credentials and receipt values are rejected", async () => {
   assert.throws(() => createRazorpayProvider({ keyId: "", keySecret: "x" }), /credentials/);
   const provider = createRazorpayProvider({ keyId: "key", keySecret: "secret" });
   assert.rejects(provider.getOrdersByReceipt(""), /receipt/);
