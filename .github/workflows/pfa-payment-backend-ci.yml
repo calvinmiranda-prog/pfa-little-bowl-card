@@ -64,4 +64,6 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql
       - name: Assert runtime role cannot read donor PII or alter financial terms
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-privilege-boundary.sql
+      - name: Exercise payment flow under restricted runtime role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-runtime-payment-flow.sql
       - run: npm test
