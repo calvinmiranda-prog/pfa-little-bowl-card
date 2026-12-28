@@ -163,8 +163,18 @@ test("reconciliation attaches exactly one matching order by saved receipt", asyn
   assert.ok(log.some((entry) => entry.sql.includes("UPDATE public.payment_order_attempts")));
 });
 
-test("zero, multiple or mismatched receipt results require manual reconciliation", async () => {
-  for (const items of [[], [order, order], [{ ...order, amount: 1 }]]) {
+test("zero receipt results remain retryable; multiple or mismatched results require manual reconciliation", async () => {
+  {
+    const { pool, log } = fakePool({ currentState: "reconciliation_required" });
+    const result = await createOrRecoverOrder({
+      pool,
+      provider: { async getOrdersByReceipt() { return { items: [] }; } },
+      attempt: { ...attempt, state: "reconciliation_required" },
+    });
+    assert.deepEqual(result, { action: "reconciliation_required" });
+    assert.equal(log.some((entry) => entry.sql.includes("UPDATE public.payment_order_attempts")), false);
+  }
+  for (const items of [[order, order], [{ ...order, amount: 1 }]]) {
     const { pool, log } = fakePool({ currentState: "reconciliation_required" });
     const result = await createOrRecoverOrder({
       pool,
