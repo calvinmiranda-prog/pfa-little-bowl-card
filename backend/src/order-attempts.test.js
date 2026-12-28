@@ -96,12 +96,25 @@ test("checkout fails closed when PFA has not configured an online minimum", asyn
 
 test("configured online minimum is applied from server policy", async () => {
   let connected = false;
+  const calls = [];
+  const pool = { async connect() {
+    connected = true;
+    return {
+      async query(sql) {
+        calls.push(sql);
+        if (sql.includes("FROM public.sponsor_day_requests")) {
+          return { rowCount: 1, rows: [{ id: requestId, amount_paise: "250000", currency: "INR" }] };
+        }
+        return { rowCount: 0, rows: [] };
+      },
+      release() {},
+    };
+  } };
   const result = await claimOrderAttempt({
-    pool: { async connect() { connected = true; throw new Error("stop after policy check"); } },
-    requestType: "sponsor_day",
-    requestId,
-    idempotencyKey: validKey,
+    pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey,
     minimumOnlineAmountPaise: 500000,
   });
+  assert.deepEqual(result, { action: "ineligible_amount" });
   assert.equal(connected, true);
+  assert.ok(calls.includes("ROLLBACK"));
 });
