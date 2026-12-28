@@ -95,7 +95,8 @@ export function createApp({
 
   app.get("/health", (_req, res) => res.json({ ok: true, service: "pfa-little-bowl-payments" }));
 
-  app.use("/api/donations/requests", requireConfig, enforceBrowserOrigin);\n  app.use("/api/payments/orders", requireConfig, enforceBrowserOrigin);
+  app.use("/api/donations/requests", requireConfig, enforceBrowserOrigin);
+  app.use("/api/payments/orders", requireConfig, enforceBrowserOrigin);
   app.use("/api/payments/verify", requireConfig, enforceBrowserOrigin);
 
   const handleOrder = orderHandler ?? createOrderHandler({
