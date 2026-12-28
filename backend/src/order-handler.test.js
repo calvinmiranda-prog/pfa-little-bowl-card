@@ -44,10 +44,10 @@ test("order handler maps a new durable claim to a provider order response", asyn
       return { async query(sql) {
         calls.push(sql);
         if (sql.includes("FROM public.sponsor_day_requests")) return { rowCount: 1, rows: [{ id: "req", amount_paise: 250000, currency: "INR" }] };
+        if (sql.includes("INSERT INTO public.payment_order_attempts")) return { rowCount: 1, rows: [{ id: "attempt", provider_receipt: "pfa_receipt", state: "creating" }] };
         if (sql.includes("idempotency_key_hash")) return { rowCount: 0, rows: [] };
         if (sql.includes("state IN")) return { rowCount: 0, rows: [] };
         if (sql.includes("INSERT INTO public.payment_transactions")) return { rowCount: 1, rows: [{ id: "pay-tx" }] };
-        if (sql.includes("INSERT INTO public.payment_order_attempts")) return { rowCount: 1, rows: [{ id: "attempt", provider_receipt: "pfa_receipt", state: "creating" }] };
         return { rowCount: 0, rows: [] };
       }, release() {} };
     },
@@ -77,9 +77,9 @@ test("order handler returns 202 for uncertain provider result and tells caller t
   const handler = createOrderHandler({
     pool: { async connect() { return { async query(sql) {
       if (sql.includes("FROM public.sponsor_day_requests")) return { rowCount: 1, rows: [{ id: "req", amount_paise: 250000, currency: "INR" }] };
+      if (sql.includes("INSERT INTO public.payment_order_attempts")) return { rowCount: 1, rows: [{ id: "attempt", provider_receipt: "pfa_receipt", state: "creating" }] };
       if (sql.includes("idempotency_key_hash") || sql.includes("state IN")) return { rowCount: 0, rows: [] };
       if (sql.includes("INSERT INTO public.payment_transactions")) return { rowCount: 1, rows: [{ id: "pay-tx" }] };
-      if (sql.includes("INSERT INTO public.payment_order_attempts")) return { rowCount: 1, rows: [{ id: "attempt", provider_receipt: "pfa_receipt", state: "creating" }] };
       return { rowCount: 0, rows: [] };
     }, release() {} }; } },
     provider: { async createOrder() { throw new Error("timeout"); } },
