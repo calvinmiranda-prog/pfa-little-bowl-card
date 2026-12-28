@@ -16,7 +16,7 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
   const providerOrderId = "order_" + randomUUID().replaceAll("-", "");
   try {
     await pool.query(
-      "INSERT INTO public.sponsor_day_requests (id, donor_name, dedication_category, amount_paise, currency) VALUES ($1, 'CI Test Donor', 'general', 250000, 'INR')",
+      "INSERT INTO public.sponsor_day_requests (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency) VALUES ($1, CURRENT_DATE, 'CI Test Donor', 'general', 250000, 'INR')",
       [sponsorRequestId],
     );
     await pool.query(
