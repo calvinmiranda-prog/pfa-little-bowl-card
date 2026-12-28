@@ -29,4 +29,5 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: node --check src/server.js
       - run: node --check src/security.js
+      - run: node --check src/idempotency.js
       - run: npm test
