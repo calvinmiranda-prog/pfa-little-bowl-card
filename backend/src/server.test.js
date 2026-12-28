@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { createApp, createRazorpayPaymentFetcher } from "./server.js";
+import { createApp, createRazorpayPaymentFetcher, environmentSchema } from "./server.js";
 
 const ORIGIN = "https://littlebowl.pfa.sunfleurs.com";
 const CONFIG = {
@@ -193,4 +193,20 @@ test("Razorpay payment fetcher encodes the payment ID and uses server-side Basic
   assert.deepEqual(result, { id: "pay/a" });
   assert.equal(request.url, "https://api.razorpay.com/v1/payments/pay%2Fa");
   assert.equal(request.options.headers.Authorization, "Basic " + Buffer.from("rzp_test_key:secret").toString("base64"));
+});
+
+test("environment schema accepts integer paise policy and rejects malformed values", () => {
+  const base = {
+    DATABASE_URL: "postgres://pfa:secret@localhost:5432/pfa",
+    RAZORPAY_KEY_ID: "rzp_test_key",
+    RAZORPAY_KEY_SECRET: "secret",
+    RAZORPAY_WEBHOOK_SECRET: "webhook",
+    PUBLIC_SITE_ORIGIN: ORIGIN,
+  };
+  const valid = environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "15000" });
+  assert.equal(valid.success, true);
+  assert.equal(valid.data.PFA_ONLINE_MINIMUM_AMOUNT_PAISE, 15000);
+  assert.equal(environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "0" }).success, false);
+  assert.equal(environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "15.5" }).success, false);
+  assert.equal(environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "abc" }).success, false);
 });
