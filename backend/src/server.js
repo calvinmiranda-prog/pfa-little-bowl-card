@@ -124,7 +124,8 @@ export function createApp({
         return res.status(400).json({ error: "Payment signature verification failed." });
       }
       const payment = await paymentFetcher(razorpay_payment_id);
-      if (payment.order_id !== razorpay_order_id
+      if (payment.id !== razorpay_payment_id
+          || payment.order_id !== razorpay_order_id
           || payment.amount !== Number(stored.rows[0].amount_paise)
           || payment.currency !== stored.rows[0].currency
           || payment.status !== "captured") {
