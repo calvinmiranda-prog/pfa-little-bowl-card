@@ -19,6 +19,7 @@ const env = z.object({
   RAZORPAY_KEY_SECRET: z.string().min(1),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(1),
   PUBLIC_SITE_ORIGIN: z.string().url(),
+  PFA_ONLINE_MINIMUM_AMOUNT_PAISE: z.string().regex(/^[1-9]\\d*$/).transform(Number).optional(),
 }).safeParse(process.env);
 
 const pool = env.success ? new Pool({
@@ -92,7 +93,7 @@ const orderProvider = env.success
   : null;
 
 app.post("/api/payments/orders", jsonParser, (req, res, next) =>
-  createOrderHandler({ pool, provider: orderProvider, keyId: env.data.RAZORPAY_KEY_ID })(req, res, next)
+  createOrderHandler({ pool, provider: orderProvider, keyId: env.data.RAZORPAY_KEY_ID, orderPolicy: { minimumOnlineAmountPaise: env.data.PFA_ONLINE_MINIMUM_AMOUNT_PAISE ?? null } })(req, res, next)
 );
 
 app.post("/api/payments/verify", jsonParser, async (req, res, next) => {
