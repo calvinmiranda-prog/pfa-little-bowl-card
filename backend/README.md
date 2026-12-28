@@ -32,7 +32,7 @@ The database connection must use the dedicated PFA project's direct/session Post
 - Add the PFA-approved public request creation/reference workflow and a non-enumerable public payment status reference.
 - The current code implements durable idempotency and conservative provider-order reconciliation; complete staging tests for retry races, provider timeouts, and manual-reconciliation cases before enabling checkout.
 - Review refunds, multiple payment attempts, webhook replay/concurrency and audit writes.
-- Add HTTP-level tests for `/health`, origin/preflight enforcement, order creation, checkout verification, raw-body webhook handling, and configuration-failure behavior.
+- HTTP-level tests now cover `/health`, configuration failure, origin/preflight enforcement, order request wiring, checkout verification, provider capture matching, raw-body webhook handling and server-side provider authentication. These run against an ephemeral local HTTP server with fake dependencies.
 - Browser payment endpoints now enforce the configured exact origin; verify browser preflight behavior against the final Little Bowl origin in staging.
 - Add operational alerts and reconciliation monitoring.
 - Run the full PFA staging security checklist with fictional donor records.
