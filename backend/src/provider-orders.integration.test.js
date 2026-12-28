@@ -35,7 +35,7 @@ test("provider order persistence and recovery work under restricted runtime role
     provider_receipt: receipt,
     payment_transaction_id: paymentId,
     request_type: "sponsor_day",
-    request_id: staleRequestId,
+    request_id: requestId,
     amount_paise: 125000,
     currency: "INR",
   };
@@ -122,7 +122,7 @@ test("provider order persistence and recovery work under restricted runtime role
     const recovered = await createOrRecoverOrder({
       pool: runtime,
       provider: recoveryProvider,
-      attempt: { ...attempt, id: staleAttemptId, payment_transaction_id: stalePaymentId, provider_receipt: staleReceipt },
+      attempt: { ...attempt, id: staleAttemptId, request_id: staleRequestId, payment_transaction_id: stalePaymentId, provider_receipt: staleReceipt },
       freshClaim: false,
     });
     assert.equal(recovered.action, "manual_reconciliation_required");
@@ -139,9 +139,6 @@ test("provider order persistence and recovery work under restricted runtime role
       status: "verification_required",
     });
   } finally {
-    await admin.query("DELETE FROM public.payment_order_attempts WHERE request_id IN ($1, $2)", [requestId, staleRequestId]).catch(() => {});
-    await admin.query("DELETE FROM public.payment_transactions WHERE sponsor_day_request_id IN ($1, $2)", [requestId, staleRequestId]).catch(() => {});
-    await admin.query("DELETE FROM public.sponsor_day_requests WHERE id IN ($1, $2)", [requestId, staleRequestId]).catch(() => {});
     await admin.end();
   }
 });
