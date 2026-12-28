@@ -63,7 +63,7 @@ CREATE POLICY ci_runtime_attempt_provider_select ON public.payment_order_attempt
 CREATE POLICY ci_runtime_attempt_provider_update ON public.payment_order_attempts
   FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
 
-GRANT SELECT (id, status, gateway_order_id),
+GRANT SELECT (id, gateway, status, gateway_order_id),
       UPDATE (gateway_order_id, status)
 ON public.payment_transactions TO pfa_payment_runtime;
 CREATE POLICY ci_runtime_payment_provider_select ON public.payment_transactions
