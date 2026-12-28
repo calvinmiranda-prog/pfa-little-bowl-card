@@ -29,7 +29,9 @@ begin
   if jsonb_typeof(p_payload) <> 'object'
      or coalesce(p_payload->>'privacyNoticeAccepted','false') <> 'true'
      or nullif(p_payload->>'policyVersion','') is null
-     or nullif(p_payload->>'privacyNoticeVersion','') is null then
+     or nullif(p_payload->>'privacyNoticeVersion','') is null
+     or nullif(p_payload->>'retentionScheduleId','') is null
+     or nullif(p_payload->>'retentionEffectiveAt','') is null then
     raise exception 'Invalid public donation submission evidence';
   end if;
 
