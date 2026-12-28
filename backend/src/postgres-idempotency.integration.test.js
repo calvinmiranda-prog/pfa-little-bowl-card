@@ -108,12 +108,17 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
       rolbypassrls: false,
     });
 
-    await pool.query("SET ROLE pfa_payment_runtime");
-    await assert.rejects(
-      pool.query("SELECT donor_name FROM public.sponsor_day_requests"),
-      /permission denied/i,
-    );
-    await pool.query("RESET ROLE");
+    const roleClient = await pool.connect();
+    try {
+      await roleClient.query("SET ROLE pfa_payment_runtime");
+      await assert.rejects(
+        roleClient.query("SELECT donor_name FROM public.sponsor_day_requests"),
+        /permission denied/i,
+      );
+    } finally {
+      await roleClient.query("RESET ROLE");
+      roleClient.release();
+    }
   } finally {
     await pool.query("DELETE FROM public.payment_order_attempts WHERE id = $1", [attemptId]).catch(() => {});
     await pool.query("DELETE FROM public.payment_transactions WHERE id = $1", [paymentId]).catch(() => {});
