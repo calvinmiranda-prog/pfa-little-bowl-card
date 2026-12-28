@@ -1,72 +1,87 @@
 # PFA Razorpay backend ↔ v4 SQL compatibility audit
 
-Status: static source-to-source review only. No SQL was executed, no database schema was installed, and no Razorpay or deployment operation was performed.
+Status: updated branch review. The backend order-idempotency and webhook safeguards have progressed and pass disposable PostgreSQL CI. This is not production acceptance. The v4 SQL remains a review copy; no migration, production role/grant change, Razorpay Test Mode payment, deployment, DNS change, PR merge or live activation has been performed.
 
-Reviewed:
-- `backend/src/server.js` on `razorpay-backend-prep`
-- `backend/ORDER_IDEMPOTENCY_DESIGN.md` on `razorpay-backend-prep`
-- `PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql` (review copy; not approved/executed)
+Reviewed on branch `razorpay-backend-prep`:
+- `backend/src/server.js`
+- `backend/src/order-handler.js`
+- `backend/src/order-attempts.js`
+- `backend/src/provider-orders.js`
+- `backend/src/razorpay-provider.js`
+- `backend/src/webhook-processor.js`
+- `backend/src/donation-request-validation.js`
+- `PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql` (review copy only)
+- additive `payment_order_attempts` SQL draft and CI-only database permission fixtures.
 
-## 1. Current route/schema field compatibility
+## 1. Route/schema field compatibility
 
 | Backend operation | SQL objects/fields | Static result |
 |---|---|---|
 | Load donation request | `sponsor_day_requests` or `flexible_donation_requests`: `id, amount_paise, currency` | Names/types align |
-| Create payment attempt | `payment_transactions`: request FK, `gateway, amount_paise, currency, status, payment_method` | Insert fields align; exactly-one-request constraint is met by selected FK |
-| Attach Razorpay order | `gateway_order_id`, `status` | Fields exist; unique partial index protects provider order mapping |
+| Claim checkout attempt | `payment_transactions` plus additive `payment_order_attempts` draft | Fields align in disposable CI schema |
+| Attach Razorpay order | `gateway_order_id, status` and attempt `provider_order_id, state` | Fields align in disposable CI schema |
 | Checkout verification | `id, gateway_order_id, amount_paise, currency, status` | Fields exist |
 | Record webhook | `webhook_events`: provider/event id/type, signature flag, processing status, redacted payload, processed time | Fields align |
-| Finalise payment | `gateway_payment_id, gateway_event_id, status, verification_source, verified_at` | Fields and gateway-webhook evidence constraint align with route's update |
+| Finalise payment | `gateway_payment_id, gateway_event_id, status, verification_source, verified_at` | Fields and gateway-webhook evidence constraint align with processor |
 
-This is a name/constraint comparison only. It does not prove the queries can run under a safe production database role.
+The disposable CI workflow successfully bootstraps PostgreSQL 17, applies the review-only v4 schema, applies the additive idempotency draft and CI-only role policies, runs privilege-boundary assertions and executes the backend test suite. This verifies the tested fixture path only; it does not prove the final production role, policies or operational deployment.
 
-## 2. Release-blocking privilege and trigger issue
+## 2. Database privilege and trigger release gate
 
-The v4 SQL revokes all direct table privileges from `public`, `anon`, and `authenticated`. The backend currently uses a generic `DATABASE_URL` and does not establish a dedicated restricted database role or a narrow stored-procedure boundary.
+The v4 SQL revokes direct table privileges from `public`, `anon`, and `authenticated`. The backend needs a dedicated restricted database identity and a tested permission boundary; it must not use Supabase `service_role` or `postgres` as its ordinary runtime identity.
 
-The `pfa_payment_sync_request_status` AFTER trigger calls `private.pfa_sync_request_payment_status()`, which updates the linked donation request row. PostgreSQL trigger functions are not automatically SECURITY DEFINER. Under an ordinary restricted backend role, an insert/update to `payment_transactions` can therefore fail when the trigger attempts to update `sponsor_day_requests` or `flexible_donation_requests` unless the executing role has the required privilege and RLS path. Broadly granting request-table UPDATE to the payment service would be an unsafe shortcut.
+The `pfa_payment_sync_request_status` AFTER trigger calls `private.pfa_sync_request_payment_status()`. This function is invoker-rights. Under a restricted runtime role, its update to the linked donation request may fail unless the exact privilege and RLS path permits it. Do not solve this by broadly granting donor/request-table UPDATE.
 
-Before staging, choose and test one explicit approach:
-- a narrowly scoped SECURITY DEFINER trigger function with fixed empty search_path, strict ownership and explicit grants; or
-- a dedicated database role with only the exact required privileges and carefully tested RLS policies; or
-- a trusted, narrowly scoped database function for payment transitions and request summary synchronisation.
+Before any staging database migration:
+- Select the production trigger/function ownership and privilege design.
+- Test payment insert/update and request summary synchronization using the exact dedicated non-superuser, non-`BYPASSRLS` runtime role.
+- Keep the CI-only permissive policies and grants out of production.
+- Confirm exposed schemas, default privileges, TLS and connection policy.
 
-Do not solve this by using a browser key, exposing service_role, or giving the backend unrestricted database-owner credentials.
+## 3. Order idempotency — implemented in branch, not deployed
 
-## 3. Order idempotency is not implemented
+The current branch now includes:
+- Mandatory URL-safe `Idempotency-Key` validation and SHA-256 digest storage.
+- A short transaction locking the donation request and reading amount/currency from the database.
+- Durable payment transaction and `payment_order_attempts` claim before calling Razorpay.
+- Same-key replay and different-key/active-attempt conflict handling.
+- A persisted unique receipt and PFA transaction/request metadata.
+- Receipt-based recovery after uncertain provider outcomes; no automatic replacement order.
+- Strict recovered-order matching on receipt, amount, currency and PFA metadata.
+- Blocking of zero-result uncertainty, multiple results, incomplete pagination or mismatches for retry/manual reconciliation.
 
-The current `POST /api/payments/orders` route creates a new `payment_transactions` row on every accepted call. It releases the DB transaction before calling Razorpay, so concurrent calls can both pass the request lookup and create separate attempts. A timeout/retry can also create a second attempt.
+The additive table remains a draft applied only in disposable CI. It is not installed in the PFA Supabase project. Existing tests cover handler behavior, claim logic, provider adapter pagination, recovery and mismatch scenarios. Full real-PostgreSQL concurrent HTTP race testing and real Razorpay Test Mode receipt lookup remain outstanding.
 
-The current deterministic receipt is derived from the payment transaction UUID, which is useful for recovery of that one attempt, but it does not deduplicate a repeated HTTP request because the repeated request creates a new transaction UUID and therefore a new receipt.
+## 4. Payment state and webhook safeguards
 
-The proposed `payment_order_attempts` persistence layer is not present in v4 or the live database. Its proposed active-attempt uniqueness rule, idempotency key, receipt and recovery states must be reconciled with the final schema before implementation.
+- Order creation moves a new ledger attempt from `created` to `pending`; uncertain provider outcomes move eligible attempts to `verification_required`.
+- Checkout signature verification and provider status checks do not mark the donation paid.
+- A valid signed webhook is authoritative and is checked against the provider order/payment and PFA ledger amount/currency.
+- Duplicate event handling, missing/ambiguous mapping, amount mismatch and invalid signature paths have integration coverage.
+- A newly added terminal-state integration test confirms that a correctly signed `order.paid` event cannot revive a `failed` payment; the event is rejected and the ledger remains failed.
+- CI run for that test passed: https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52393845146
 
-## 4. Payment state handling
+The request summary status is not the authoritative financial ledger. Multi-attempt/refund precedence and reconciliation operations remain subject to PFA policy.
 
-- Current route transitions `created → pending` after order creation; v4 allows this.
-- On an uncertain create/write error, route attempts `created → verification_required`; v4 allows this.
-- Webhook changes a matching `pending` or `verification_required` transaction to `verified_paid`; v4 allows both transitions and requires the matching webhook event to be processed first.
-- The route does not mark payment paid from checkout verification alone; webhook remains authoritative.
-- Current webhook transaction checks amount/currency/order and provider event uniqueness.
+## 5. Remaining implementation and policy blockers
 
-The request summary trigger is not a ledger and its multi-attempt/refund precedence remains a business-rule decision. Do not treat this summary as authoritative financial reporting.
-
-## 5. Additional implementation blockers
-
-1. The route hardcodes an online minimum of 10,000 paise (₹100). PFA has not confirmed that minimum in the reviewed requirements; make it an explicit approved configuration/business rule before launch.
-2. No trusted staff authentication, role-scoped admin endpoints, refund workflow, donor/request submission endpoint, acknowledgement issuance workflow, or atomic audit workflow is implemented in this backend.
-3. The browser Origin check is a browser-origin restriction, not user authentication or proof that a caller is trusted.
-4. A dedicated server database identity, least-privilege grants, TLS/connection policy, secret storage, backup/recovery and operational reconciliation procedure remain to be designed and tested.
-5. Razorpay receipt lookup behavior and response/pagination handling must be confirmed in Test Mode before recovery automation is relied upon.
-6. Integration tests must cover same-key concurrency, different-key conflict, provider timeout after order creation, DB write failure after provider success, process restart, duplicate webhook delivery, trigger privileges, and all payment state transitions.
+1. **Donation minimum:** the current order-claim code contains a hard-coded 10,000-paise (₹100) minimum. PFA has not approved this minimum. Replace it with explicit approved server-side configuration before checkout can be enabled.
+2. **Sponsor-a-Day amount:** the public request workflow must use a PFA-approved server-side fixed/suggested amount; no amount may be trusted from the browser.
+3. **Flexible donation bounds:** PFA must approve minimum, maximum and increments; server-side policy must be configured.
+4. **Sponsor date/capacity:** PFA must decide whether multiple sponsors may share a date and whether any capacity restriction applies.
+5. **Contact/privacy/consent:** required contact fields, privacy notice, retention and purpose/channel-specific communication consent remain unapproved.
+6. **Application administration:** trusted staff authentication, role-scoped admin endpoints, refund authorisation, acknowledgement issuance and atomic audit workflows are not complete.
+7. **Runtime database role:** production grants, trigger privilege/RLS behavior, backup/recovery and secret storage are not implemented or accepted.
+8. **Provider validation:** receipt lookup and pagination must be exercised against Razorpay Test Mode before operational reliance.
+9. **Operational recovery:** an authenticated/private reconciliation job or operator procedure and alerting need to be designed and tested.
 
 ## 6. Safe next sequence
 
-1. PFA approves the application permission policy and payment business rules.
-2. Finalise a dedicated backend DB access model and test trigger execution under that exact role.
-3. Reconcile the idempotency table and state machine against the final approved SQL schema.
-4. Implement idempotent order creation plus a private reconciliation operation.
-5. Run schema and backend integration tests using fictional data and Razorpay Test Mode.
-6. Only after documented test acceptance, seek separate approval for staging deployment and later live cutover.
+1. Record PFA approval of donation amounts, Sponsor-a-Day policy, flexible-donation bounds, contact/privacy/consent and refund rules.
+2. Finalise the restricted database identity and trigger privilege design.
+3. Reconcile and approve the final SQL schema, including `payment_order_attempts`.
+4. Replace the hard-coded minimum with the approved server-side policy.
+5. Add real-PostgreSQL concurrency and failure-injection tests; then validate receipt lookup and webhook recovery in Razorpay Test Mode using fictional/test data.
+6. Only after documented acceptance, request separate approval for staging deployment and later production cutover.
 
-No schema migration, production deployment, PR merge, DNS change, or live payment activation is authorised by this audit.
+No schema migration, production role/grant change, live credential configuration, payment activation, deployment, DNS change or PR merge is authorised by this audit.
