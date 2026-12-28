@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
   push:
     branches:
       - "razorpay-backend-prep"
     paths:
       - "backend/**"
+      - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
 
 permissions:
@@ -18,6 +20,22 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pfa_test
+          POSTGRES_PASSWORD: pfa_test_only
+          POSTGRES_DB: pfa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pfa_test -d pfa_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://pfa_test:pfa_test_only@localhost:5432/pfa_test
     defaults:
       run:
         working-directory: backend
@@ -33,4 +51,8 @@ jobs:
       - run: node --check src/order-attempts.js
       - run: node --check src/provider-orders.js
       - run: node --check src/razorpay-provider.js
+      - name: Bootstrap disposable PostgreSQL fixture
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-bootstrap.sql
+      - name: Apply additive order-attempt draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql
       - run: npm test
