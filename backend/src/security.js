@@ -19,3 +19,13 @@ export function verifyWebhookSignature(rawBody, signature, secret) {
 export function canTransitionPaymentToVerifiedPaid(status) {
   return ["created", "pending", "verification_required"].includes(status);
 }
+
+export function isAllowedBrowserOrigin(requestOrigin, configuredSiteUrl) {
+  if (typeof requestOrigin !== "string" || typeof configuredSiteUrl !== "string") return false;
+  try {
+    const expected = new URL(configuredSiteUrl).origin;
+    return expected !== "null" && requestOrigin === expected;
+  } catch {
+    return false;
+  }
+}
