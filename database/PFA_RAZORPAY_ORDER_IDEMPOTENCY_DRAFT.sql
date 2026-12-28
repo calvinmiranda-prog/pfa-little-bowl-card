@@ -71,14 +71,14 @@ language plpgsql
 set search_path = ''
 as $
 declare
-  v_request_id uuid;
-  v_request_type text;
+  v_sponsor_request_id uuid;
+  v_flexible_request_id uuid;
   v_amount bigint;
   v_currency text;
 begin
   select p.sponsor_day_request_id, p.flexible_donation_request_id,
          p.amount_paise, p.currency
-    into v_request_id, v_request_type, v_amount, v_currency
+    into v_sponsor_request_id, v_flexible_request_id, v_amount, v_currency
     from public.payment_transactions as p
    where p.id = new.payment_transaction_id
    for share;
@@ -87,14 +87,14 @@ begin
     raise exception 'Payment transaction does not exist';
   end if;
 
-  if v_request_type is not null then
+  if v_sponsor_request_id is not null then
     if new.request_type <> 'sponsor_day'
-       or new.request_id <> v_request_type then
+       or new.request_id <> v_sponsor_request_id then
       raise exception 'Order attempt request does not match payment transaction';
     end if;
   else
     if new.request_type <> 'flexible_donation'
-       or new.request_id <> v_request_id then
+       or new.request_id <> v_flexible_request_id then
       raise exception 'Order attempt request does not match payment transaction';
     end if;
   end if;
