@@ -87,21 +87,22 @@ $$;
 -- summary. Reset role; the database owner verifies the trigger result below.
 RESET ROLE;
 
-DO $$
-BEGIN
-  IF (SELECT payment_status FROM public.sponsor_day_requests
-       WHERE id = '11111111-1111-4111-8111-111111111111') <> 'paid' THEN
-    RAISE EXCEPTION 'Payment summary trigger did not set request status to paid';
-  END IF;
-  IF (SELECT status FROM public.payment_transactions
-       WHERE id = :'payment_id') <> 'verified_paid' THEN
-    RAISE EXCEPTION 'Payment ledger did not reach verified_paid';
-  END IF;
-  IF (SELECT state FROM public.payment_order_attempts
-       WHERE id = :'attempt_id') <> 'completed' THEN
-    RAISE EXCEPTION 'Order attempt did not reach completed';
-  END IF;
-END
-$$;
+SELECT 1 / CASE WHEN (
+  SELECT payment_status = 'paid'
+  FROM public.sponsor_day_requests
+  WHERE id = '11111111-1111-4111-8111-111111111111'
+) THEN 1 ELSE 0 END AS request_payment_status_assertion;
+
+SELECT 1 / CASE WHEN (
+  SELECT status = 'verified_paid'
+  FROM public.payment_transactions
+  WHERE id = :'payment_id'
+) THEN 1 ELSE 0 END AS payment_ledger_assertion;
+
+SELECT 1 / CASE WHEN (
+  SELECT state = 'completed'
+  FROM public.payment_order_attempts
+  WHERE id = :'attempt_id'
+) THEN 1 ELSE 0 END AS order_attempt_assertion;
 
 SELECT 'PFA runtime payment flow passed under restricted role' AS result;
