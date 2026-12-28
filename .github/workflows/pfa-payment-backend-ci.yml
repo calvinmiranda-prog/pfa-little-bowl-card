@@ -31,4 +31,5 @@ jobs:
       - run: node --check src/security.js
       - run: node --check src/idempotency.js
       - run: node --check src/order-attempts.js
+      - run: node --check src/provider-orders.js
       - run: npm test
