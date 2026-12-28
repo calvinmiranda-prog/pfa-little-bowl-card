@@ -145,6 +145,7 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
       requestType: "sponsor_day",
       requestId: claimRequestId,
       idempotencyKey,
+      minimumOnlineAmountPaise: 10000, // CI fixture policy only; not a PFA-approved production amount.
     });
     assert.equal(claim.action, "claimed");
     assert.equal(claim.amountPaise, 125000);
@@ -155,6 +156,7 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
       requestType: "sponsor_day",
       requestId: claimRequestId,
       idempotencyKey,
+      minimumOnlineAmountPaise: 10000, // CI fixture policy only.
     });
     assert.equal(replay.action, "reconcile_or_wait");
     assert.equal(replay.attemptId, claim.attemptId);
@@ -164,6 +166,7 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
       requestType: "sponsor_day",
       requestId: claimRequestId,
       idempotencyKey: randomUUID().replaceAll("-", ""),
+      minimumOnlineAmountPaise: 10000, // CI fixture policy only.
     });
     assert.equal(otherKey.action, "conflict");
 
