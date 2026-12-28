@@ -343,6 +343,8 @@ test("public donation writer inserts request, consent and privacy evidence atomi
           privacyNoticeAccepted: true,
           policyVersion: "ci-policy-1",
           privacyNoticeVersion: "ci-privacy-1",
+          retentionScheduleId: "ci-retention-1",
+          retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
         },
         consentEvents: [{
           purpose: "receipt",
