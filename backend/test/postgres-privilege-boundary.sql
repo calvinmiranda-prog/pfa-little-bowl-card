@@ -8,8 +8,10 @@ DECLARE
   v_table text;
   v_column text;
 BEGIN
-  IF (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = 'pfa_payment_runtime') THEN
-    RAISE EXCEPTION 'Runtime role must be neither superuser nor BYPASSRLS';
+  SELECT * INTO v_role FROM pg_roles WHERE rolname = 'pfa_payment_runtime';
+  IF v_role.rolsuper OR v_role.rolcreatedb OR v_role.rolcreaterole
+     OR v_role.rolreplication OR v_role.rolbypassrls OR v_role.rolcanlogin THEN
+    RAISE EXCEPTION 'Runtime group role must be NOLOGIN and have no elevated role attributes';
   END IF;
 
   FOREACH v_table IN ARRAY ARRAY[
@@ -25,8 +27,15 @@ BEGIN
     END IF;
   END LOOP;
 
+  IF has_table_privilege('pfa_payment_runtime', 'public.admin_profiles', 'SELECT')
+     OR has_table_privilege('pfa_payment_runtime', 'public.admin_audit_log', 'SELECT')
+     OR has_table_privilege('pfa_payment_runtime', 'public.admin_profiles', 'UPDATE')
+     OR has_table_privilege('pfa_payment_runtime', 'public.admin_audit_log', 'INSERT') THEN
+    RAISE EXCEPTION 'Runtime role unexpectedly has staff-profile or audit-log access';
+  END IF;
+
   FOREACH v_table IN ARRAY ARRAY['sponsor_day_requests','flexible_donation_requests'] LOOP
-    FOREACH v_column IN ARRAY ARRAY['donor_name','phone','email','dedication_message'] LOOP
+    FOREACH v_column IN ARRAY ARRAY['donor_name','phone','email','dedication_message','purpose'] LOOP
       IF has_column_privilege('pfa_payment_runtime', 'public.' || v_table, v_column, 'SELECT') THEN
         RAISE EXCEPTION 'Runtime role can read donor PII column %.%', v_table, v_column;
       END IF;
@@ -45,11 +54,15 @@ BEGIN
     END IF;
   END LOOP;
 
-  IF has_table_privilege('pfa_payment_runtime', 'public.sponsor_day_requests', 'DELETE')
-     OR has_table_privilege('pfa_payment_runtime', 'public.flexible_donation_requests', 'DELETE')
-     OR has_table_privilege('pfa_payment_runtime', 'public.payment_transactions', 'DELETE') THEN
-    RAISE EXCEPTION 'Runtime role unexpectedly has DELETE on financial records';
-  END IF;
+  FOREACH v_table IN ARRAY ARRAY[
+    'sponsor_day_requests','flexible_donation_requests','payment_transactions',
+    'payment_order_attempts','webhook_events'
+  ] LOOP
+    IF has_table_privilege('pfa_payment_runtime', 'public.' || v_table, 'DELETE')
+       OR has_table_privilege('pfa_payment_runtime', 'public.' || v_table, 'TRUNCATE') THEN
+      RAISE EXCEPTION 'Runtime role unexpectedly has DELETE/TRUNCATE on %', v_table;
+    END IF;
+  END LOOP;
 END
 $$;
 
