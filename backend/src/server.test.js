@@ -110,7 +110,7 @@ test("checkout verification validates signature, stored order, and captured prov
   let fetched = 0;
   const app = createApp({
     config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
-    paymentFetcher: async () => { fetched += 1; return { order_id: ORDER_ID, amount: 250000, currency: "INR", status: "captured" }; },
+    paymentFetcher: async () => { fetched += 1; return { id: PAYMENT_ID, order_id: ORDER_ID, amount: 250000, currency: "INR", status: "captured" }; },
   });
   await withServer(app, async (base) => {
     const response = await fetch(base + "/api/payments/verify", {
@@ -142,7 +142,22 @@ test("checkout verification rejects invalid signatures before provider lookup", 
 test("checkout verification does not report success for an uncaptured or mismatched provider payment", async () => {
   const app = createApp({
     config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
-    paymentFetcher: async () => ({ order_id: ORDER_ID, amount: 250000, currency: "INR", status: "authorized" }),
+    paymentFetcher: async () => ({ id: PAYMENT_ID, order_id: ORDER_ID, amount: 250000, currency: "INR", status: "authorized" }),
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/payments/verify", {
+      method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentTransactionId: PAYMENT_TX_ID, razorpay_order_id: ORDER_ID, razorpay_payment_id: PAYMENT_ID, razorpay_signature: signature }),
+    });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).status, "verification_pending");
+  });
+});
+
+test("checkout verification rejects a provider response for a different payment ID", async () => {
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    paymentFetcher: async () => ({ id: "pay_someone_else", order_id: ORDER_ID, amount: 250000, currency: "INR", status: "captured" }),
   });
   await withServer(app, async (base) => {
     const response = await fetch(base + "/api/payments/verify", {
