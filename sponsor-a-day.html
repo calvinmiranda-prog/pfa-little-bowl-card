@@ -1,10 +1,166 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#062306"><title>Sponsor a Day | The Little Bowl Project</title>
-<style>*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#f7f4e9;color:#173b20;font:16px/1.5 system-ui,sans-serif}main{max-width:620px;margin:auto;background:white;border-radius:18px;padding:28px;box-shadow:0 8px 28px #0001}h1{margin-top:0;color:#174b23}.amount{font-size:2rem;font-weight:750;margin:8px 0}a.pay{display:block;text-align:center;background:#176b2c;color:white;text-decoration:none;padding:15px;border-radius:12px;font-weight:700;margin:18px 0}.note{font-size:.92rem;color:#555}a.back{color:#176b2c}</style></head><body><main>
+<html lang="en" data-payment-api=""><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#062306"><title>Sponsor a Day | The Little Bowl Project</title>
+<style>*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#f7f4e9;color:#173b20;font:16px/1.5 system-ui,sans-serif}main{max-width:620px;margin:auto;background:white;border-radius:18px;padding:28px;box-shadow:0 8px 28px #0001}h1{margin-top:0;color:#174b23}.amount{font-size:2rem;font-weight:750;margin:8px 0}a.pay{display:block;text-align:center;background:#176b2c;color:white;text-decoration:none;padding:15px;border-radius:12px;font-weight:700;margin:18px 0}.note{font-size:.92rem;color:#555}a.back{color:#176b2c}.online{display:none;border-top:1px solid #e5e5e5;margin-top:24px;padding-top:18px}.online h2{font-size:1.25rem}.online label{display:block;font-weight:650;margin:12px 0 5px}.online input,.online select,.online textarea{width:100%;padding:12px;border:1px solid #b8c4b9;border-radius:8px;font:inherit}.online textarea{min-height:76px}.online .consent{display:flex;gap:9px;align-items:flex-start;font-weight:400}.online .consent input{width:auto;margin-top:6px}.online button{width:100%;border:0;border-radius:10px;background:#176b2c;color:white;font-weight:750;padding:15px;font:inherit;margin-top:16px}.status{font-size:.92rem;color:#4b4b4b;min-height:1.4em}</style></head><body><main>
 <p><a class="back" href="./">← Back to the poster</a></p><h1>Sponsor a Day</h1>
 <p>Help provide one day of meals for animals in the care of People For Animals, Thiruvananthapuram.</p>
 <div class="amount">₹4,000</div><p>Suggested contribution to sponsor a day.</p>
 <a class="pay" href="upi://pay?pa=pfatvm@sbi&pn=People%20For%20Animals%20Thiruvananthapuram&am=4000&cu=INR&tn=Little%20Bowl%20Sponsor%20a%20Day">Pay ₹4,000 using UPI</a>
 <p class="note">You can also scan the UPI QR code on the original poster. The existing SBI UPI option is retained.</p>
-<p class="note">Razorpay online checkout will be added after the account is approved and live credentials are issued. This page does not claim to process Razorpay payments yet.</p>
-</main></body></html>
+
+<section class="online" id="online-donation" aria-live="polite">
+<h2>Online Sponsor-a-Day</h2>
+<p class="note">Online checkout appears only when PFA's approved donation policy and payment service are available.</p>
+<form id="sponsor-form">
+<label for="sponsorship-date">Choose the day you wish to sponsor</label>
+<input id="sponsorship-date" name="sponsorshipDate" type="date" required>
+<label for="donor-name">Your name</label>
+<input id="donor-name" name="donorName" autocomplete="name" maxlength="120" required>
+<div id="contact-fields"></div>
+<label for="dedication-category">Dedication</label>
+<select id="dedication-category" name="dedicationCategory" required></select>
+<label for="dedication-message">Message (optional)</label>
+<textarea id="dedication-message" name="dedicationMessage" maxlength="2000"></textarea>
+<p><strong>Privacy notice</strong></p>
+<p class="note" id="privacy-notice"></p>
+<label class="consent"><input type="checkbox" id="privacy-accepted" required> I have read and accept the privacy notice above.</label>
+<div id="consent-fields"></div>
+<p class="amount" id="online-amount"></p>
+<button type="submit">Continue to secure payment</button>
+</form>
+<p class="status" id="online-status" role="status"></p>
+</section>
+
+</main>
+<script>
+(() => {
+  const apiBase = (document.documentElement.dataset.paymentApi || "").replace(/\/$/, "");
+  const section = document.getElementById("online-donation");
+  const form = document.getElementById("sponsor-form");
+  const status = document.getElementById("online-status");
+  if (!apiBase) return;
+  const setStatus = (message) => { status.textContent = message; };
+  const makeField = (labelText, id, type, required) => {
+    const label = document.createElement("label");
+    label.htmlFor = id; label.textContent = labelText;
+    const input = document.createElement("input");
+    input.id = id; input.name = id; input.type = type; input.required = required;
+    input.autocomplete = type === "email" ? "email" : "tel";
+    document.getElementById("contact-fields").append(label, input);
+  };
+  async function loadRazorpay() {
+    if (window.Razorpay) return;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = resolve; script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  fetch(apiBase + "/api/donations/policy", { headers: { Accept: "application/json" } })
+    .then(async response => {
+      if (!response.ok) throw new Error("Online donations are not available at present.");
+      return response.json();
+    })
+    .then(policy => {
+      if (!policy.sponsorDay) throw new Error("Sponsor-a-Day online checkout is not enabled.");
+      document.getElementById("privacy-notice").textContent = policy.privacyNotice.text;
+      document.getElementById("online-amount").textContent =
+        "Approved contribution: " + new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(policy.sponsorDay.amountPaise / 100);
+      const category = document.getElementById("dedication-category");
+      for (const value of policy.sponsorDay.allowedCategories) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
+        category.appendChild(option);
+      }
+      if (policy.contactFields.phone !== "not_collected") makeField("Phone number", "phone", "tel", policy.contactFields.phone === "required");
+      if (policy.contactFields.email !== "not_collected") makeField("Email address", "email", "email", policy.contactFields.email === "required");
+      document.getElementById("dedication-message").maxLength = policy.sponsorDay.maxMessageLength;
+      const consents = document.getElementById("consent-fields");
+      for (const rule of policy.consentRules) {
+        const label = document.createElement("label");
+        label.className = "consent";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.dataset.purpose = rule.purpose;
+        checkbox.dataset.channel = rule.channel;
+        checkbox.required = rule.required;
+        label.append(checkbox, document.createTextNode(rule.wording));
+        consents.appendChild(label);
+      }
+      section.style.display = "block";
+      form.dataset.policyLoaded = "true";
+    })
+    .catch(() => setStatus("Online checkout is not enabled yet. You can still use the existing SBI UPI option above."));
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (form.dataset.policyLoaded !== "true") return;
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    setStatus("Creating your secure donation request…");
+    try {
+      const data = new FormData(form);
+      const payload = {
+        requestType: "sponsor_day",
+        sponsorshipDate: data.get("sponsorshipDate"),
+        donorName: data.get("donorName"),
+        dedicationCategory: data.get("dedicationCategory"),
+        dedicationMessage: data.get("dedicationMessage") || undefined,
+        privacyNoticeAccepted: document.getElementById("privacy-accepted").checked,
+        consents: Array.from(document.querySelectorAll("#consent-fields input")).map(input => ({
+          purpose: input.dataset.purpose, channel: input.dataset.channel, consented: input.checked,
+        })),
+      };
+      const phone = form.elements.phone?.value.trim();
+      const email = form.elements.email?.value.trim();
+      if (phone) payload.phone = phone;
+      if (email) payload.email = email;
+      const createdResponse = await fetch(apiBase + "/api/donations/requests", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+      const created = await createdResponse.json();
+      if (!createdResponse.ok) throw new Error(created.error || "Could not create donation request.");
+      const orderResponse = await fetch(apiBase + "/api/payments/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ requestType: "sponsor_day", requestId: created.requestId }),
+      });
+      const order = await orderResponse.json();
+      if (!orderResponse.ok) throw new Error(order.error || order.message || "Could not prepare secure checkout.");
+      await loadRazorpay();
+      const checkout = new window.Razorpay({
+        key: order.keyId,
+        order_id: order.orderId,
+        amount: order.amount,
+        currency: order.currency,
+        name: "People For Animals, Thiruvananthapuram",
+        description: "The Little Bowl Project — Sponsor a Day",
+        handler: async result => {
+          setStatus("Payment submitted. Verifying with the payment provider…");
+          const verifyResponse = await fetch(apiBase + "/api/payments/verify", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              paymentTransactionId: order.paymentTransactionId,
+              razorpay_order_id: result.razorpay_order_id,
+              razorpay_payment_id: result.razorpay_payment_id,
+              razorpay_signature: result.razorpay_signature,
+            }),
+          });
+          const verified = await verifyResponse.json();
+          if (verifyResponse.ok) setStatus("Payment details received. Final confirmation will follow after the verified payment notification.");
+          else setStatus(verified.message || verified.error || "Payment verification is pending. Please do not pay again.");
+        },
+        modal: { ondismiss: () => setStatus("Checkout closed. If you completed a payment, please wait for confirmation before retrying.") },
+        theme: { color: "#176b2c" },
+      });
+      checkout.open();
+      setStatus("Secure checkout is ready.");
+    } catch (error) {
+      setStatus(error.message || "Online checkout could not be started. Please use SBI UPI or try later.");
+    } finally {
+      submit.disabled = false;
+    }
+  });
+})();
+</script>
+</body></html>
