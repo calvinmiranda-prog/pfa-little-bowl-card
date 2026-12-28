@@ -17,6 +17,7 @@ test("writer passes validated request, privacy evidence and consents to atomic D
         dedicationCategory: "birthday", amountPaise: 250000, currency: "INR",
         privacyNoticeAccepted: true, policyVersion: "policy-1",
         privacyNoticeVersion: "privacy-1",
+        retentionScheduleId: "retention-1", retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
       },
       consentEvents: [{ purpose: "receipt", channel: "email", consented: true, wordingVersion: "receipt-v1", policyVersion: "policy-1" }],
     },
@@ -34,7 +35,7 @@ test("writer refuses unvalidated, non-INR or privacy-unacknowledged payloads", a
   const pool = { async query() { calls++; return { rowCount: 1, rows: [{ request_id: "x" }] }; } };
   const invalid = await createPublicDonationRequest({
     pool, requestType: "flexible_donation",
-    submission: { ok: true, request: { amountPaise: 10000, currency: "USD", privacyNoticeAccepted: true, policyVersion: "p", privacyNoticeVersion: "v" } },
+    submission: { ok: true, request: { amountPaise: 10000, currency: "USD", privacyNoticeAccepted: true, policyVersion: "p", privacyNoticeVersion: "v", retentionScheduleId: "r", retentionEffectiveAt: "2026-12-28T00:00:00.000Z" } },
   });
   assert.equal(invalid.ok, false);
   assert.equal(calls, 0);
