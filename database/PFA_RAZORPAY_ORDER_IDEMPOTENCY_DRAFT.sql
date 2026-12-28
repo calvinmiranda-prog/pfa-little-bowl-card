@@ -69,7 +69,7 @@ create or replace function private.pfa_check_order_attempt_matches_payment()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $fn$
 declare
   v_sponsor_request_id uuid;
   v_flexible_request_id uuid;
@@ -105,7 +105,7 @@ begin
 
   return new;
 end;
-$;
+$fn$;
 
 create trigger pfa_order_attempt_matches_payment
 before insert or update on public.payment_order_attempts
