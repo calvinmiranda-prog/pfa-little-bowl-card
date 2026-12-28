@@ -230,6 +230,17 @@ app.post("/api/payments/webhook", requireConfig, express.raw({ type: "applicatio
       "UPDATE public.payment_transactions SET gateway_payment_id = $1, gateway_event_id = $2, status = 'verified_paid', verification_source = 'gateway_webhook', verified_at = now() WHERE id = $3",
       [payment.id, eventId, tx.rows[0].id]
     );
+    // Keep the idempotency attempt in sync with the authoritative ledger.
+    // This is atomic with the verified_paid transition and harmless for
+    // legacy transactions that do not have an order-attempt row.
+    await client.query(
+      `UPDATE public.payment_order_attempts
+          SET state = 'completed', reconciled_at = now(), updated_at = now()
+        WHERE payment_transaction_id = $1
+          AND provider_order_id = $2
+          AND state IN ('creating','created','reconciliation_required')`,
+      [tx.rows[0].id, order.id]
+    );
     await client.query("COMMIT");
     return res.status(200).send("Webhook processed");
   } catch (error) {
