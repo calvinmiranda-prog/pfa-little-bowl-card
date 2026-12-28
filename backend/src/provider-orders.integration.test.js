@@ -125,7 +125,7 @@ test("provider order persistence and recovery work under restricted runtime role
       attempt: { ...attempt, id: staleAttemptId, request_id: staleRequestId, payment_transaction_id: stalePaymentId, provider_receipt: staleReceipt },
       freshClaim: false,
     });
-    assert.equal(recovered.action, "manual_reconciliation_required");
+    assert.equal(recovered.action, "reconciliation_required");
     assert.equal(createCalls, 0);
     assert.equal(lookupCalls, 1);
     const stale = await admin.query(
