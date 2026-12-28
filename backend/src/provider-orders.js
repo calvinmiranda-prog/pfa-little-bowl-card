@@ -172,7 +172,13 @@ export async function createOrRecoverOrder({ pool, provider, attempt, freshClaim
       return { action: "reconciliation_required" };
     }
     const items = Array.isArray(results?.items) ? results.items : [];
-    if (results?.incomplete === true || items.length !== 1 || !matchesAttempt(items[0], attempt)) {
+    if (results?.incomplete === true) {
+      return { action: "manual_reconciliation_required" };
+    }
+    // A zero-result lookup can race the original provider POST still in flight.
+    // Keep it retryable and blocked; never create a replacement order.
+    if (items.length === 0) return { action: "reconciliation_required" };
+    if (items.length !== 1 || !matchesAttempt(items[0], attempt)) {
       return { action: "manual_reconciliation_required" };
     }
     order = items[0];
