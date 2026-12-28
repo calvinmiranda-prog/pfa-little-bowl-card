@@ -82,7 +82,9 @@ async function persistOrder({ pool, attempt, order }) {
     );
     if (updated.rowCount !== 1) throw new Error("Could not attach recovered provider order.");
     await client.query("COMMIT");
-    return { action: "order_ready", orderId: order.id };
+    return alreadyVerified
+      ? { action: "already_completed", orderId: order.id }
+      : { action: "order_ready", orderId: order.id };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     throw error;
