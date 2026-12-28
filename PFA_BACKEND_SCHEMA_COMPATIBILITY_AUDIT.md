@@ -30,7 +30,7 @@ The disposable CI workflow successfully bootstraps PostgreSQL 17, applies the re
 
 The v4 SQL revokes direct table privileges from `public`, `anon`, and `authenticated`. The backend needs a dedicated restricted database identity and a tested permission boundary; it must not use Supabase `service_role` or `postgres` as its ordinary runtime identity.
 
-The `pfa_payment_sync_request_status` AFTER trigger calls `private.pfa_sync_request_payment_status()`. This function is invoker-rights. Under a restricted runtime role, its update to the linked donation request may fail unless the exact privilege and RLS path permits it. Do not solve this by broadly granting donor/request-table UPDATE.
+The `pfa_payment_sync_request_status` AFTER trigger calls `private.pfa_sync_request_payment_status()`. This function is invoker-rights. The disposable PostgreSQL 17 CI flow now exercises request-status synchronization under the non-superuser, `NOBYPASSRLS` test role with the narrow `payment_status` column grant and role-scoped CI policy; the full simulated payment flow passes. This proves that specific test fixture, not the production role migration. The production role/policy candidate still needs its own exact DDL test and review. Do not solve any failure by broadly granting donor/request-table UPDATE.
 
 Before any staging database migration:
 - Select the production trigger/function ownership and privilege design.
@@ -65,7 +65,10 @@ The request summary status is not the authoritative financial ledger. Multi-atte
 
 ## 5. Remaining implementation and policy blockers
 
-1. **Donation minimum:** the current order-claim code contains a hard-coded 10,000-paise (₹100) minimum. PFA has not approved this minimum. Replace it with explicit approved server-side configuration before checkout can be enabled.
+The online minimum is no longer hard-coded in the order-claim path. It is supplied by the optional `PFA_ONLINE_MINIMUM_AMOUNT_PAISE` environment setting, validated as a positive integer in paise, and checkout remains unavailable when the setting is missing. No PFA-approved value has been configured.
+
+
+1. **Donation minimum:** the order-claim code now reads `PFA_ONLINE_MINIMUM_AMOUNT_PAISE` from server configuration. The setting is optional at startup, but checkout fails closed with `payment_policy_not_configured` when it is absent or invalid. PFA has not approved a value; do not configure a production value until approval.
 2. **Sponsor-a-Day amount:** the public request workflow must use a PFA-approved server-side fixed/suggested amount; no amount may be trusted from the browser.
 3. **Flexible donation bounds:** PFA must approve minimum, maximum and increments; server-side policy must be configured.
 4. **Sponsor date/capacity:** PFA must decide whether multiple sponsors may share a date and whether any capacity restriction applies.
@@ -80,7 +83,7 @@ The request summary status is not the authoritative financial ledger. Multi-atte
 1. Record PFA approval of donation amounts, Sponsor-a-Day policy, flexible-donation bounds, contact/privacy/consent and refund rules.
 2. Finalise the restricted database identity and trigger privilege design.
 3. Reconcile and approve the final SQL schema, including `payment_order_attempts`.
-4. Replace the hard-coded minimum with the approved server-side policy.
+4. After PFA approves the online minimum, configure `PFA_ONLINE_MINIMUM_AMOUNT_PAISE` in the backend secret/configuration store and verify the fail-closed behavior remains intact.
 5. Add real-PostgreSQL concurrency and failure-injection tests; then validate receipt lookup and webhook recovery in Razorpay Test Mode using fictional/test data.
 6. Only after documented acceptance, request separate approval for staging deployment and later production cutover.
 
