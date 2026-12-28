@@ -327,7 +327,39 @@ test("public donation writer inserts request, consent and privacy evidence atomi
   };
   const { createPublicDonationRequest } = await import("./public-donation-writer.js");
   let requestId;
+  const policyDocument = {
+    version: "ci-policy-1",
+    privacyNoticeVersion: "ci-privacy-1",
+    privacyNoticeText: "CI-only privacy notice.",
+    retentionScheduleId: "ci-retention-1",
+    retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
+    contactFields: { donorNameRequired: true, phone: "optional", email: "optional" },
+    consentRules: [{
+      purpose: "receipt", channel: "email", wordingVersion: "ci-receipt-v1",
+      wording: "CI-only receipt wording.", required: false,
+    }],
+    sponsorDay: {
+      enabled: true, amountPaise: 250000,
+      allowedCategories: ["memorial", "birthday", "anniversary", "general"],
+      maxMessageLength: 300,
+    },
+    flexibleDonation: {
+      enabled: true, minimumPaise: 10000, maximumPaise: 1000000,
+      incrementPaise: 10000, maxPurposeLength: 200, maxMessageLength: 300,
+    },
+  };
   try {
+    await pool.query(
+      `INSERT INTO private.pfa_donation_policy_versions
+       (policy_version, policy_document, effective_at, expires_at, active)
+       VALUES ($1, $2::jsonb, now() - interval '1 minute', now() + interval '1 hour', true)
+       ON CONFLICT (policy_version) DO UPDATE SET
+         policy_document = EXCLUDED.policy_document,
+         effective_at = EXCLUDED.effective_at,
+         expires_at = EXCLUDED.expires_at,
+         active = true`,
+      ["ci-policy-1", JSON.stringify(policyDocument)],
+    );
     const created = await createPublicDonationRequest({
       pool: runtimePool,
       requestType: "sponsor_day",
@@ -357,6 +389,21 @@ test("public donation writer inserts request, consent and privacy evidence atomi
     });
     assert.equal(created.ok, true);
     requestId = created.requestId;
+    await assert.rejects(() => createPublicDonationRequest({
+      pool: runtimePool,
+      requestType: "sponsor_day",
+      submission: {
+        ok: true,
+        request: {
+          sponsorshipDate: "2027-01-11", donorName: "CI Tamper Attempt",
+          amountPaise: 1, currency: "INR", privacyNoticeAccepted: true,
+          policyVersion: "ci-policy-1", privacyNoticeVersion: "ci-privacy-1",
+          retentionScheduleId: "ci-retention-1",
+          retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
+        },
+        consentEvents: [],
+      },
+    }), /Sponsor-a-Day request does not match active policy/);
     const stored = await pool.query(
       "SELECT amount_paise, currency, privacy_notice_version, privacy_notice_accepted_at FROM public.sponsor_day_requests WHERE id = $1",
       [requestId],
@@ -385,6 +432,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
       await pool.query("DELETE FROM public.admin_audit_log WHERE entity_id = $1", [requestId]).catch(() => {});
       await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [requestId]).catch(() => {});
     }
+    await pool.query("DELETE FROM private.pfa_donation_policy_versions WHERE policy_version = $1", ["ci-policy-1"]).catch(() => {});
     await pool.end();
   }
 });
