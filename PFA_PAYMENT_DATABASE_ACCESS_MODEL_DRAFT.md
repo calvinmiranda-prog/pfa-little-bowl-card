@@ -151,3 +151,24 @@ Important limits:
 - This is a disposable PostgreSQL/fictional-data integration test only; no Razorpay API request, PFA production database write, deployment, or live payment activation occurred.
 
 The next implementation gate remains the HTTP order-creation route: the existing route still creates a fresh payment transaction/order per call and does not use the tested idempotency claim/recovery modules. It must be replaced and tested end-to-end before any payment endpoint is deployed. The frontend currently has no Razorpay checkout flow on the sponsor page; the SBI UPI path remains the only presented payment method.
+
+
+## 2026-12-29 follow-up — request-summary trigger proven in disposable CI
+
+A new integration assertion now runs the real `claimOrderAttempt()` flow under `SET ROLE pfa_payment_runtime` after applying the v4 review schema and the additive idempotency draft. It checks that:
+- The runtime role inserts a pending online payment transaction.
+- The v4 invoker-rights AFTER trigger reads the linked payment ledger and updates the linked request's `payment_status` to `pending`.
+- The runtime role still cannot read donor name, phone, email or dedication fields.
+- The role remains non-superuser and `NOBYPASSRLS`, and the existing privilege-boundary assertions still pass.
+
+Successful CI run: https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52395107767
+
+This closes the previously open *mechanical trigger execution* question for the specific CI permission fixture. It does not approve that fixture for production: its RLS policies use permissive `USING (true)` / `WITH CHECK (true)` predicates, and its grants were assembled to exercise the workflow. Production needs row-scoped policies, reviewed column grants, a dedicated login role, and a least-privilege review of every order, provider recovery and webhook statement.
+
+The next permission review should compare the complete SQL statement inventory for:
+- initial claim and idempotency replay/conflict;
+- provider order attachment and uncertain-outcome reconciliation;
+- webhook event deduplication, payment row locking, evidence update and attempt completion;
+- request-summary trigger reads/updates.
+
+No role, grant, RLS policy, migration, secret, deployment, DNS or payment setting was changed in the PFA Supabase project by this CI work.
