@@ -42,6 +42,25 @@ This is preferable to casually converting the trigger to SECURITY DEFINER owned 
 
 Important: column grants do not replace RLS. Both layers must be tested under the exact role used by the deployed backend. Trigger execution context, RLS policy role matching, and ownership must be verified in a disposable test schema before applying the design to PFA.
 
+
+## Additional findings from the current backend/schema cross-check
+
+The following are concrete blockers, not hypothetical permission tidy-ups:
+
+1. **The v4 migration does not create `payment_order_attempts`.** The separate idempotency SQL file is still a draft. The current claim and provider-order modules cannot run against the live PFA project until that additive schema is reviewed, parser-tested, and applied in an approved staging environment.
+2. **The v4 migration deliberately grants no donor/payment table access to `anon` or `authenticated`.** The idempotency table draft enables RLS but creates no policies or grants. This is a sound deny-by-default starting point, but it means the payment service needs a separate, explicitly designed database-role access path.
+3. **The v4 `pfa_check_payment_request_match()` trigger is invoker-rights.** The insert into `payment_transactions` requires the executing role to read the linked request row (including `amount_paise` and `currency`) for its `FOR SHARE` check. The runtime role must be able to do that without exposing donor columns or allowing donor-table reads outside the intended request.
+4. **The v4 `pfa_sync_request_payment_status()` trigger is invoker-rights and updates the request summary.** Payment INSERT/UPDATE therefore also needs a safe path for the trigger to read the ledger and update only the linked request's `payment_status`. A column grant alone is not enough if RLS blocks the row; a broad request UPDATE grant is not acceptable.
+5. **The idempotency trigger is also invoker-rights.** `pfa_check_order_attempt_matches_payment()` reads `payment_transactions` with `FOR SHARE`. The payment service needs the exact read access required by this trigger when inserting/updating an attempt. The order-attempt table also needs RLS policies and grants for the dedicated role; none are present in the draft.
+6. **The webhook route has a multi-table transaction.** It inserts/deduplicates and updates `webhook_events`, locks and reads `payment_transactions`, updates payment evidence/status, then completes `payment_order_attempts`. Every table privilege, column privilege, RLS policy and trigger side effect must work under the same restricted runtime role. Testing only with the Supabase `postgres` role would prove nothing about the production permission boundary.
+7. **The existing `/api/payments/orders` route is still the legacy non-idempotent implementation.** The new claim/recovery/provider modules are intentionally not wired into it. Do not deploy or enable the current server route as a production payment endpoint until the idempotent flow is integrated and the legacy path is removed or safely disabled.
+
+### Required proof before wiring the route
+
+Run the complete transaction tests using the exact proposed dedicated runtime role against a disposable PostgreSQL/Supabase staging project. Include: initial claim; same-key replay; same key with changed request/amount; competing keys for one request; concurrent claims; provider timeout; provider accepts order then connection drops; recovery by receipt; webhook arrives before/after order persistence; duplicate webhook; already-verified webhook repair; denied donor-field reads; and denied broad request edits. Record the role attributes, grants, policies and trigger ownership in the test report.
+
+Do not solve these blockers by granting broad access to `service_role`, using `postgres` as the runtime login, disabling RLS, or making trigger functions SECURITY DEFINER without a separate least-privilege ownership review.
+
 ## Required tests before any migration
 
 1. Connect using the proposed backend login and prove it is not superuser, not a role creator, not database creator, and not BYPASSRLS.
