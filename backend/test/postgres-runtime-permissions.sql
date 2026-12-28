@@ -70,3 +70,31 @@ CREATE POLICY ci_runtime_payment_provider_select ON public.payment_transactions
   FOR SELECT TO pfa_payment_runtime USING (true);
 CREATE POLICY ci_runtime_payment_provider_update ON public.payment_transactions
   FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
+
+-- Webhook processor permissions (CI-only; NOT production grants).
+GRANT SELECT (id, amount_paise, currency, status, gateway, gateway_order_id),
+      UPDATE (gateway_payment_id, gateway_event_id, status, verification_source, verified_at)
+ON public.payment_transactions TO pfa_payment_runtime;
+CREATE POLICY ci_runtime_payment_webhook_select ON public.payment_transactions
+  FOR SELECT TO pfa_payment_runtime USING (true);
+CREATE POLICY ci_runtime_payment_webhook_update ON public.payment_transactions
+  FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
+
+GRANT INSERT (provider, provider_event_id, event_type, signature_valid, processing_status, payload_redacted),
+      SELECT (id, provider, provider_event_id, processing_status),
+      UPDATE (processing_status, processed_at)
+ON public.webhook_events TO pfa_payment_runtime;
+CREATE POLICY ci_runtime_webhook_insert ON public.webhook_events
+  FOR INSERT TO pfa_payment_runtime WITH CHECK (true);
+CREATE POLICY ci_runtime_webhook_select ON public.webhook_events
+  FOR SELECT TO pfa_payment_runtime USING (true);
+CREATE POLICY ci_runtime_webhook_update ON public.webhook_events
+  FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
+
+GRANT SELECT (payment_transaction_id, provider_order_id, state),
+      UPDATE (state, reconciled_at, updated_at)
+ON public.payment_order_attempts TO pfa_payment_runtime;
+CREATE POLICY ci_runtime_attempt_webhook_select ON public.payment_order_attempts
+  FOR SELECT TO pfa_payment_runtime USING (true);
+CREATE POLICY ci_runtime_attempt_webhook_update ON public.payment_order_attempts
+  FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
