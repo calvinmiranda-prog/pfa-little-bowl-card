@@ -82,3 +82,14 @@ test("order handler returns 202 for uncertain provider result and tells caller t
   assert.equal(res.statusCode, 202);
   assert.equal(res.body.status, "reconciliation_pending");
 });
+
+test("order handler returns service unavailable when PFA payment policy is unset", async () => {
+  const handler = createOrderHandler({
+    pool: {}, provider: {}, keyId: "rzp_test_key",
+    claimAttempt: async () => ({ action: "payment_policy_not_configured" }),
+  });
+  const res = response();
+  await handler(request(body, key), res, (e) => { throw e; });
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.body.error, "Online donation policy has not been configured.");
+});
