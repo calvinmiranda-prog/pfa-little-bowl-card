@@ -53,3 +53,20 @@ CREATE POLICY ci_runtime_attempt_insert ON public.payment_order_attempts
   FOR INSERT TO pfa_payment_runtime WITH CHECK (true);
 CREATE POLICY ci_runtime_attempt_update ON public.payment_order_attempts
   FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
+
+-- Provider-order persistence/recovery operations (CI only).
+GRANT SELECT (id, state, provider_order_id, payment_transaction_id, request_type, request_id, amount_paise, currency, provider_receipt, last_error_code),
+      UPDATE (provider_order_id, state, reconciled_at, last_error_code, updated_at)
+ON public.payment_order_attempts TO pfa_payment_runtime;
+CREATE POLICY ci_runtime_attempt_provider_select ON public.payment_order_attempts
+  FOR SELECT TO pfa_payment_runtime USING (true);
+CREATE POLICY ci_runtime_attempt_provider_update ON public.payment_order_attempts
+  FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
+
+GRANT SELECT (id, status, gateway_order_id),
+      UPDATE (gateway_order_id, status)
+ON public.payment_transactions TO pfa_payment_runtime;
+CREATE POLICY ci_runtime_payment_provider_select ON public.payment_transactions
+  FOR SELECT TO pfa_payment_runtime USING (true);
+CREATE POLICY ci_runtime_payment_provider_update ON public.payment_transactions
+  FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
