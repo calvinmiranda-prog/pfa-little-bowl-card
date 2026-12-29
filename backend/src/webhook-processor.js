@@ -1,5 +1,6 @@
 import { verifyWebhookSignature } from "./security.js";
 import { createRazorpayWebhookDatabaseApi } from "./database/razorpay-webhook-api.js";
+import { createRazorpayRefundWebhookDatabaseApi } from "./database/razorpay-refund-webhook-api.js";
 
 /**
  * Process a verified Razorpay order.paid webhook atomically.
@@ -73,168 +74,31 @@ async function processRefundWebhook({ pool, event, eventId }) {
       || !["pending", "processed", "failed"].includes(refund.status)) {
     return { status: 400, body: "Invalid refund event" };
   }
-
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const seen = await client.query(
-      "INSERT INTO public.webhook_events (provider, provider_event_id, event_type, signature_valid, processing_status, payload_redacted) VALUES ('razorpay', $1, $2, true, 'received', $3::jsonb) ON CONFLICT (provider, provider_event_id) DO NOTHING RETURNING id",
-      [eventId, event.event, JSON.stringify({
-        refund_id: refund.id, payment_id: refund.payment_id,
-        amount: refund.amount, currency: refund.currency, status: refund.status,
-      })]
-    );
-    if (!seen.rowCount) {
-      await client.query("COMMIT");
-      return { status: 200, body: "Duplicate event acknowledged" };
-    }
-
-    const identity = await client.query(
-      `SELECT id, sponsor_day_request_id, flexible_donation_request_id
-         FROM public.payment_transactions
-        WHERE gateway = 'razorpay' AND gateway_payment_id = $1`,
-      [refund.payment_id]
-    );
-    if (identity.rowCount !== 1) {
-      await client.query(
-        "UPDATE public.webhook_events SET processing_status = 'rejected', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1",
-        [eventId]
-      );
-      await client.query("COMMIT");
-      return { status: 200, body: "Refund payment mapping not found; manual reconciliation required" };
-    }
-
-    const paymentIdentity = identity.rows[0];
-    const requestTable = paymentIdentity.sponsor_day_request_id
-      ? "sponsor_day_requests"
-      : paymentIdentity.flexible_donation_request_id
-        ? "flexible_donation_requests" : null;
-    const requestId = paymentIdentity.sponsor_day_request_id
-      ?? paymentIdentity.flexible_donation_request_id;
-    if (!requestTable || !requestId) {
-      await client.query("ROLLBACK");
-      return { status: 503, body: "Refund request mapping invalid; retry for reconciliation" };
-    }
-
-    // Keep the global lock order: donation request -> payment -> refund request.
-    const parent = await client.query(
-      `SELECT id FROM public.${requestTable} WHERE id = $1 FOR UPDATE`,
-      [requestId]
-    );
-    if (parent.rowCount !== 1) {
-      await client.query("ROLLBACK");
-      return { status: 503, body: "Donation request missing; retry for reconciliation" };
-    }
-    const paymentRow = await client.query(
-      `SELECT id, amount_paise, currency, status, gateway_payment_id
-         FROM public.payment_transactions
-        WHERE id = $1 AND gateway = 'razorpay' FOR UPDATE`,
-      [paymentIdentity.id]
-    );
-    if (paymentRow.rowCount !== 1
-        || paymentRow.rows[0].gateway_payment_id !== refund.payment_id
-        || Number(paymentRow.rows[0].amount_paise) !== refund.amount
-        || paymentRow.rows[0].currency !== refund.currency) {
-      await client.query(
-        "UPDATE public.webhook_events SET processing_status = 'rejected', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1",
-        [eventId]
-      );
-      await client.query("COMMIT");
-      return { status: 200, body: "Refund amount or payment did not match PFA ledger; manual reconciliation required" };
-    }
-    if (!["verified_paid", "refunded"].includes(paymentRow.rows[0].status)) {
-      await client.query(
-        "UPDATE public.webhook_events SET processing_status = 'rejected', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1",
-        [eventId]
-      );
-      await client.query("COMMIT");
-      return { status: 200, body: "Payment state does not permit refund reconciliation" };
-    }
-
-    const refundRow = await client.query(
-      `SELECT id, amount_paise, currency, status, provider_refund_id, refund_method
-         FROM public.payment_refund_requests
-        WHERE payment_transaction_id = $1 FOR UPDATE`,
-      [paymentIdentity.id]
-    );
-    if (refundRow.rowCount !== 1
-        || refundRow.rows[0].refund_method !== "gateway"
-        || Number(refundRow.rows[0].amount_paise) !== refund.amount
-        || refundRow.rows[0].currency !== refund.currency
-        || (refundRow.rows[0].provider_refund_id
-            && refundRow.rows[0].provider_refund_id !== refund.id)) {
-      await client.query(
-        "UPDATE public.webhook_events SET processing_status = 'rejected', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1",
-        [eventId]
-      );
-      await client.query("COMMIT");
-      return { status: 200, body: "Refund does not match an authorised PFA refund request; manual reconciliation required" };
-    }
-
-    const current = refundRow.rows[0];
-    if (current.status === "succeeded") {
-      await client.query(
-        "UPDATE public.webhook_events SET processing_status = 'processed', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1",
-        [eventId]
-      );
-      await client.query("COMMIT");
-      return { status: 200, body: "Refund already confirmed" };
-    }
-
-    const nextStatus = refund.status === "processed"
-      ? "succeeded"
-      : refund.status === "pending"
-        ? (current.status === "manual_review" ? "manual_review" : "provider_pending")
-        : "manual_review";
-    const eventType = refund.status === "processed"
-      ? "provider_succeeded"
-      : refund.status === "pending" ? "provider_pending" : "provider_failed";
-
-    await client.query(
-      `UPDATE public.payment_refund_requests
-          SET status = $2, provider_refund_id = $3, provider_status = $4,
-              provider_failure_code = $5,
-              completed_at = CASE WHEN $2 = 'succeeded' THEN now() ELSE completed_at END,
-              completion_evidence_ref = CASE WHEN $2 = 'succeeded'
-                THEN 'razorpay_webhook:' || $6 ELSE completion_evidence_ref END,
-              updated_at = now()
-        WHERE id = $1`,
-      [current.id, nextStatus, refund.id, refund.status,
-        refund.error_code ?? refund.error_reason ?? null, eventId]
-    );
-    await client.query(
-      `INSERT INTO public.payment_refund_events
-         (refund_request_id, event_type, previous_status, new_status,
-          provider_event_id, evidence_reference, metadata_redacted)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
-      [current.id, eventType, current.status, nextStatus, eventId,
-        'razorpay_webhook:' + eventId,
-        JSON.stringify({ refund_id: refund.id, provider_status: refund.status,
-          amount_paise: refund.amount, currency: refund.currency })]
-    );
-    if (nextStatus === "succeeded" && paymentRow.rows[0].status !== "refunded") {
-      await client.query(
-        "UPDATE public.payment_transactions SET status = 'refunded' WHERE id = $1",
-        [paymentIdentity.id]
-      );
-    }
-    await client.query(
-      "UPDATE public.webhook_events SET processing_status = 'processed', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1",
-      [eventId]
-    );
-    await client.query("COMMIT");
-    return {
-      status: 200,
-      body: nextStatus === "succeeded"
-        ? "Refund confirmed by Razorpay"
-        : nextStatus === "provider_pending"
-          ? "Refund remains pending with Razorpay"
-          : "Razorpay refund failed; PFA follow-up required",
-    };
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
+  const databaseApi = createRazorpayRefundWebhookDatabaseApi({ pool });
+  const result = await databaseApi.processRefundEvent({
+    eventId,
+    refundId: refund.id,
+    paymentId: refund.payment_id,
+    amountPaise: refund.amount,
+    currency: refund.currency,
+    providerStatus: refund.status,
+    failureCode: refund.error_code ?? refund.error_reason ?? null,
+  });
+  const responses = {
+    processed: { status: 200, body: "Refund confirmed by Razorpay" },
+    provider_pending: { status: 200, body: "Refund remains pending with Razorpay" },
+    provider_failed: { status: 200, body: "Razorpay refund failed; PFA follow-up required" },
+    already_succeeded: { status: 200, body: "Refund already confirmed" },
+    duplicate: { status: 200, body: "Duplicate event acknowledged" },
+    mapping_not_found: { status: 200, body: "Refund payment mapping not found; manual reconciliation required" },
+    amount_mismatch: { status: 200, body: "Refund amount or payment did not match PFA ledger; manual reconciliation required" },
+    payment_state_rejected: { status: 200, body: "Payment state does not permit refund reconciliation" },
+    refund_not_authorised: { status: 200, body: "Refund does not match an authorised PFA refund request; manual reconciliation required" },
+    retry_mapping: { status: 503, body: "Refund request mapping invalid; retry for reconciliation" },
+    request_missing: { status: 503, body: "Donation request missing; retry for reconciliation" },
+  };
+  if (!result || !responses[result.action]) {
+    throw new Error("Refund webhook database function returned an unsupported action.");
   }
+  return responses[result.action];
 }
