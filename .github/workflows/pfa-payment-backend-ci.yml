@@ -79,6 +79,7 @@ jobs:
       - run: node --check src/donation-policy.js
       - run: node --check src/donation-submission.js
       - run: node --check src/public-donation-writer.js
+      - run: node --check src/refund-capability.js
       - run: node --check src/webhook-processor.js
       - run: node --check src/acknowledgement-delivery.js
       - run: node --check src/refund-submission-worker.js
