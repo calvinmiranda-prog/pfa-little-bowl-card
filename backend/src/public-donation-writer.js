@@ -1,11 +1,14 @@
 import { hashRefundCapability } from "./refund-capability.js";
+import { createPublicPaymentDatabaseApi } from "./database/public-payment-api.js";
 
 /**
  * Public donation intake writer. The database function atomically persists
  * the donation, consent evidence and a request-bound hash of the refund bearer.
  */
-export async function createPublicDonationRequest({ pool, requestType, submission, idempotencyKey }) {
-  if (!pool || typeof pool.query !== "function") throw new TypeError("A database pool is required.");
+export async function createPublicDonationRequest({ pool, databaseApi = null, requestType, submission, idempotencyKey }) {
+  if (!databaseApi && (!pool || typeof pool.query !== "function")) {
+    throw new TypeError("A database pool or public payment database API is required.");
+  }
   if (typeof idempotencyKey !== "string"
       || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
     return { ok: false, reason: "invalid_idempotency_key" };
@@ -33,12 +36,7 @@ export async function createPublicDonationRequest({ pool, requestType, submissio
     ...submission.request,
     consentEvents: submission.consentEvents ?? [],
   };
-  const result = await pool.query(
-    "SELECT private.pfa_create_public_donation_request($1::jsonb) AS request_id",
-    [JSON.stringify(payload)],
-  );
-  if (!result.rowCount || !result.rows[0]?.request_id) {
-    throw new Error("Donation request creation returned no identifier.");
-  }
-  return { ok: true, requestId: result.rows[0].request_id };
+  const api = databaseApi ?? createPublicPaymentDatabaseApi({ pool });
+  const requestId = await api.createDonationRequest(payload);
+  return { ok: true, requestId };
 }
