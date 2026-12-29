@@ -93,3 +93,6 @@ The backend now contains `backend/src/acknowledgement-delivery.js`, a bounded wo
 Unit tests cover successful delivery, stable idempotency-key construction, retry scheduling, and suppression of provider error text. CI syntax-checks the module and runs the unit suite.
 
 **Not connected or authorised:** there is no email/WhatsApp provider adapter, no delivery credentials, no scheduled worker process, and no live worker database identity/permission grant. This is deliberately not called or scheduled by the HTTP payment server. No donor message has been sent. A production adapter must guarantee provider-side idempotency and be tested for the send-success/database-timeout case before enabling delivery.
+
+
+Worker hardening update: delivery completion/failure state and acknowledgement delivery status now commit together. A database error after provider acceptance bubbles up instead of being misclassified as a provider delivery failure; the lease recovery path retries with the same provider idempotency key. Recipient addresses/numbers are trimmed and revalidated at claim time.
