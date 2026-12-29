@@ -67,7 +67,7 @@ end $check$;
 set role pfa_webhook_api_test;
 select private.pfa_get_razorpay_checkout_verification(
  '94444444-4444-4444-8444-444444444444'
-) as verification_result \\gset
+) as verification_result \gset
 select 1 / case when :'verification_result'::jsonb->>'found'='true'
   and :'verification_result'::jsonb->>'orderId'='order_ciCaptured001'
   and (:'verification_result'::jsonb->>'amountPaise')::bigint=12500
@@ -76,7 +76,7 @@ select 1 / case when :'verification_result'::jsonb->>'found'='true'
   then 1 else 0 end as checkout_verification_lookup_assertion;
 select private.pfa_get_razorpay_checkout_verification(
  '97777777-7777-4777-8777-777777777777'
-) as missing_verification_result \\gset
+) as missing_verification_result \gset
 select 1 / case when :'missing_verification_result'::jsonb->>'found'='false'
   then 1 else 0 end as missing_checkout_record_assertion;
 reset role;
