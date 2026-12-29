@@ -55,7 +55,7 @@ test("Flexible donation accepts any amount above gateway minimum without PFA cap
   assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 1000000000000 }, POLICY_RESOLVED).ok, true);
 });
 
-test("unapproved and duplicate consent submissions are rejected", () => {
+test("optional SMS consent is accepted and retained as a versioned event", () => {\n  const policy = { ...POLICY_RESOLVED, consentRules: [...POLICY_RESOLVED.consentRules, { purpose: "transactional_update", channel: "sms", wordingVersion: "sms-v1", wording: "SMS is optional.", required: false }] };\n  const result = buildFlexibleDonationSubmission({ ...base, consents: [{ purpose: "transactional_update", channel: "sms", consented: false }] }, policy);\n  assert.equal(result.ok, true);\n  assert.equal(result.consentEvents[0].channel, "sms");\n  assert.equal(result.consentEvents[0].consented, false);\n});\n\ntest("unapproved and duplicate consent submissions are rejected", () => {
   const base = { donorName: "Test", phone: "9999999999", amountPaise: 10000, privacyNoticeAccepted: true };
   assert.equal(buildFlexibleDonationSubmission({ ...base, consents: [{ purpose: "marketing", channel: "email", consented: true }] }, POLICY_RESOLVED).ok, false);
   assert.equal(buildFlexibleDonationSubmission({ ...base, consents: [
