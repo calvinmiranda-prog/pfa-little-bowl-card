@@ -73,3 +73,18 @@ The project lead's recorded policy decisions for implementation are: any donatio
 ## Public page integration status
 
 The existing `sponsor-a-day.html` contains the guarded online-checkout form and Razorpay Checkout flow, but its `data-payment-api` attribute is currently empty. Consequently the online section remains hidden and no payment API request or Razorpay Checkout script is loaded from the public page. This is intentional while there is no approved staging backend endpoint. The SBI UPI link remains independently available. Before staging browser tests, configure the API origin through an approved deployment configuration and verify CORS/origin policy; do not hard-code a temporary endpoint or expose credentials in the page. The Render Blueprint now leaves `PUBLIC_SITE_ORIGIN` unset (`sync: false`), so a staging service cannot silently inherit the live PFA origin; the exact staging page origin must be entered explicitly before the backend can start. The backend also validates this setting as a canonical HTTPS origin only (no path, query, fragment or embedded credentials), and automated tests cover rejected misconfigurations. The browser-facing API origin is public configuration, not a secret; Razorpay and database credentials remain server-side.
+
+
+## Razorpay Test Mode provider smoke test
+
+A manual GitHub Actions workflow, `PFA Razorpay Test Mode smoke test`, can verify the real Razorpay Test Mode Orders API without connecting to the PFA Supabase database or writing test donor/payment rows.
+
+Before running it, add these repository Actions secrets:
+- `RAZORPAY_TEST_KEY_ID` — must be a Razorpay Test Mode key ID beginning with `rzp_test_`.
+- `RAZORPAY_TEST_KEY_SECRET` — the matching Test Mode secret.
+
+Never use live Razorpay credentials for this workflow and never paste credentials into chat or commit them to the repository. Trigger the workflow manually from the GitHub Actions tab.
+
+The smoke test creates a ₹1 (100 paise) Test Mode order, then deliberately recovers it through the provider receipt lookup and verifies the order ID, amount, currency and test-only notes. It does not capture a payment, initiate a refund, connect to Supabase, or touch the public PFA site. The created test order remains visible in the Razorpay Test Mode dashboard.
+
+This proves provider order creation and receipt recovery only. It does not replace browser Checkout, captured-payment, webhook, refund or production database acceptance tests.
