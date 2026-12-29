@@ -83,11 +83,9 @@ grant update (
 on public.payment_order_attempts to pfa_payment_runtime;
 
 -- Only redacted, verified webhook metadata is stored by the application.
-grant select (
-  id, provider, provider_event_id, event_type,
-  signature_valid, processing_status
-)
-on public.webhook_events to pfa_payment_runtime;
+-- The webhook table stores only redacted provider metadata (never donor PII).
+-- Table-level SELECT is required by the INSERT ... ON CONFLICT event-dedupe path.
+grant select on table public.webhook_events to pfa_payment_runtime;
 
 -- webhook_events contains only provider event metadata and redacted payloads;
 -- table-level INSERT is needed for the generated UUID/default columns used by
