@@ -1,10 +1,20 @@
+async function queryDatabase(pool, sql, params) {
+  if (typeof pool.query === "function") return pool.query(sql, params);
+  if (typeof pool.connect === "function") {
+    const client = await pool.connect();
+    try { return await client.query(sql, params); }
+    finally { client.release(); }
+  }
+  throw new TypeError("A PostgreSQL pool or query client is required.");
+}
+
 /**
  * Allowlisted database boundary for provider-order persistence.
  * Each function must perform its complete lock/update sequence atomically.
  */
 export function createProviderOrderDatabaseApi({ pool }) {
-  if (!pool || typeof pool.query !== "function") {
-    throw new TypeError("A PostgreSQL query client is required.");
+  if (!pool || (typeof pool.query !== "function" && typeof pool.connect !== "function")) {
+    throw new TypeError("A PostgreSQL pool or query client is required.");
   }
   return Object.freeze({
     async attachRazorpayOrder({ attemptId, orderId }) {
@@ -12,7 +22,7 @@ export function createProviderOrderDatabaseApi({ pool }) {
           || typeof orderId !== "string" || !/^order_[A-Za-z0-9]+$/.test(orderId)) {
         throw new TypeError("Invalid provider-order attachment arguments.");
       }
-      const result = await pool.query(
+      const result = await queryDatabase(pool, 
         "SELECT private.pfa_attach_razorpay_order($1::uuid, $2::text) AS result",
         [attemptId, orderId],
       );
