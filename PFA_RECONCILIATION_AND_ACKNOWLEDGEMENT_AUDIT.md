@@ -111,3 +111,8 @@ The worker has now been hardened:
 Commits: `3caa677bf4abc2797b13303828f370660f5ab4fe` (worker), `34bd25ee8da3f93272dbf2639237146e5a875d84` (schema), `0b797acdc4214d2b46643bb1cf9677f73d4ed598` and `75d40c525addd451655770ebff858735949167e0` (tests).
 
 CI for the final test commit is still running. Earlier runs against the intermediate worker/schema commits failed because the test fixture had not yet been updated for claim tokens; those failures are not being represented as passes. No provider adapter, live worker, donor delivery, database migration or production change has been enabled.
+
+
+### CI validation completed — 29 December 2026
+
+The final worker-hardening commit passed PR CI run #548: https://github.com/calvinmiranda-prog/pfa-little-bowl-card/actions/runs/52428121984. The run completed locked dependency installation, syntax checks, all disposable PostgreSQL schema and permission checks, simulated payment-flow integration, acknowledgement/outbox checks, and the complete Node test suite successfully (101 tests; 101 passed). This validates the branch's draft implementation in CI only. It does not validate a live PFA database, provider adapter, donor delivery, Render deployment, or production payment activation.
