@@ -76,13 +76,13 @@ test("rejects invalid refund inputs before making a provider request", async () 
     keySecret: "secret",
     fetchImpl: async () => { calls += 1; return response({}); },
   });
-  await assert.rejects(provider.createRefund("pay_123abc", {
+  assert.throws(() => provider.createRefund("pay_123abc", {
     amountPaise: 0, receipt: "pfa_refund_1", idempotencyKey: "pfa_refund_key_1",
   }), /positive full refund amount/);
-  await assert.rejects(provider.createRefund("pay_123abc", {
+  assert.throws(() => provider.createRefund("pay_123abc", {
     amountPaise: 100, receipt: "pfa_refund_1", idempotencyKey: "short",
   }), /idempotency key/);
-  await assert.rejects(provider.getRefund("pay_123abc", "bad-id"), /refund reference/);
+  assert.throws(() => provider.getRefund("pay_123abc", "bad-id"), /refund reference/);
   assert.equal(calls, 0);
 });
 
@@ -94,7 +94,7 @@ test("does not expose provider response details in thrown errors", async () => {
       error: { code: "BAD_REQUEST_ERROR", description: "Sensitive provider detail" },
     }, false, 400),
   });
-  await assert.rejects(provider.createRefund("pay_123abc", {
+  assert.throws(() => provider.createRefund("pay_123abc", {
     amountPaise: 100, receipt: "pfa_refund_1", idempotencyKey: "pfa_refund_key_1",
   }), (error) => {
     assert.equal(error.message, "Razorpay API request failed.");
