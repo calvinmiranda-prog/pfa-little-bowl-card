@@ -11,7 +11,7 @@ const contactFieldRules = z.object({
 
 const consentRule = z.object({
   purpose: z.enum(["receipt", "transactional_update", "reminder", "annual_reminder", "marketing"]),
-  channel: z.enum(["email", "whatsapp"]),
+  channel: z.enum(["email", "whatsapp", "sms"]),
   wordingVersion: nonBlank,
   wording: nonBlank,
   required: z.boolean(),
