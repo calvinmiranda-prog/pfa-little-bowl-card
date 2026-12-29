@@ -34,7 +34,7 @@ The current order-claim code reads amount and currency from the saved request; i
 ## Implemented public API contract (isolated branch)
 
 1. `GET /api/donations/policy` returns only the complete active approved policy; absent or invalid policy fails closed.
-2. `POST /api/donations/requests` accepts `requestType` (`sponsor_day` or `flexible_donation`) plus allowed request fields. Amount and currency are not accepted from the browser for Sponsor-a-Day; the fixed amount is sourced from the active policy.
+2. `POST /api/donations/requests` accepts `requestType` (`sponsor_day` or `flexible_donation`) plus allowed request fields. Donor-entered amount in integer paise is accepted for both request types and validated server-side; currency is fixed to INR. No PFA maximum or increment is imposed. The ₹1 (100 paise) minimum is a Razorpay online-transaction constraint, not a PFA policy minimum.
 3. The route requires a UUID `Idempotency-Key`. The atomic SQL writer stores a payload digest and original request UUID; same-payload retries replay the original UUID, changed-payload reuse is rejected, and concurrent same-key requests are serialized.
 4. The browser calls `POST /api/payments/orders` with the returned request type and UUID plus a separate fresh order `Idempotency-Key`.
 4. Checkout confirmation is informational only; the signed Razorpay webhook remains authoritative for marking the ledger paid.
@@ -55,12 +55,9 @@ The current order-claim code reads amount and currency from the saved request; i
 
 ## Decisions PFA must confirm
 
-1. Is ₹4,000 the fixed Sponsor-a-Day contribution, or only a suggested amount? If flexible contributions are allowed, what minimum/maximum and increments apply?
-2. Should sponsor-day requests accept any date, and should multiple sponsors be allowed for one date? The SQL intentionally leaves capacity/uniqueness undecided.
-3. Which contact field is required, if any: phone, email, or neither? The schema currently makes both optional.
-4. What is the approved privacy notice/policy version and retention period for donor contact details and dedication messages?
-5. Which communication purposes/channels are needed (receipt, transactional update, reminder, marketing), and what explicit consent text should be displayed for each? A receipt/transactional message must not be silently bundled with marketing consent.
-6. Are flexible donations in scope for the first release, or should the first checkout support Sponsor-a-Day only?
+The project lead has already specified these donation choices for implementation: any amount (no PFA minimum, maximum or increment), any sponsorship date, no per-day sponsorship limit, and optional phone/email. The only amount floor is Razorpay's technical minimum of ₹1 per online transaction.
+
+The remaining PFA decisions are the final privacy notice, retention period, channel/purpose-specific consent wording, refund policy and operating authority.
 
 ## Release gate
 
