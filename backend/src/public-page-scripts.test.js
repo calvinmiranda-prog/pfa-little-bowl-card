@@ -25,4 +25,7 @@ test("Sponsor-a-Day reuses the payment-order idempotency key across uncertain re
   assert.match(html, /"Idempotency-Key": paymentOrderKey/);
   assert.match(html, /paymentOrderKey = crypto\.randomUUID\(\)/);
   assert.doesNotMatch(html, /"Idempotency-Key": crypto\.randomUUID\(\)/);
+  assert.match(html, /name="amountRupees" type="number" min="1"/);
+  assert.match(html, /amountPaise: Math\.round\(Number\(data\.get\("amountRupees"\)\) \* 100\)/);
+  assert.doesNotMatch(html, /am=4000|₹4,000/);
 });
