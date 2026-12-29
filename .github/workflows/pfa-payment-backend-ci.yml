@@ -40,6 +40,9 @@ on:
       - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
       - "database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql"
       - "database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql"
+      - "database/PFA_ACKNOWLEDGEMENT_FUNCTION_OWNER_ROLE_DRAFT.sql"
+      - "backend/test/postgres-acknowledgement-function-owner-role.sql"
+      - "backend/test/postgres-webhook-acknowledgement-trigger-chain.sql"
       - "database/PFA_REFUND_LEDGER_FOUNDATION_REVIEW_DRAFT.sql"
       - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
       - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
@@ -158,6 +161,8 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_ACKNOWLEDGEMENT_FUNCTION_OWNER_ROLE_DRAFT.sql
       - name: Assert isolated acknowledgement function-owner permissions
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-acknowledgement-function-owner-role.sql
+      - name: Test webhook-to-acknowledgement trigger chain under isolated owners
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-webhook-acknowledgement-trigger-chain.sql
       - name: Assert isolated webhook function-owner permissions
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-webhook-function-owner-role.sql
       - run: npm test
