@@ -250,6 +250,14 @@ begin
      set state='reconciliation_required',last_error_code=p_error_code,
          reconciled_at=null,updated_at=pg_catalog.now()
    where id=p_attempt_id;
+
+  -- An uncertain provider create must not remain represented as an ordinary
+  -- unpaid/created payment. Preserve terminal or already verified states.
+  update public.payment_transactions
+     set status='verification_required'
+   where id=v_attempt.payment_transaction_id
+     and status in ('created','pending');
+
   return pg_catalog.jsonb_build_object('action','marked');
 end;
 $fn$;
