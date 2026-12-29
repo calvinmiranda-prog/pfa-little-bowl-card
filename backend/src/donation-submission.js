@@ -103,7 +103,7 @@ export function buildFlexibleDonationSubmission(input, policy) {
   if (!amount.ok) return { ok: false, status: 400, reason: amount.reason };
   const consent = validateConsents(parsed.data.consents, policy);
   if (!consent.ok) return { ok: false, status: 400, reason: consent.reason };
-  const { consents, privacyNoticeAccepted, ...request } = parsed.data;
+  const { consents, privacyNoticeAccepted, refundCapability, ...request } = parsed.data;
   return {
     ok: true,
     request: {
