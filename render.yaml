@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: pfa-little-bowl-payments
+    name: pfa-little-bowl-payments-staging
     runtime: node
     region: singapore
-    plan: starter
+    plan: free
     rootDir: backend
     buildCommand: npm install --ignore-scripts --no-audit --no-fund
     startCommand: npm start
