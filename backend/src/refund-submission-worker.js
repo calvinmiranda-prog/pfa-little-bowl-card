@@ -64,7 +64,10 @@ export function createRefundSubmissionWorker({ pool, provider }) {
         throw new Error("Refund request changed during provider submission.");
       }
 
-      const safeFailureCode = typeof outcome.failureCode === "string"\n        && /^[A-Za-z0-9_.-]{1,64}$/.test(outcome.failureCode)\n        ? outcome.failureCode : null;\n      const nextStatus = outcome.kind === "provider_response"
+      const safeFailureCode = typeof outcome.failureCode === "string"
+        && /^[A-Za-z0-9_.-]{1,64}$/.test(outcome.failureCode)
+        ? outcome.failureCode : null;
+      const nextStatus = outcome.kind === "provider_response"
         && outcome.providerStatus !== "failed"
         ? "provider_pending" : "manual_review";
       const eventType = outcome.kind === "provider_response"
