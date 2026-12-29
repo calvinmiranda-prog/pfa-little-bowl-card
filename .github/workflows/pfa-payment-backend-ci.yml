@@ -15,6 +15,7 @@ on:
       - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
       - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
       - "backend/test/postgres-refund-request.sql"
+      - "backend/test/postgres-refund-runtime-permissions.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
   push:
     branches:
@@ -31,6 +32,7 @@ on:
       - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
       - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
       - "backend/test/postgres-refund-request.sql"
+      - "backend/test/postgres-refund-runtime-permissions.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
 
 permissions:
@@ -107,4 +109,6 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-request.sql
       - name: Apply restricted refund runtime permissions
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql
+      - name: Test restricted refund runtime permissions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-runtime-permissions.sql
       - run: npm test
