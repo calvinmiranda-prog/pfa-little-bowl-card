@@ -109,10 +109,11 @@ end;
 $$;
 
 revoke all on function private.pfa_request_full_refund(uuid, text)
-  from public, anon, authenticated;
-grant usage on schema private to pfa_payment_runtime;
-grant execute on function private.pfa_request_full_refund(uuid, text)
-  to pfa_payment_runtime;
+  from public, anon, authenticated, pfa_payment_runtime;
+-- Deliberately do not grant the inner payment-ID function to the runtime role.
+-- The only callable donor entry point is the request-bound capability function
+-- below; it resolves the opaque bearer to one verified payment before calling
+-- this inner transaction as its SECURITY DEFINER owner.
 
 commit;
 
