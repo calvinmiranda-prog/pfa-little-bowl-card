@@ -332,7 +332,7 @@ test("public donation intake requires a UUID idempotency key", async () => {
   });
 });
 
-test("public donation intake rejects browser-supplied amount and currency", async () => {
+test("public donation intake rejects below-gateway-minimum amount and unsupported currency", async () => {
   const app = createApp({
     config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
     donationPolicyRaw: JSON.stringify(TEST_DONATION_POLICY),
