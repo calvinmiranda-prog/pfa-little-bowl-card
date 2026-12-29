@@ -429,7 +429,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
         refundCapability: Buffer.alloc(32).toString("base64url"),
         request: {
           sponsorshipDate: "2027-01-11", donorName: "CI Tamper Attempt",
-          amountPaise: 99, currency: "INR", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
+          amountPaise: 99, currency: "INR", privacyNoticeAccepted: true,
           policyVersion: "ci-policy-1", privacyNoticeVersion: "ci-privacy-1",
           retentionScheduleId: "ci-retention-1",
           retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
