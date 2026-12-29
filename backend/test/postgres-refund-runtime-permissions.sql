@@ -8,7 +8,7 @@ BEGIN
     RAISE EXCEPTION 'Refund webhook runtime update privileges are incomplete';
   END IF;
   IF NOT has_column_privilege('pfa_payment_runtime', 'public.payment_refund_requests', 'amount_paise', 'SELECT')
-     OR NOT has_column_privilege('pfa_payment_runtime', 'public.payment_refund_requests', 'provider_idempotency_key', 'SELECT') THEN
+     OR NOT has_column_privilege('pfa_payment_runtime', 'public.payment_refund_requests', 'provider_refund_id', 'SELECT') THEN
     RAISE EXCEPTION 'Refund runtime cannot read required non-PII ledger fields';
   END IF;
   IF has_column_privilege('pfa_payment_runtime', 'public.payment_refund_requests', 'request_key_hash', 'SELECT') THEN
