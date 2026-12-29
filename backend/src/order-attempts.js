@@ -7,14 +7,14 @@ const REQUESTS = Object.freeze({
 });
 
 /** Claims one durable order attempt in a short PostgreSQL transaction. */
-export async function claimOrderAttempt({ pool, requestType, requestId, idempotencyKey, minimumOnlineAmountPaise }) {
+export async function claimOrderAttempt({ pool, requestType, requestId, idempotencyKey, minimumOnlineAmountPaise = 100 }) {
   const mapping = REQUESTS[requestType];
   if (!mapping) return { action: "invalid_request" };
   let keyHash;
   try { keyHash = hashIdempotencyKey(idempotencyKey); }
   catch { return { action: "invalid_idempotency_key" }; }
 
-  if (!Number.isSafeInteger(minimumOnlineAmountPaise) || minimumOnlineAmountPaise <= 0) {
+  if (!Number.isSafeInteger(minimumOnlineAmountPaise) || minimumOnlineAmountPaise < 100) {
     return { action: "payment_policy_not_configured" };
   }
 
