@@ -9,6 +9,7 @@ export function createRazorpayRefundWebhookDatabaseApi({ pool }) {
   return Object.freeze({
     async processRefundEvent({ eventId, eventType, refundId, paymentId, amountPaise, currency, providerStatus, failureCode = null }) {
       if (typeof eventId !== "string" || !eventId || eventId.length > 128
+          || !["refund.created", "refund.processed", "refund.failed"].includes(eventType)
           || typeof refundId !== "string" || !/^rfnd_[A-Za-z0-9]+$/.test(refundId)
           || typeof paymentId !== "string" || !/^pay_[A-Za-z0-9]+$/.test(paymentId)
           || !Number.isSafeInteger(amountPaise) || amountPaise <= 0
