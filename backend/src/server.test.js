@@ -389,3 +389,86 @@ test("public policy endpoint returns approved terms and privacy wording only", a
     assert.equal(JSON.stringify(body).includes("retentionScheduleId"), false);
   });
 });
+
+
+test("public donor refund route accepts only capability and idempotency key, returns no ledger identifiers", async () => {
+  const capability = Buffer.alloc(32, 7).toString("base64url");
+  let received;
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    refundRequestWriter: async (args) => { received = args; return { ok: true, createdNow: true }; },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/donations/refund-requests", {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", "Idempotency-Key": "22222222-2222-4222-8222-222222222222" },
+      body: JSON.stringify({ refundCapability: capability }),
+    });
+    assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { status: "refund_request_received" });
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(received.pool, fakePool);
+    assert.equal(received.refundCapability, capability);
+    assert.equal(received.idempotencyKey, "22222222-2222-4222-8222-222222222222");
+  });
+});
+
+test("public donor refund route rejects extra payment, amount, reason or identity fields", async () => {
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    refundRequestWriter: async () => { throw new Error("must not call writer"); },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/donations/refund-requests", {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", "Idempotency-Key": "22222222-2222-4222-8222-222222222222" },
+      body: JSON.stringify({
+        refundCapability: Buffer.alloc(32).toString("base64url"),
+        paymentTransactionId: PAYMENT_TX_ID,
+        amountPaise: 1,
+        reason: "required by user",
+      }),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "Refund request could not be processed." });
+  });
+});
+
+test("public donor refund route rejects foreign origins and malformed bearer codes", async () => {
+  let calls = 0;
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    refundRequestWriter: async () => { calls += 1; return { ok: true }; },
+  });
+  await withServer(app, async (base) => {
+    const denied = await fetch(base + "/api/donations/refund-requests", {
+      method: "POST",
+      headers: { Origin: "https://attacker.example", "Content-Type": "application/json", "Idempotency-Key": "22222222-2222-4222-8222-222222222222" },
+      body: JSON.stringify({ refundCapability: Buffer.alloc(32).toString("base64url") }),
+    });
+    assert.equal(denied.status, 403);
+    const malformed = await fetch(base + "/api/donations/refund-requests", {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", "Idempotency-Key": "22222222-2222-4222-8222-222222222222" },
+      body: JSON.stringify({ refundCapability: "not-a-capability" }),
+    });
+    assert.equal(malformed.status, 400);
+    assert.equal(calls, 0);
+  });
+});
+
+test("public donor refund route hides capability lookup and payment eligibility failures", async () => {
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    refundRequestWriter: async () => ({ ok: false, reason: "capability_not_found" }),
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/donations/refund-requests", {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", "Idempotency-Key": "22222222-2222-4222-8222-222222222222" },
+      body: JSON.stringify({ refundCapability: Buffer.alloc(32).toString("base64url") }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "Refund request could not be processed. Please contact PFA support." });
+  });
+});
