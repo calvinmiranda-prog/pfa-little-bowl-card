@@ -21,7 +21,7 @@ as $fn$
 declare
   v_initial record;
   v_payment record;
-  v_refund public.payment_refund_requests%rowtype;
+  v_refund record;
   v_event_id uuid;
   v_count integer;
   v_new_status text;
