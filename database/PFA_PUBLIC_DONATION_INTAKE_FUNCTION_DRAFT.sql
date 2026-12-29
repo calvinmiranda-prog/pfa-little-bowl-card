@@ -55,8 +55,14 @@ declare
   v_phone text;
   v_email text;
   v_message text;
+  v_idempotency_key uuid;
+  v_payload_hash text;
+  v_existing_type text;
+  v_existing_hash text;
+  v_existing_request_id uuid;
 begin
   if jsonb_typeof(p_payload) <> 'object'
+     or nullif(p_payload->>'idempotencyKey','') is null
      or coalesce(p_payload->>'privacyNoticeAccepted','false') <> 'true'
      or nullif(p_payload->>'policyVersion','') is null
      or nullif(p_payload->>'privacyNoticeVersion','') is null
@@ -66,6 +72,21 @@ begin
   end if;
 
   v_request_type := p_payload->>'requestType';
+  v_idempotency_key := (p_payload->>'idempotencyKey')::uuid;
+  v_payload_hash := encode(extensions.digest(convert_to((p_payload - 'idempotencyKey')::text, 'UTF8'), 'sha256'), 'hex');
+
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_idempotency_key::text, 0));
+  select request_type, payload_hash, request_id
+    into v_existing_type, v_existing_hash, v_existing_request_id
+  from private.pfa_public_donation_request_idempotency
+  where idempotency_key = v_idempotency_key;
+  if found then
+    if v_existing_type <> v_request_type or v_existing_hash <> v_payload_hash then
+      raise exception using errcode = '22023', message = 'Donation idempotency key was reused with different request details';
+    end if;
+    return v_existing_request_id;
+  end if;
+
   v_policy_version := p_payload->>'policyVersion';
   v_privacy_version := p_payload->>'privacyNoticeVersion';
   v_amount := (p_payload->>'amountPaise')::bigint;
@@ -227,9 +248,13 @@ begin
     )
   );
 
+  insert into private.pfa_public_donation_request_idempotency (
+    idempotency_key, request_type, payload_hash, request_id
+  ) values (v_idempotency_key, v_request_type, v_payload_hash, v_request_id);
+
   return v_request_id;
 end;
-$$;
+$;
 
 revoke all on function private.pfa_create_public_donation_request(jsonb) from public, anon, authenticated;
 grant usage on schema private to pfa_payment_runtime;
