@@ -3,8 +3,12 @@
  * consent and audit inserts atomically; the caller must pass only a validated
  * submission built from the currently active PFA policy.
  */
-export async function createPublicDonationRequest({ pool, requestType, submission }) {
+export async function createPublicDonationRequest({ pool, requestType, submission, idempotencyKey }) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A database pool is required.");
+  if (typeof idempotencyKey !== "string"
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+    return { ok: false, reason: "invalid_idempotency_key" };
+  }
   if (!["sponsor_day", "flexible_donation"].includes(requestType)) {
     return { ok: false, reason: "unsupported_request_type" };
   }
@@ -22,6 +26,7 @@ export async function createPublicDonationRequest({ pool, requestType, submissio
 
   const payload = {
     requestType,
+    idempotencyKey,
     ...submission.request,
     consentEvents: submission.consentEvents ?? [],
   };
