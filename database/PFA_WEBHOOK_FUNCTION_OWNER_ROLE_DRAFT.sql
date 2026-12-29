@@ -72,7 +72,7 @@ grant update (state, updated_at, reconciled_at)
 grant select (
   id, payment_transaction_id, amount_paise, currency, refund_method,
   status, provider_refund_id, provider_idempotency_key,
-  provider_status, provider_failure_code
+  provider_status, provider_failure_code, completed_at, completion_evidence_ref
 ) on public.payment_refund_requests to pfa_webhook_function_owner;
 
 grant update (
