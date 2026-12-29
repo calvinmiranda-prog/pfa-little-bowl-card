@@ -3,10 +3,16 @@
 -- No real Razorpay request or PFA production data is involved.
 
 INSERT INTO public.sponsor_day_requests
-  (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency)
+  (id, sponsorship_date, donor_name, email, dedication_category, amount_paise, currency)
 VALUES
   ('11111111-1111-4111-8111-111111111111', DATE '2027-01-15',
-   'CI Test Donor', 'general', 50000, 'INR');
+   'CI Test Donor', 'ci-donor@example.invalid', 'general', 50000, 'INR');
+
+INSERT INTO public.communication_consents
+  (sponsor_day_request_id, channel, purpose, consented, source, policy_version)
+VALUES
+  ('11111111-1111-4111-8111-111111111111', 'email', 'receipt', true,
+   'ci_test', 'ci-policy-v1');
 
 SET ROLE pfa_payment_runtime;
 
