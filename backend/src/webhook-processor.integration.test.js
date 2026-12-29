@@ -129,6 +129,42 @@ test("Razorpay webhook verifies and completes payment under restricted runtime r
     assert.equal(incident.rows[0].processing_status, "rejected");
     assert.equal(incident.rows[0].payload_redacted.existing_gateway_payment_id, paymentProviderId);
     assert.equal(incident.rows[0].payload_redacted.conflicting_gateway_payment_id, conflictingPaymentId);
+    const dedicatedIncident = await admin.query(
+      `SELECT provider_event_id, payment_transaction_id, gateway_order_id,
+              original_gateway_payment_id, conflicting_gateway_payment_id,
+              amount_paise, currency, status
+         FROM public.payment_reconciliation_incidents
+        WHERE provider = 'razorpay' AND conflicting_gateway_payment_id = $1`,
+      [conflictingPaymentId],
+    );
+    assert.equal(dedicatedIncident.rowCount, 1);
+    assert.equal(dedicatedIncident.rows[0].provider_event_id, conflictingEventId);
+    assert.equal(dedicatedIncident.rows[0].payment_transaction_id, paymentId);
+    assert.equal(dedicatedIncident.rows[0].gateway_order_id, orderId);
+    assert.equal(dedicatedIncident.rows[0].original_gateway_payment_id, paymentProviderId);
+    assert.equal(dedicatedIncident.rows[0].amount_paise, 125000);
+    assert.equal(dedicatedIncident.rows[0].currency, "INR");
+    assert.equal(dedicatedIncident.rows[0].status, "open");
+
+    // A distinct provider event repeating the same conflicting capture must
+    // not create a second incident for the same provider payment ID.
+    const conflictReplayEventId = "evt_conflict_replay_" + randomUUID().replaceAll("-", "");
+    const conflictReplay = await processRazorpayWebhook({
+      ...args, rawBody: conflictingBody, signature: conflictingSignature,
+      eventId: conflictReplayEventId,
+    });
+    assert.deepEqual(conflictReplay, {
+      status: 200,
+      body: "Conflicting captured payment recorded; manual reconciliation required",
+    });
+    const incidentCount = await admin.query(
+      `SELECT count(*)::int AS count
+         FROM public.payment_reconciliation_incidents
+        WHERE provider = 'razorpay' AND conflicting_gateway_payment_id = $1`,
+      [conflictingPaymentId],
+    );
+    assert.equal(incidentCount.rows[0].count, 1);
+
     const ledgerAfterConflict = await admin.query(
       "SELECT gateway_payment_id, status FROM public.payment_transactions WHERE id = $1",
       [paymentId],
