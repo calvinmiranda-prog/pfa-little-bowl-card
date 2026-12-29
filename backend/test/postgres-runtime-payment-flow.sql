@@ -68,8 +68,44 @@ UPDATE public.payment_order_attempts
    SET state = 'completed', reconciled_at = now(), updated_at = now()
  WHERE id = :'attempt_id';
 
+
+-- Exercise the webhook conflict-incident path: the runtime can append a
+-- redacted incident detail to the event and insert one restricted incident
+-- record, but it still cannot read donor fields or access staff/audit tables.
+INSERT INTO public.webhook_events
+  (provider, provider_event_id, event_type, signature_valid, processing_status, payload_redacted)
+VALUES
+  ('razorpay', 'evt_ci_conflict_001', 'order.paid', true, 'received',
+   '{"order_id":"order_ci_pfa_001","payment_id":"pay_ci_conflict_001","amount":50000,"currency":"INR"}');
+
+UPDATE public.webhook_events
+   SET processing_status = 'rejected',
+       payload_redacted = payload_redacted || '{"incident_type":"conflicting_captured_payment_id","reconciliation_required":true}'::jsonb,
+       processed_at = now()
+ WHERE provider = 'razorpay' AND provider_event_id = 'evt_ci_conflict_001';
+
+DO $
+BEGIN
+  IF (SELECT payload_redacted->>'incident_type'
+        FROM public.webhook_events
+       WHERE provider = 'razorpay' AND provider_event_id = 'evt_ci_conflict_001')
+     <> 'conflicting_captured_payment_id' THEN
+    RAISE EXCEPTION 'Runtime could not read/write the required redacted incident payload';
+  END IF;
+END
+$;
+
+INSERT INTO public.payment_reconciliation_incidents
+  (provider, provider_event_id, payment_transaction_id, gateway_order_id,
+   original_gateway_payment_id, conflicting_gateway_payment_id,
+   amount_paise, currency, incident_type)
+VALUES
+  ('razorpay', 'evt_ci_conflict_001', :'payment_id', 'order_ci_pfa_001',
+   'pay_ci_pfa_001', 'pay_ci_conflict_001', 50000, 'INR',
+   'conflicting_captured_payment_id');
+
 -- Runtime role must not be able to read donor PII or change the amount.
-DO $$
+DO $
 BEGIN
   BEGIN
     PERFORM donor_name FROM public.sponsor_day_requests
@@ -110,5 +146,11 @@ SELECT 1 / CASE WHEN (
   FROM public.payment_order_attempts
   WHERE id = :'attempt_id'
 ) THEN 1 ELSE 0 END AS order_attempt_assertion;
+
+SELECT 1 / CASE WHEN (
+  SELECT count(*) = 1
+  FROM public.payment_reconciliation_incidents
+  WHERE provider_event_id = 'evt_ci_conflict_001'
+) THEN 1 ELSE 0 END AS reconciliation_incident_assertion;
 
 SELECT 'PFA runtime payment flow passed under restricted role' AS result;
