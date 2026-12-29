@@ -17,6 +17,7 @@ create table if not exists public.acknowledgement_delivery_outbox (
   last_error_code text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  claimed_at timestamptz,
   sent_at timestamptz,
   unique (acknowledgement_id, channel)
 );
