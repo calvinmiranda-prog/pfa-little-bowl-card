@@ -20,7 +20,17 @@ export const environmentSchema = z.object({
   RAZORPAY_KEY_ID: z.string().min(1),
   RAZORPAY_KEY_SECRET: z.string().min(1),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(1),
-  PUBLIC_SITE_ORIGIN: z.string().url(),
+  PUBLIC_SITE_ORIGIN: z.string().url().refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:"
+        && url.origin === value
+        && !url.username
+        && !url.password;
+    } catch {
+      return false;
+    }
+  }, "PUBLIC_SITE_ORIGIN must be an exact HTTPS origin without credentials, path, query or fragment."),
   PFA_DONATION_POLICY_JSON: z.string().max(50000).optional(),
 });
 
