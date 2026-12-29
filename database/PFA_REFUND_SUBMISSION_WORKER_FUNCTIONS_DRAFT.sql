@@ -82,8 +82,10 @@ declare
 begin
   if p_refund_request_id is null or p_payment_transaction_id is null
      or p_provider_payment_id is null or p_amount_paise is null
-     or p_amount_paise <= 0 or p_currency <> 'INR'
+     or p_amount_paise <= 0 or p_currency is distinct from 'INR'
+     or p_outcome_kind is null
      or p_outcome_kind not in ('provider_response', 'unknown')
+     or (p_outcome_kind = 'provider_response' and p_provider_status is null)
      or (p_provider_refund_id is not null and p_provider_refund_id !~ '^rfnd_[A-Za-z0-9]+$')
      or (p_provider_status is not null and p_provider_status not in ('pending','processed','failed','unknown'))
      or (p_failure_code is not null and p_failure_code !~ '^[A-Za-z0-9_.-]{1,64}$') then
