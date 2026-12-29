@@ -8,7 +8,8 @@ create role pfa_refund_worker_function_owner
 create role pfa_refund_worker_api
   nologin nosuperuser nocreatedb noreplication nobypassrls;
 
-grant usage on schema public, private to pfa_refund_worker_function_owner;
+grant usage, create on schema private to pfa_refund_worker_function_owner;
+grant usage on schema public to pfa_refund_worker_function_owner;
 grant usage on schema private to pfa_refund_worker_api;
 
 grant select (id) on public.sponsor_day_requests to pfa_refund_worker_function_owner;
@@ -71,8 +72,8 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_payment public.payment_transactions%rowtype;
-  v_refund public.payment_refund_requests%rowtype;
+  v_payment record;
+  v_refund record;
   v_request_id uuid;
   v_request_kind text;
   v_next_status text;
@@ -107,7 +108,8 @@ begin
   end if;
   if not found then raise exception 'Refund parent record unavailable'; end if;
 
-  select * into v_payment
+  select id, gateway_payment_id, amount_paise, currency
+    into v_payment
     from public.payment_transactions
    where id = p_payment_transaction_id and gateway = 'razorpay'
    for update;
@@ -117,7 +119,8 @@ begin
     raise exception 'Refund payment ledger changed during provider submission';
   end if;
 
-  select * into v_refund
+  select id, status, refund_method, amount_paise, currency, provider_refund_id
+    into v_refund
     from public.payment_refund_requests
    where id = p_refund_request_id
      and payment_transaction_id = p_payment_transaction_id
