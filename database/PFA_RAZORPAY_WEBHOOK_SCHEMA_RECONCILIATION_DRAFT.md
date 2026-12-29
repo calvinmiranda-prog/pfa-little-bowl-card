@@ -86,7 +86,52 @@ Do not lock a refund row and then try to acquire its parent/payment rows; that r
 9. **Function owner and grants.** Existing drafts mix references to `pfa_payment_runtime` and SECURITY DEFINER ownership. The final functions must be owned by a dedicated non-login, non-superuser, non-BYPASSRLS role. The API login must have EXECUTE only on the two intended webhook functions and no direct table privileges. Do not copy the permissive review policies into production.
 10. **Trigger interaction and role tests.** The CI audit reports a disposable role/fixture path, not a live Supabase LOGIN role or pooler acceptance. All trigger writes, including request payment-status summary, acknowledgement, outbox and audit, must pass under the exact intended owner/runtime design.
 
-## 5. Next safe engineering action
+## 5. Additional execution-model and lock-order findings (29 Dec 2026)
+
+The full CI migration order and source files were rechecked after the first webhook failures.
+
+### 5.1 Existing runtime role is not an execute-only webhook identity
+
+`PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql` creates `pfa_payment_runtime` with column-scoped direct privileges on request, payment, order-attempt and webhook tables. It is deliberately used by the current order-creation and reconciliation flow and is exercised by the restricted-role CI tests.
+
+The webhook contract's proposed backend login, by contrast, has no direct table privileges and receives EXECUTE only on two SECURITY DEFINER webhook functions. Those are incompatible grants if assigned to the same login through membership in `pfa_payment_runtime`.
+
+Do not remove the existing runtime grants as a shortcut: the current order flow depends on them. Before implementing webhook functions, choose and test one of these distinct identities:
+- retain the existing order/payment runtime identity for order creation and refund submission, and introduce a separate webhook API login with execute-only access to two narrowly owned functions; or
+- redesign all payment operations behind a unified SECURITY DEFINER API, which is a larger migration and must replace—not silently coexist with—the present direct-table API.
+
+For the separate webhook identity, define a dedicated NOLOGIN function-owner role, explicit minimum table privileges/RLS policies for that owner, fixed search_path, ownership and grants. The function owner must not be superuser or BYPASSRLS. The trigger functions invoked by the webhook transition (including acknowledgement and request-summary synchronization) must be tested under that owner model. Do not grant the webhook login membership in the existing broad runtime role.
+
+### 5.2 Correct lock order for captured-payment completion
+
+The earlier contract's captured-payment sequence says parent request → order attempt → payment. That is inconsistent with the already-established order/refund paths, which take parent request → payment transaction before updating/claiming an attempt or refund request. The order-attempt validation trigger also reads the payment row FOR SHARE on attempt insert/update.
+
+Use the consistent order:
+1. Discover mapping without a lock.
+2. Lock the parent donation request.
+3. Re-read and lock the payment transaction; verify its mapping is unchanged.
+4. Lock the matching order-attempt row, if present; revalidate provider order ID and payment transaction ID.
+5. Apply payment/webhook/attempt changes in that transaction.
+
+This avoids acquiring the payment lock after an attempt lock in the captured webhook while order/refund paths acquire the payment lock first. Update the function contract before implementing SQL.
+
+### 5.3 Trigger-aware captured-payment ordering
+
+The v4 `pfa_check_payment_request_match` trigger validates verified-payment evidence against an already-processed, signature-valid webhook row. The payment AFTER UPDATE trigger then synchronizes the parent request summary; the acknowledgement AFTER UPDATE trigger issues the acknowledgement and audit/outbox records. The captured function must:
+- insert and lock/dedupe the webhook event;
+- mark it processed within the same transaction before changing payment status;
+- update the payment ledger with complete gateway evidence;
+- allow the AFTER triggers to complete atomically;
+- complete only the matching order attempt;
+- roll back all changes on any invariant/trigger failure.
+
+The acknowledgement trigger reads donor contact/consent fields and writes acknowledgement/audit records under its own SECURITY DEFINER context. This must be included in the execute-only webhook identity test, including sequence access and trigger-owner privileges. No donor PII may be returned to the webhook API.
+
+### 5.4 CI evidence boundary
+
+The CI workflow currently applies the core schema, order-attempt schema, existing direct-table runtime role, order functions, incident register, acknowledgement trigger and refund drafts. It does not apply an executable webhook function file; therefore webhook integration tests fail at the missing-function boundary. The existing SQL CI pass does not validate webhook SQL or the proposed execute-only webhook role.
+
+## 6. Next safe engineering action
 
 Before SQL implementation, update the Node refund adapter to pass the original verified Razorpay event name if the database contract is to persist exact provider event types. Then implement the two SECURITY DEFINER functions against the field names above, with explicit trigger-aware ordering and parent → payment → attempt/refund lock ordering. The captured function signature is five arguments; the refund function signature is eight arguments, including the original event type. Run the complete disposable PostgreSQL 17 migration bundle and negative/concurrency tests.
 
