@@ -177,7 +177,7 @@ create table if not exists public.communication_consents (
   id uuid primary key default gen_random_uuid(),
   sponsor_day_request_id uuid references public.sponsor_day_requests(id),
   flexible_donation_request_id uuid references public.flexible_donation_requests(id),
-  channel text not null check (channel in ('email','whatsapp')),
+  channel text not null check (channel in ('email','whatsapp','sms')),
   purpose text not null
     check (purpose in ('receipt','transactional_update','reminder','annual_reminder','marketing')),
   consented boolean not null,
