@@ -93,7 +93,10 @@ begin
     return pg_catalog.jsonb_build_object('action','mapping_not_found');
   end if;
 
-  select r.* into v_refund
+  select r.id,r.payment_transaction_id,r.amount_paise,r.currency,
+         r.refund_method,r.status,r.provider_refund_id,
+         r.provider_idempotency_key,r.provider_status,r.provider_failure_code
+    into v_refund
     from public.payment_refund_requests r
    where r.payment_transaction_id=v_payment.id
    for update;
