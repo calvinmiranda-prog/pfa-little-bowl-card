@@ -47,7 +47,7 @@ test("Sponsor-a-Day requires configured contact and valid date", () => {
   assert.equal(buildSponsorDaySubmission({ ...base, sponsorshipDate: "2027-02-28" }, POLICY_RESOLVED).ok, false);
 });
 
-test("Flexible donation enforces minimum, maximum and increment in paise", () => {
+test("Flexible donation accepts any amount above gateway minimum without PFA cap", () => {
   const base = { donorName: "Test Donor", phone: "9999999999", privacyNoticeAccepted: true };
   assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 100 }, POLICY_RESOLVED).ok, true);
   assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 99 }, POLICY_RESOLVED).ok, false);
