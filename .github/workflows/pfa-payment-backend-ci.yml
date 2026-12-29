@@ -20,6 +20,7 @@ on:
       - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
       - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
       - "database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql"
+      - "database/PFA_REFUND_SUBMISSION_WORKER_FUNCTIONS_DRAFT.sql"
       - "database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql"
       - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
       - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
@@ -51,6 +52,7 @@ on:
       - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
       - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
       - "database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql"
+      - "database/PFA_REFUND_SUBMISSION_WORKER_FUNCTIONS_DRAFT.sql"
       - "database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql"
       - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
       - "backend/test/postgres-webhook-function-owner-role.sql"
@@ -158,7 +160,9 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-runtime-permissions.sql
       - name: Apply atomic refund submission claim function
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql
-      - name: Test atomic refund submission claim
+      - name: Apply isolated refund worker function boundary
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_SUBMISSION_WORKER_FUNCTIONS_DRAFT.sql
+      - name: Test isolated refund worker claim and outcome functions
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-submission-claim.sql
       - name: Apply isolated webhook function-owner permission draft
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql
