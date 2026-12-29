@@ -13,7 +13,9 @@ grant usage on schema public to pfa_refund_worker_function_owner;
 grant usage on schema private to pfa_refund_worker_api;
 
 grant select (id) on public.sponsor_day_requests to pfa_refund_worker_function_owner;
+grant update (id) on public.sponsor_day_requests to pfa_refund_worker_function_owner;
 grant select (id) on public.flexible_donation_requests to pfa_refund_worker_function_owner;
+grant update (id) on public.flexible_donation_requests to pfa_refund_worker_function_owner;
 grant select (
   id, sponsor_day_request_id, flexible_donation_request_id, gateway,
   gateway_payment_id, amount_paise, currency, status
