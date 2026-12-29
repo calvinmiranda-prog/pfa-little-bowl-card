@@ -94,6 +94,12 @@
     .catch(() => setStatus("Online checkout is not enabled yet. You can still use the existing SBI UPI option above."));
   let checkoutActive = false;
   let donationRequestKey = crypto.randomUUID();
+  form.addEventListener("input", () => {
+    if (!checkoutActive) donationRequestKey = crypto.randomUUID();
+  });
+  form.addEventListener("change", () => {
+    if (!checkoutActive) donationRequestKey = crypto.randomUUID();
+  });
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (form.dataset.policyLoaded !== "true" || checkoutActive) return;
@@ -128,7 +134,6 @@
         if (createdResponse.status >= 400 && createdResponse.status < 500) donationRequestKey = crypto.randomUUID();
         throw new Error(created.error || "Could not create donation request.");
       }
-      donationRequestKey = crypto.randomUUID();
       const orderResponse = await fetch(apiBase + "/api/payments/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
@@ -157,7 +162,10 @@
           });
           try {
             const verified = await verifyResponse.json();
-            if (verifyResponse.ok) setStatus("Payment details received. Final confirmation will follow after the verified payment notification.");
+            if (verifyResponse.ok) {
+              setStatus("Payment details received. Final confirmation will follow after the verified payment notification.");
+              donationRequestKey = crypto.randomUUID();
+            }
             else setStatus(verified.message || verified.error || "Payment verification is pending. Please do not pay again.");
           } catch {
             setStatus("Payment verification is pending. Please do not pay again until its status is confirmed.");
