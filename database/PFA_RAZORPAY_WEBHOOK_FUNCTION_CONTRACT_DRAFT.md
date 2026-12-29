@@ -71,6 +71,7 @@ Signature:
 ```sql
 private.pfa_process_razorpay_refund_event(
   p_event_id text,
+  p_event_type text,
   p_refund_id text,
   p_payment_id text,
   p_amount_paise bigint,
