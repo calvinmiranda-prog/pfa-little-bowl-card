@@ -64,3 +64,18 @@ It must show the provider receipt, order/payment identifiers, amount/currency, r
 5. Keep production payment activation blocked until PFA approves the operating procedure, staff roles and donor-facing acknowledgement wording.
 
 No acknowledgement has been issued, no payment has been reconciled in production, and no live payment or database state has been touched.
+
+
+## 6. Acknowledgement issuance and delivery outbox — draft added
+
+The branch now includes `database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql`. On the first transition of a payment ledger row to `verified_paid`, a database trigger atomically:
+- generates a unique `PFA-LB-YYYY-########` acknowledgement number;
+- inserts exactly one acknowledgement for the payment transaction;
+- writes an immutable system audit event;
+- queues one delivery item only when the latest explicit `receipt` consent for email or WhatsApp is true and the corresponding contact field exists.
+
+Email is preferred when both channels are explicitly consented. If no eligible consent/contact pair exists, the acknowledgement is issued with manual delivery status and no electronic message is queued. The trigger and unique constraints make issuance idempotent; a later webhook replay cannot create a second acknowledgement.
+
+CI now applies the draft migration and tests the acknowledgement number, single-row issuance, explicit-consent outbox insertion, and duplicate-update behaviour. This remains a review draft until the new CI run passes.
+
+**Not yet implemented:** an outbound email/WhatsApp worker, provider delivery, retry scheduling/claiming, donor-safe receipt retrieval/resend, and staff UI. No message is sent by this migration. Any worker must re-check the latest consent and recipient at send time and must use an idempotent provider strategy. No donor-facing receipt wording has been approved.
