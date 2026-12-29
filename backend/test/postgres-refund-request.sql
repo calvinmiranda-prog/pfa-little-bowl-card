@@ -82,3 +82,42 @@ $$;
 RESET ROLE;
 
 SELECT 'PFA refund request transaction tests passed' AS result;
+
+
+-- Public bearer-code resolution uses the hash-only private mapping and returns
+-- the same already-created request without exposing its ID to the HTTP caller.
+INSERT INTO private.pfa_donor_refund_capabilities
+  (request_type, request_id, capability_hash)
+VALUES
+  ('sponsor_day', '22222222-2222-4222-8222-222222222222', repeat('c',64));
+
+SET ROLE pfa_payment_runtime;
+SELECT * FROM private.pfa_request_full_refund_by_capability(
+  repeat('c',64), repeat('a',64)
+) \\gset public_refund_
+
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM private.pfa_request_full_refund_by_capability(
+      repeat('d',64), repeat('a',64));
+    RAISE EXCEPTION 'Unknown donor capability unexpectedly resolved';
+  EXCEPTION WHEN SQLSTATE 'PFA01' THEN
+    NULL;
+  END;
+END
+$$;
+RESET ROLE;
+
+DO $$
+DECLARE
+  v_count integer;
+BEGIN
+  SELECT count(*) INTO v_count
+    FROM public.payment_refund_requests
+   WHERE payment_transaction_id = '33333333-3333-4333-8333-333333333333';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Public capability route duplicated the refund request';
+  END IF;
+END
+$$;
