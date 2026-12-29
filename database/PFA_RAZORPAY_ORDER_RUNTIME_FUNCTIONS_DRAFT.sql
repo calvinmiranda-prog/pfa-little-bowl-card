@@ -54,7 +54,10 @@ begin
 
   -- Same key is idempotent only for the same request identity.
   select a.id,a.request_type,a.request_id,a.payment_transaction_id,
-         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state\n    into v_attempt\n    from public.payment_order_attempts a\n   where a.idempotency_key_hash = p_idempotency_key_hash
+         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state
+    into v_attempt
+    from public.payment_order_attempts a
+   where a.idempotency_key_hash = p_idempotency_key_hash
    for update;
   if found then
     if v_attempt.request_type <> p_request_type or v_attempt.request_id <> p_request_id then
@@ -80,7 +83,10 @@ begin
 
   -- A different key cannot create a second active attempt for this request.
   select a.id,a.request_type,a.request_id,a.payment_transaction_id,
-         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state\n    into v_attempt\n    from public.payment_order_attempts a\n   where a.request_type = p_request_type and a.request_id = p_request_id
+         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state
+    into v_attempt
+    from public.payment_order_attempts a
+   where a.request_type = p_request_type and a.request_id = p_request_id
      and a.state in ('creating','created','reconciliation_required')
    limit 1
    for update;
@@ -165,7 +171,9 @@ begin
   if not found then return pg_catalog.jsonb_build_object('action','not_found'); end if;
 
   select a.id,a.request_type,a.request_id,a.payment_transaction_id,
-         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state\n    into v_attempt from public.payment_order_attempts a\n   where a.id=p_attempt_id for update;
+         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state
+    into v_attempt from public.payment_order_attempts a
+   where a.id=p_attempt_id for update;
   if not found
      or v_attempt.payment_transaction_id is distinct from v_payment_id
      or v_attempt.request_type is distinct from v_initial.request_type
