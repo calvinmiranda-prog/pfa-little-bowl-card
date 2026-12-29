@@ -70,8 +70,37 @@ drop policy if exists pfa_ack_owner_audit_insert on public.admin_audit_log;
 create policy pfa_ack_owner_audit_insert on public.admin_audit_log
   for insert to pfa_acknowledgement_function_owner with check (true);
 
--- Transfer the SECURITY DEFINER trigger to this NOLOGIN, non-BYPASSRLS role.
+-- The acknowledgement BEFORE trigger must verify the linked payment.
+-- It is SECURITY DEFINER under this same isolated owner. The payment row is
+-- already locked by the caller's UPDATE during verified-payment issuance;
+-- avoid SELECT FOR SHARE here because that would require UPDATE privilege.
+create or replace function private.pfa_require_verified_payment_for_ack()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  payment_status text;
+begin
+  select p.status into payment_status
+    from public.payment_transactions as p
+   where p.id = new.payment_transaction_id;
+
+  if payment_status is distinct from 'verified_paid' then
+    raise exception 'Acknowledgement can only be issued for a verified payment';
+  end if;
+  return new;
+end;
+$;
+
+-- Transfer both acknowledgement SECURITY DEFINER triggers to this NOLOGIN,
+-- non-BYPASSRLS role. No UPDATE permission on the payment ledger is needed.
 grant create on schema private to pfa_acknowledgement_function_owner;
+alter function private.pfa_require_verified_payment_for_ack()
+  owner to pfa_acknowledgement_function_owner;
+revoke all on function private.pfa_require_verified_payment_for_ack()
+  from public, anon, authenticated, pfa_payment_runtime, pfa_webhook_function_owner;
 alter function private.pfa_issue_acknowledgement_after_verified_payment()
   owner to pfa_acknowledgement_function_owner;
 revoke create on schema private from pfa_acknowledgement_function_owner;
