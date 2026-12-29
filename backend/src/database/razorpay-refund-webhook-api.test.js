@@ -35,7 +35,7 @@ test("refund webhook adapter rejects invalid identifiers, amounts and statuses b
     pool: { async query() { calls += 1; return { rowCount: 0, rows: [] }; } },
   });
   await assert.rejects(api.processRefundEvent({ ...input, refundId: "bad" }), /invalid refund webhook/i);
-  await assert.rejects(api.processRefundEvent({ ...input, eventType: "unknown" }), /invalid refund webhook/i);
+  await assert.rejects(api.processRefundEvent({ ...input, eventType: "unknown" }), /invalid refund webhook/i);\n  await assert.rejects(api.processRefundEvent({ ...input, eventType: "refund.created", providerStatus: "processed" }), /invalid refund webhook/i);
   await assert.rejects(api.processRefundEvent({ ...input, amountPaise: 0 }), /invalid refund webhook/i);
   await assert.rejects(api.processRefundEvent({ ...input, providerStatus: "unknown" }), /invalid refund webhook/i);
   assert.equal(calls, 0);
