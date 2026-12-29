@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRazorpayRefundWebhookDatabaseApi } from "./razorpay-refund-webhook-api.js";
 
 const input = {
-  eventId: "evt_refund_123",
+  eventId: "evt_refund_123",\n  eventType: "refund.processed",
   refundId: "rfnd_test123",
   paymentId: "pay_test123",
   amountPaise: 100,
