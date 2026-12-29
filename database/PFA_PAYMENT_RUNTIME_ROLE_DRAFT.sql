@@ -95,7 +95,7 @@ grant insert (
 )
 on public.webhook_events to pfa_payment_runtime;
 
-grant update (processing_status, processed_at)
+grant update (processing_status, processed_at, payload_redacted)
 on public.webhook_events to pfa_payment_runtime;
 
 -- Explicit RLS policies. The backend has no donor identity; request rows are
