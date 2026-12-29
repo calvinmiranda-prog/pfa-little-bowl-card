@@ -181,4 +181,4 @@ commit;
 -- 8. Add RLS/grants only after testing the dedicated NO-BYPASSRLS DB role and
 --    payment/request summary triggers. Do not use postgres or service_role as
 --    the normal payment API identity.
--- 9. This schema is additive and has not been parser-tested against v4.
+-- 9. This additive schema has been parser/integration-tested after v4 in disposable PostgreSQL 17 CI only; it has not been applied to the live PFA project.
