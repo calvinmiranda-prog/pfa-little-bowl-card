@@ -7,7 +7,7 @@ import {
   validateFlexibleDonationAmount,
 } from "./donation-request-validation.js";
 
-test("sponsor-day request accepts schema fields and rejects client price fields", () => {
+test("sponsor-day request requires a donor-entered amount", () => {
   const parsed = sponsorDayRequestSchema.safeParse({
     sponsorshipDate: "2027-01-15",
     donorName: "A Donor",
@@ -15,13 +15,10 @@ test("sponsor-day request accepts schema fields and rejects client price fields"
     amountPaise: 400000,
   });
   assert.equal(parsed.success, true);
-  const withClientPrice = sponsorDayRequestSchema.safeParse({
-    sponsorshipDate: "2027-01-15",
-    donorName: "A Donor",
-    dedicationCategory: "birthday",
-    amountPaise: 400000,
-  });
-  assert.equal(withClientPrice.success, false);
+  assert.equal(sponsorDayRequestSchema.safeParse({
+    sponsorshipDate: "2027-01-15", donorName: "A Donor",
+    dedicationCategory: "birthday", amountPaise: 99,
+  }).success, false);
 });
 
 test("sponsor-day date must be a real ISO calendar date", () => {
@@ -32,7 +29,7 @@ test("sponsor-day date must be a real ISO calendar date", () => {
   }).success, false);
 });
 
-test("sponsor-day amount remains disabled until a valid server policy is supplied", () => {
+test("sponsor-day amount uses donor-entered value and gateway minimum", () => {
   assert.equal(resolveSponsorDayAmount(undefined), null);
   assert.equal(resolveSponsorDayAmount(99), null);
   assert.equal(resolveSponsorDayAmount(400000), 400000);
