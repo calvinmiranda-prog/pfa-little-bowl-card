@@ -19,8 +19,8 @@ set search_path = ''
 as $$
 declare
   v_initial record;
-  v_payment public.payment_transactions%rowtype;
-  v_refund public.payment_refund_requests%rowtype;
+  v_payment record;
+  v_refund record;
   v_request_id uuid;
   v_request_table text;
   v_receipt text;
@@ -58,7 +58,9 @@ begin
   end if;
   if not found then raise exception 'Refund parent request is missing'; end if;
 
-  select * into v_payment
+  select id, sponsor_day_request_id, flexible_donation_request_id,
+         gateway, gateway_payment_id, amount_paise, currency, status
+    into v_payment
     from public.payment_transactions
    where id = v_initial.payment_id
    for update;
@@ -68,7 +70,9 @@ begin
     raise exception 'Refund payment mapping changed; retry';
   end if;
 
-  select * into v_refund
+  select id, payment_transaction_id, amount_paise, currency, refund_method,
+         status, provider_idempotency_key
+    into v_refund
     from public.payment_refund_requests
    where id = v_initial.refund_id
    for update;
@@ -99,8 +103,7 @@ $$;
 
 revoke all on function private.pfa_claim_refund_submission()
   from public, anon, authenticated;
-grant usage on schema private to pfa_payment_runtime;
-grant execute on function private.pfa_claim_refund_submission()
-  to pfa_payment_runtime;
+-- Execution is granted to the dedicated worker API by the subsequent
+-- PFA_REFUND_SUBMISSION_WORKER_FUNCTIONS_DRAFT.sql permission boundary.
 
 commit;
