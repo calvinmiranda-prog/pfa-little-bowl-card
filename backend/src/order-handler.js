@@ -17,7 +17,7 @@ export function createOrderHandler({ pool, provider, keyId, orderPolicy, claimAt
     try {
       const claim = await claimAttempt({
         pool, requestType: parsed.requestType, requestId: parsed.requestId, idempotencyKey,
-        minimumOnlineAmountPaise: orderPolicy?.minimumOnlineAmountPaise,
+        minimumOnlineAmountPaise: Math.max(100, orderPolicy?.minimumOnlineAmountPaise ?? 100),
       });
       if (claim.action === "payment_policy_not_configured") return res.status(503).json({ error: "Online donation policy has not been configured." });
       if (claim.action === "not_found") return res.status(404).json({ error: "Donation request not found." });
