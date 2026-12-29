@@ -288,7 +288,9 @@ async function processRefundWebhook({ pool, event, eventId }) {
 
     const nextStatus = refund.status === "processed"
       ? "succeeded"
-      : refund.status === "pending" ? "provider_pending" : "manual_review";
+      : refund.status === "pending"
+        ? (current.status === "manual_review" ? "manual_review" : "provider_pending")
+        : "manual_review";
     const eventType = refund.status === "processed"
       ? "provider_succeeded"
       : refund.status === "pending" ? "provider_pending" : "provider_failed";
