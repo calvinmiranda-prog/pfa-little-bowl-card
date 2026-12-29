@@ -22,7 +22,7 @@ insert into public.payment_refund_requests
  (id,payment_transaction_id,request_key_hash,amount_paise,currency,refund_method,status,provider_idempotency_key)
 values
  ('a3333333-3333-4333-8333-333333333333','a2222222-2222-4222-8222-222222222222',
-  repeat('a',64),12500,'INR','gateway','processing','pfa_refund_ci_001');
+  repeat('e',64),12500,'INR','gateway','processing','pfa_refund_ci_001');
 
 insert into public.sponsor_day_requests
  (id,sponsorship_date,donor_name,dedication_category,amount_paise,currency)
@@ -45,7 +45,7 @@ insert into public.payment_refund_requests
  (id,payment_transaction_id,request_key_hash,amount_paise,currency,refund_method,status,provider_idempotency_key)
 values
  ('a6666666-6666-4666-8666-666666666666','a5555555-5555-4555-8555-555555555555',
-  repeat('c',64),9000,'INR','gateway','processing','pfa_refund_ci_002');
+  repeat('f',64),9000,'INR','gateway','processing','pfa_refund_ci_002');
 
 do $$
 begin
