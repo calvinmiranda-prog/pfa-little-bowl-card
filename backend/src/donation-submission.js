@@ -53,13 +53,13 @@ function validateConsents(consents, policy) {
 }
 
 /**
- * Parse a public sponsor-day request. Amount and currency are forbidden client
- * fields; the amount always comes from the resolved, active PFA policy.
+ * Parse a public sponsor-day request. Donor-entered amount is accepted in INR paise.
  */
 export function buildSponsorDaySubmission(input, policy) {
   if (!policy?.sponsorDay?.enabled) return { ok: false, status: 503, reason: "sponsor_day_disabled" };
   const schema = z.object({
     sponsorshipDate: dateSchema,
+    amountPaise: z.number().int().min(100).safe(),
     ...contactSchema(policy),
     dedicationCategory: z.enum(policy.sponsorDay.allowedCategories),
     dedicationMessage: z.string().trim().max(policy.sponsorDay.maxMessageLength).optional(),
@@ -75,7 +75,6 @@ export function buildSponsorDaySubmission(input, policy) {
     ok: true,
     request: {
       ...request,
-      amountPaise: policy.sponsorDay.amountPaise,
       currency: "INR",
       policyVersion: policy.version,
       privacyNoticeAccepted: true,
@@ -100,11 +99,7 @@ export function buildFlexibleDonationSubmission(input, policy) {
   }).strict();
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, status: 400, reason: "invalid_flexible_donation_request", issues: parsed.error.issues };
-  const amount = validateFlexibleDonationAmount(parsed.data.amountPaise, {
-    minimumPaise: policy.flexibleDonation.minimumPaise,
-    maximumPaise: policy.flexibleDonation.maximumPaise,
-    incrementPaise: policy.flexibleDonation.incrementPaise,
-  });
+  const amount = validateFlexibleDonationAmount(parsed.data.amountPaise);
   if (!amount.ok) return { ok: false, status: 400, reason: amount.reason };
   const consent = validateConsents(parsed.data.consents, policy);
   if (!consent.ok) return { ok: false, status: 400, reason: consent.reason };
