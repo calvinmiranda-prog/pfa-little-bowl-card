@@ -44,7 +44,7 @@ export async function processAcknowledgementOutbox({
       "(o.channel='whatsapp' AND coalesce(r.phone,f.phone) IS NOT NULL AND " +
       "((p.sponsor_day_request_id IS NOT NULL AND (SELECT c.consented FROM public.communication_consents c WHERE c.sponsor_day_request_id=p.sponsor_day_request_id AND c.channel='whatsapp' AND c.purpose='receipt' ORDER BY c.event_at DESC,c.id DESC LIMIT 1)=true) OR " +
       "(p.flexible_donation_request_id IS NOT NULL AND (SELECT c.consented FROM public.communication_consents c WHERE c.flexible_donation_request_id=p.flexible_donation_request_id AND c.channel='whatsapp' AND c.purpose='receipt' ORDER BY c.event_at DESC,c.id DESC LIMIT 1)=true)))) " +
-      "ORDER BY o.created_at,o.id FOR UPDATE OF o SKIP LOCKED LIMIT $1",
+      "ORDER BY o.created_at,o.id LIMIT $1 FOR UPDATE OF o SKIP LOCKED",
       [batchSize]
     );
     claimed = rows.rows.map(row => ({ ...row, recipient: row.channel === "email" ? row.email : row.phone }));
