@@ -51,7 +51,7 @@ end $$;
 
 -- Checkout verification uses the same execute-only API identity and
 -- returns only the stored order/amount/currency/state, not table access.
-do $
+do $check$
 begin
  if pg_catalog.has_table_privilege('pfa_webhook_api_test',
       'public.payment_transactions','SELECT') then
