@@ -7,7 +7,7 @@
 export function createRazorpayRefundWebhookDatabaseApi({ pool }) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL query client is required.");
   return Object.freeze({
-    async processRefundEvent({ eventId, refundId, paymentId, amountPaise, currency, providerStatus, failureCode = null }) {
+    async processRefundEvent({ eventId, eventType, refundId, paymentId, amountPaise, currency, providerStatus, failureCode = null }) {
       if (typeof eventId !== "string" || !eventId || eventId.length > 128
           || typeof refundId !== "string" || !/^rfnd_[A-Za-z0-9]+$/.test(refundId)
           || typeof paymentId !== "string" || !/^pay_[A-Za-z0-9]+$/.test(paymentId)
@@ -17,8 +17,8 @@ export function createRazorpayRefundWebhookDatabaseApi({ pool }) {
         throw new TypeError("Invalid refund webhook arguments.");
       }
       const result = await pool.query(
-        "SELECT private.pfa_process_razorpay_refund_event($1::text, $2::text, $3::text, $4::bigint, $5::text, $6::text, $7::text) AS result",
-        [eventId, refundId, paymentId, amountPaise, currency, providerStatus, failureCode],
+        "SELECT private.pfa_process_razorpay_refund_event($1::text, $2::text, $3::text, $4::text, $5::bigint, $6::text, $7::text, $8::text) AS result",
+        [eventId, eventType, refundId, paymentId, amountPaise, currency, providerStatus, failureCode],
       );
       const value = result.rows?.[0]?.result;
       if (result.rowCount !== 1 || !value || typeof value !== "object" || Array.isArray(value)) {
