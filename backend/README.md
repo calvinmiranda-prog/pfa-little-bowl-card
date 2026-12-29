@@ -61,3 +61,7 @@ The project lead's recorded policy decisions for implementation are: any donatio
 - Conflicting captured payment IDs must not overwrite the first verified payment; they are recorded for staff reconciliation.
 - No electronic acknowledgement is sent without the latest explicit channel-specific receipt consent and a matching recipient.
 - Existing SBI UPI and the public poster/share experience remain outside this backend draft.
+
+## Public page integration status
+
+The existing `sponsor-a-day.html` contains the guarded online-checkout form and Razorpay Checkout flow, but its `data-payment-api` attribute is currently empty. Consequently the online section remains hidden and no payment API request or Razorpay Checkout script is loaded from the public page. This is intentional while there is no approved staging backend endpoint. The SBI UPI link remains independently available. Before staging browser tests, configure the API origin through an approved deployment configuration and verify CORS/origin policy; do not hard-code a temporary endpoint or expose credentials in the page.
