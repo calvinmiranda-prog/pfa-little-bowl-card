@@ -197,7 +197,7 @@ begin
   -- matching payment row was locked above; this is only an order/status
   -- update, never a change to donor identity or financial terms.
   update public.payment_transactions
-     set gateway_order_id=p_order_id,status='pending',updated_at=pg_catalog.now()
+     set gateway_order_id=p_order_id,status='pending'
    where id=v_payment_id;
 
   return pg_catalog.jsonb_build_object('action','order_ready','orderId',p_order_id);
