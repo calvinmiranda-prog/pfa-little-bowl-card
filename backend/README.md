@@ -20,6 +20,12 @@ This directory contains an isolated payment-backend draft on `razorpay-backend-p
 - `POST /api/payments/verify` — verifies the checkout signature and fetches provider-side payment details. It does not mark the donation paid.
 - `POST /api/payments/webhook` — verifies the exact raw-body HMAC, deduplicates provider event IDs and transactionally records a matching captured payment. The verified webhook is authoritative.
 
+## Refund processing draft
+
+The refund ledger, trusted full-refund request function, signed refund webhook reconciliation, Razorpay refund API adapter and single-attempt submission worker are now present as review-draft code. The worker claims one `requested` gateway refund through `private.pfa_claim_refund_submission()`, commits the `processing` state before network I/O, and submits the ledger-derived full amount with the stored provider idempotency key and deterministic receipt. A timeout or unmatched response moves the request to `manual_review`; the worker never automatically reclaims it or rotates the key. A valid provider response is recorded as pending submission evidence; only the signed refund webhook can confirm the full refund and change the payment ledger to refunded.
+
+The claim function and runtime grants are draft SQL and must be applied only after schema/role review. The submission worker is not wired into the server, scheduled, or deployed. There is no donor refund-request HTTP route, no operational reconciliation worker for unknown outcomes, and no live Razorpay Test Mode evidence. PFA's unconditional no-questions-asked refund policy remains the governing policy; a provider failure is a follow-up obligation, not a refusal to repay.
+
 ## Acknowledgement delivery
 
 A database draft issues an acknowledgement number when a payment becomes verified and queues an outbox item only when the relevant receipt consent and contact channel are present. The worker core claims rows safely, rechecks the latest consent and recipient immediately before sending, uses a stable provider idempotency key, retries with backoff, and moves exhausted or expired claims to manual review. Each claim has a fresh database-generated fencing token, so a stale worker cannot finalise a newer claim.
@@ -46,7 +52,7 @@ The Node PostgreSQL pool requires TLS certificate verification (`rejectUnauthori
 3. Review all SQL against the final approved PFA schema and provision the dedicated staging login/role safely.
 4. Run live staging checks with fictional data: Razorpay Test Mode create/lookup, timeout and retry, signed webhook delivery/replay, reconciliation and failure injection.
 5. Select and approve an acknowledgement delivery provider; implement and deploy its adapter/worker with secret management, provider-side idempotency, delivery evidence and the tested send-time consent/claim-fencing safeguards.
-6. Complete donor-safe receipt/status retrieval, refund processing/reconciliation and operational monitoring before any public payment activation.
+6. Complete donor-safe receipt/status retrieval, expose an authorised no-reason refund request path, wire and schedule the refund submission/reconciliation workers, and test provider pending/failed/timeout recovery before any public payment activation.
 7. Review the donor-facing form and complete browser end-to-end checks against the deployed private staging backend.
 
 ## Donation policy implementation notes
