@@ -43,7 +43,8 @@ on public.flexible_donation_requests to pfa_payment_runtime;
 -- Payment ledger: no donor PII, no retargeting or financial-term changes.
 grant select (
   id, sponsor_day_request_id, flexible_donation_request_id,
-  amount_paise, currency, status, payment_method, gateway, gateway_order_id
+  amount_paise, currency, status, payment_method, gateway, gateway_order_id,
+  gateway_payment_id
 )
 on public.payment_transactions to pfa_payment_runtime;
 
