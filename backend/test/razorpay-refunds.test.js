@@ -55,18 +55,38 @@ test("fetches a refund by payment and refund IDs", async () => {
   assert.equal(calls[0].options.method, "GET");
 });
 
-test("fetches all refunds for a payment", async () => {
-  let calledUrl = "";
+test("fetches all refunds for a payment with bounded pagination", async () => {
+  const calledUrls = [];
   const provider = createRazorpayProvider({
     keyId: "rzp_test_key",
     keySecret: "secret",
     fetchImpl: async (url) => {
-      calledUrl = url;
-      return response({ entity: "collection", items: [] });
+      calledUrls.push(url);
+      return response({ entity: "collection", count: 1, items: [] });
     },
   });
-  await provider.getRefunds("pay_123abc");
-  assert.equal(calledUrl, "https://api.razorpay.com/v1/payments/pay_123abc/refunds");
+  const result = await provider.getRefunds("pay_123abc");
+  assert.equal(result.incomplete, false);
+  assert.deepEqual(result.items, []);
+  assert.equal(calledUrls[0],
+    "https://api.razorpay.com/v1/payments/pay_123abc/refunds?count=100&skip=0");
+});
+
+test("marks refund listing incomplete after the bounded page limit", async () => {
+  const calledUrls = [];
+  const provider = createRazorpayProvider({
+    keyId: "rzp_test_key",
+    keySecret: "secret",
+    fetchImpl: async (url) => {
+      calledUrls.push(url);
+      return response({ entity: "collection", count: 100,
+        items: Array.from({ length: 100 }, (_, i) => ({ id: "rfnd_" + i })) });
+    },
+  });
+  const result = await provider.getRefunds("pay_123abc");
+  assert.equal(calledUrls.length, 5);
+  assert.equal(result.items.length, 500);
+  assert.equal(result.incomplete, true);
 });
 
 test("rejects invalid refund inputs before making a provider request", async () => {
