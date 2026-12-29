@@ -76,6 +76,22 @@ test("optional consent events retain the approved wording and policy version", (
   }]);
 });
 
+test("donor may submit Sponsor-a-Day without phone or email when both are optional", () => {
+  const noContactPolicy = resolveDonationPolicy({
+    ...POLICY,
+    contactFields: { donorNameRequired: true, phone: "optional", email: "optional" },
+    consentRules: [],
+  }, NOW).policy;
+  const result = buildSponsorDaySubmission({
+    sponsorshipDate: "2027-01-10", amountPaise: 100, donorName: "Test Donor",
+    dedicationCategory: "general", privacyNoticeAccepted: true,
+  }, noContactPolicy);
+  assert.equal(result.ok, true);
+  assert.equal(result.request.phone, undefined);
+  assert.equal(result.request.email, undefined);
+  assert.deepEqual(result.consentEvents, []);
+});
+
 test("disabled donation types fail closed", () => {
   const disabled = { ...POLICY_RESOLVED, sponsorDay: { ...POLICY_RESOLVED.sponsorDay, enabled: false } };
   assert.equal(buildSponsorDaySubmission({}, disabled).status, 503);
