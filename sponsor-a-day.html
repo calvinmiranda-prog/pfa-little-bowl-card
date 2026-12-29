@@ -92,9 +92,11 @@
       form.dataset.policyLoaded = "true";
     })
     .catch(() => setStatus("Online checkout is not enabled yet. You can still use the existing SBI UPI option above."));
+  let checkoutActive = false;
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (form.dataset.policyLoaded !== "true") return;
+    if (form.dataset.policyLoaded !== "true" || checkoutActive) return;
+    checkoutActive = true;
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     setStatus("Creating your secure donation request…");
@@ -146,18 +148,29 @@
               razorpay_signature: result.razorpay_signature,
             }),
           });
-          const verified = await verifyResponse.json();
-          if (verifyResponse.ok) setStatus("Payment details received. Final confirmation will follow after the verified payment notification.");
-          else setStatus(verified.message || verified.error || "Payment verification is pending. Please do not pay again.");
+          try {
+            const verified = await verifyResponse.json();
+            if (verifyResponse.ok) setStatus("Payment details received. Final confirmation will follow after the verified payment notification.");
+            else setStatus(verified.message || verified.error || "Payment verification is pending. Please do not pay again.");
+          } catch {
+            setStatus("Payment verification is pending. Please do not pay again until its status is confirmed.");
+          } finally {
+            checkoutActive = false;
+            submit.disabled = false;
+          }
         },
-        modal: { ondismiss: () => setStatus("Checkout closed. If you completed a payment, please wait for confirmation before retrying.") },
+        modal: { ondismiss: () => {
+          checkoutActive = false;
+          submit.disabled = false;
+          setStatus("Checkout closed. If you completed a payment, please wait for confirmation before retrying.");
+        } },
         theme: { color: "#176b2c" },
       });
       checkout.open();
       setStatus("Secure checkout is ready.");
     } catch (error) {
+      checkoutActive = false;
       setStatus(error.message || "Online checkout could not be started. Please use SBI UPI or try later.");
-    } finally {
       submit.disabled = false;
     }
   });
