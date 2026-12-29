@@ -9,7 +9,7 @@ test("captured payment is delegated as one atomic SQL operation", async () => {
     event: "order.paid",
     payload: {
       order: { entity: { id: "order_test_123", amount: 12500, currency: "INR" } },
-      payment: { entity: { id: "pay_test_123", order_id: "order_test_123", amount: 12500, currency: "INR", status: "captured" } },
+      payment: { entity: { id: "pay_test123", order_id: "order_test_123", amount: 12500, currency: "INR", status: "captured" } },
     },
   };
   const rawBody = Buffer.from(JSON.stringify(event));
@@ -26,8 +26,8 @@ test("captured payment is delegated as one atomic SQL operation", async () => {
 
   assert.equal(result.status, 200);
   assert.equal(calls.length, 1);
-  assert.match(calls[0].sql, /private\\.pfa_process_razorpay_captured_payment/);
+  assert.match(calls[0].sql, /private\.pfa_process_razorpay_captured_payment/);
   assert.deepEqual(calls[0].values, [
-    "evt_test_123", "order_test_123", "pay_test_123", 12500, "INR",
+    "evt_test_123", "order_test_123", "pay_test123", 12500, "INR",
   ]);
 });
