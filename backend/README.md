@@ -31,6 +31,8 @@ The database connection must use the dedicated PFA project's direct/session Post
 - Reconcile every SQL column, constraint and trigger against the final approved PFA migration. CI currently applies the review SQL only to a disposable PostgreSQL fixture; it has not been applied to PFA's database.
 - Complete an approved donor-safe public status/receipt reference workflow; request creation is implemented in the isolated branch but remains fail-closed pending PFA policy and migration approval.
 - The current code implements durable order idempotency and donation-request idempotency, including same-key replay and a concurrent same-key PostgreSQL integration test. Complete staging tests for provider timeouts, receipt lookup and manual-reconciliation cases before enabling checkout.
+- Project lead's policy instructions recorded for preparation: donor chooses any donation amount, any sponsorship date is allowed with no daily cap, and phone/email are optional. PFA privacy wording, communication consent, refund policy and retention schedule still require confirmation.
+- Donor-entered amounts are validated and saved server-side. No PFA amount cap or increment is imposed. Razorpay online checkout has a technical minimum of ₹1 per transaction; the payment-order endpoint reads the saved amount from the database.
 - Review refunds, multiple payment attempts, webhook replay/concurrency and audit writes.
 - HTTP-level tests now cover `/health`, configuration failure, origin/preflight enforcement, order request wiring, checkout verification, provider capture matching, raw-body webhook handling and server-side provider authentication. These run against an ephemeral local HTTP server with fake dependencies.
 - Browser payment endpoints now enforce the configured exact origin; verify browser preflight behavior against the final Little Bowl origin in staging.
@@ -40,8 +42,8 @@ The database connection must use the dedicated PFA project's direct/session Post
 
 ## Important integration constraints
 
-- Amounts are integer paise and the server reads the authoritative amount from the PFA request.
-- The browser never supplies the amount or decides whether a donation is paid.
+- Amounts are integer paise. The donor enters the amount in the form; the server validates it against the active policy and persists it. Payment-order creation then reads the saved amount from the database, never trusting an amount supplied to the order endpoint.
+- The browser never decides whether a donation is paid.
 - Checkout signature verification is not a substitute for the webhook ledger update.
 - The webhook handler only accepts configured event types and uses raw request bytes.
 - Never put Razorpay secrets, database credentials or Supabase secret keys in frontend code.
