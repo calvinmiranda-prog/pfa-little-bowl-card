@@ -6,6 +6,12 @@ VALUES
   ('22222222-2222-4222-8222-222222222222', DATE '2027-02-01',
    'CI Refund Donor', 'general', 25000, 'INR');
 
+INSERT INTO public.webhook_events
+  (provider, provider_event_id, event_type, signature_valid, processing_status, payload_redacted)
+VALUES
+  ('razorpay', 'evt_refund_ci', 'order.paid', true, 'processed',
+   '{"order_id":"order_refund_ci","payment_id":"pay_refund_ci","amount":25000,"currency":"INR"}');
+
 INSERT INTO public.payment_transactions
   (id, sponsor_day_request_id, gateway, gateway_order_id, gateway_payment_id,
    gateway_event_id, amount_paise, currency, status, payment_method,
