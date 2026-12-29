@@ -7,7 +7,7 @@ export function createRazorpayProvider({ keyId, keySecret, fetchImpl = fetch }) 
     throw new TypeError("Razorpay API credentials are required.");
   }
 
-  async function request(path, { method = "GET", body } = {}) {
+  async function request(path, { method = "GET", body, idempotencyKey } = {}) {
     const authorization = Buffer.from(keyId + ":" + keySecret).toString("base64");
     const response = await fetchImpl("https://api.razorpay.com/v1" + path, {
       method,
