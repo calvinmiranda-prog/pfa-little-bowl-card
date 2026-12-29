@@ -296,7 +296,7 @@ test("public donation intake derives sponsor amount from policy and returns no d
   await withServer(app, async (base) => {
     const response = await fetch(base + "/api/donations/requests", {
       method: "POST",
-      headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", "Idempotency-Key": "22222222-2222-4222-8222-222222222222" },
       body: JSON.stringify({
         requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
         donorName: "Test Donor", phone: "9999999999",
@@ -310,9 +310,31 @@ test("public donation intake derives sponsor amount from policy and returns no d
       requestType: "sponsor_day", status: "pending",
     });
     assert.equal(JSON.stringify(body).includes("Test Donor"), false);
+    assert.equal(captured.idempotencyKey, "22222222-2222-4222-8222-222222222222");
     assert.equal(captured.submission.request.amountPaise, 250000);
     assert.equal(captured.submission.request.policyVersion, "ci-policy-1");
     assert.equal(captured.submission.request.privacyNoticeAccepted, true);
+  });
+});
+
+test("public donation intake requires a UUID idempotency key", async () => {
+  let writerCalls = 0;
+  const app = createApp({
+    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    donationPolicyRaw: JSON.stringify(TEST_DONATION_POLICY),
+    donationRequestWriter: async () => { writerCalls++; return { ok: true, requestId: "x" }; },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(base + "/api/donations/requests", {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
+        donorName: "Test Donor", dedicationCategory: "birthday", privacyNoticeAccepted: true,
+      }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(writerCalls, 0);
   });
 });
 
