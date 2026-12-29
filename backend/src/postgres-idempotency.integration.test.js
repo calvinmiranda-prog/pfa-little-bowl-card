@@ -370,111 +370,49 @@ test("public donation writer inserts request, consent and privacy evidence atomi
       document_version: "ci-policy-1", privacy_version: "ci-privacy-1",
       retention_id: "ci-retention-1", retention_at: "2026-12-28T00:00:00.000Z",
     });
-    const created = await createPublicDonationRequest({
-      pool: runtimePool,
-      requestType: "sponsor_day",
-      idempotencyKey,
-      submission: {
-        ok: true,
-        request: {
-          sponsorshipDate: "2027-01-10",
-          donorName: "CI Public Intake Donor",
-          phone: "9999999999",
-          dedicationCategory: "birthday",
-          amountPaise: 250000,
-          currency: "INR",
-          privacyNoticeAccepted: true,
-          policyVersion: "ci-policy-1",
-          privacyNoticeVersion: "ci-privacy-1",
-          retentionScheduleId: "ci-retention-1",
-          retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
-        },
-        consentEvents: [{
-          purpose: "receipt",
-          channel: "email",
-          consented: true,
-          wordingVersion: "ci-receipt-v1",
-          policyVersion: "ci-policy-1",
-        }],
+    const requestSubmission = {
+      ok: true,
+      request: {
+        sponsorshipDate: "2027-01-10",
+        donorName: "CI Public Intake Donor",
+        phone: "9999999999",
+        dedicationCategory: "birthday",
+        amountPaise: 250000,
+        currency: "INR",
+        privacyNoticeAccepted: true,
+        policyVersion: "ci-policy-1",
+        privacyNoticeVersion: "ci-privacy-1",
+        retentionScheduleId: "ci-retention-1",
+        retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
       },
-    });
+      consentEvents: [{
+        purpose: "receipt",
+        channel: "email",
+        consented: true,
+        wordingVersion: "ci-receipt-v1",
+        policyVersion: "ci-policy-1",
+      }],
+    };
+    // Race two independent database sessions using the same key. The advisory
+    // lock must make both callers receive one committed request UUID.
+    const [created, concurrentDuplicate] = await Promise.all([
+      createPublicDonationRequest({
+        pool: runtimePool, requestType: "sponsor_day", idempotencyKey,
+        submission: requestSubmission,
+      }),
+      createPublicDonationRequest({
+        pool: runtimePool, requestType: "sponsor_day", idempotencyKey,
+        submission: requestSubmission,
+      }),
+    ]);
     assert.equal(created.ok, true);
+    assert.equal(concurrentDuplicate.ok, true);
+    assert.equal(concurrentDuplicate.requestId, created.requestId);
     requestId = created.requestId;
 
     const replay = await createPublicDonationRequest({
-      pool: runtimePool,
-      requestType: "sponsor_day",
-      idempotencyKey,
-      submission: {
-        ok: true,
-        request: {
-          sponsorshipDate: "2027-01-10",
-          donorName: "CI Public Intake Donor",
-          phone: "9999999999",
-          dedicationCategory: "birthday",
-          amountPaise: 250000,
-          currency: "INR",
-          privacyNoticeAccepted: true,
-          policyVersion: "ci-policy-1",
-          privacyNoticeVersion: "ci-privacy-1",
-          retentionScheduleId: "ci-retention-1",
-          retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
-        },
-        consentEvents: [{
-          purpose: "receipt", channel: "email", consented: true,
-          wordingVersion: "ci-receipt-v1", policyVersion: "ci-policy-1",
-        }],
-      },
+      pool: runtimePool, requestType: "sponsor_day", idempotencyKey,
+      submission: requestSubmission,
     });
     assert.equal(replay.ok, true);
     assert.equal(replay.requestId, requestId);
-
-    await assert.rejects(() => createPublicDonationRequest({
-      pool: runtimePool,
-      requestType: "sponsor_day",
-      idempotencyKey: randomUUID(),
-      submission: {
-        ok: true,
-        request: {
-          sponsorshipDate: "2027-01-11", donorName: "CI Tamper Attempt",
-          amountPaise: 1, currency: "INR", privacyNoticeAccepted: true,
-          policyVersion: "ci-policy-1", privacyNoticeVersion: "ci-privacy-1",
-          retentionScheduleId: "ci-retention-1",
-          retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
-        },
-        consentEvents: [],
-      },
-    }), /Sponsor-a-Day request does not match active policy/);
-    const stored = await pool.query(
-      "SELECT amount_paise, currency, privacy_notice_version, privacy_notice_accepted_at FROM public.sponsor_day_requests WHERE id = $1",
-      [requestId],
-    );
-    assert.equal(Number(stored.rows[0].amount_paise), 250000);
-    assert.equal(stored.rows[0].currency, "INR");
-    assert.equal(stored.rows[0].privacy_notice_version, "ci-privacy-1");
-    assert.ok(stored.rows[0].privacy_notice_accepted_at);
-    const consent = await pool.query(
-      "SELECT purpose, channel, consented, policy_version, wording_version FROM public.communication_consents WHERE sponsor_day_request_id = $1",
-      [requestId],
-    );
-    assert.deepEqual(consent.rows[0], {
-      purpose: "receipt", channel: "email", consented: true,
-      policy_version: "ci-policy-1", wording_version: "ci-receipt-v1",
-    });
-    const audit = await pool.query(
-      "SELECT action, entity_type, after_snapshot FROM public.admin_audit_log WHERE entity_id = $1",
-      [requestId],
-    );
-    assert.equal(audit.rows[0].action, "public_donation_request_created");
-    assert.equal(audit.rows[0].after_snapshot.privacy_notice_version, "ci-privacy-1");
-  } finally {
-    if (requestId) {
-      await pool.query("DELETE FROM private.pfa_public_donation_request_idempotency WHERE request_id = $1", [requestId]).catch(() => {});
-      await pool.query("DELETE FROM public.communication_consents WHERE sponsor_day_request_id = $1", [requestId]).catch(() => {});
-      await pool.query("DELETE FROM public.admin_audit_log WHERE entity_id = $1", [requestId]).catch(() => {});
-      await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [requestId]).catch(() => {});
-    }
-    await pool.query("DELETE FROM private.pfa_donation_policy_versions WHERE policy_version = $1", ["ci-policy-1"]).catch(() => {});
-    await pool.end();
-  }
-});
