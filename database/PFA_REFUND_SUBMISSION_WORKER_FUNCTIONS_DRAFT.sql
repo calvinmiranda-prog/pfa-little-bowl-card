@@ -118,10 +118,10 @@ begin
   end if;
   if not found then raise exception 'Refund parent record unavailable'; end if;
 
-  select id, gateway_payment_id, amount_paise, currency
+  select p.id, p.gateway_payment_id, p.amount_paise, p.currency
     into v_payment
-    from public.payment_transactions
-   where id = p_payment_transaction_id and gateway = 'razorpay'
+    from public.payment_transactions p
+   where p.id = p_payment_transaction_id and p.gateway = 'razorpay'
    for update;
   if not found or v_payment.gateway_payment_id is distinct from p_provider_payment_id
      or v_payment.amount_paise <> p_amount_paise
@@ -129,11 +129,11 @@ begin
     raise exception 'Refund payment ledger changed during provider submission';
   end if;
 
-  select id, status, refund_method, amount_paise, currency, provider_refund_id
+  select r.id, r.status, r.refund_method, r.amount_paise, r.currency, r.provider_refund_id
     into v_refund
-    from public.payment_refund_requests
-   where id = p_refund_request_id
-     and payment_transaction_id = p_payment_transaction_id
+    from public.payment_refund_requests r
+   where r.id = p_refund_request_id
+     and r.payment_transaction_id = p_payment_transaction_id
    for update;
   if not found or v_refund.status <> 'processing'
      or v_refund.refund_method <> 'gateway'
