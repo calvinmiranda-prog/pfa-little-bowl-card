@@ -318,6 +318,7 @@ test("public donation intake accepts donor-entered sponsor amount and returns no
     assert.equal(captured.submission.request.amountPaise, 37500);
     assert.equal(captured.submission.request.policyVersion, "ci-policy-1");
     assert.equal(captured.submission.request.privacyNoticeAccepted, true);
+    assert.equal(captured.submission.refundCapability, "A".repeat(43));
   });
 });
 
