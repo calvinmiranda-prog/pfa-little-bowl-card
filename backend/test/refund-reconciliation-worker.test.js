@@ -62,7 +62,7 @@ test("reconciles an exact provider refund match and only then finalises the paym
     provider: {
       async getRefunds(paymentId) {
         listPayment = paymentId;
-        return { count: 1, items: [providerRefund] };
+        return { count: 1, items: [providerRefund], incomplete: false };
       },
       async getRefund() { throw new Error("unexpected specific lookup"); },
     },
@@ -85,7 +85,7 @@ test("a missing provider refund is left untouched and is never resubmitted", asy
   const worker = createRefundReconciliationWorker({
     pool,
     provider: {
-      async getRefunds() { listCalls += 1; return { count: 0, items: [] }; },
+      async getRefunds() { listCalls += 1; return { count: 0, items: [], incomplete: false }; },
       async getRefund() { throw new Error("unexpected specific lookup"); },
     },
   });
@@ -119,7 +119,7 @@ test("provider mismatch is not written into the PFA ledger", async () => {
     pool,
     provider: {
       async getRefunds() {
-        return { count: 1, items: [{ ...providerRefund, amount: 1 }] };
+        return { count: 1, items: [{ ...providerRefund, amount: 1 }], incomplete: false };
       },
       async getRefund() { throw new Error("unexpected specific lookup"); },
     },
@@ -133,7 +133,21 @@ test("reconciliation batch size is bounded", async () => {
   const { pool } = fixture();
   const worker = createRefundReconciliationWorker({
     pool,
-    provider: { async getRefunds() { return { items: [] }; }, async getRefund() { return {}; } },
+    provider: { async getRefunds() { return { items: [], incomplete: false }; }, async getRefund() { return {}; } },
   });
   await assert.rejects(worker({ limit: 101 }), /batch size/);
+});
+
+test("incomplete provider refund listing cannot be treated as no match or finalised", async () => {
+  const { pool, calls } = fixture();
+  const worker = createRefundReconciliationWorker({
+    pool,
+    provider: {
+      async getRefunds() { return { items: [providerRefund], incomplete: true }; },
+      async getRefund() { throw new Error("unexpected specific lookup"); },
+    },
+  });
+  const result = await worker();
+  assert.equal(result.results[0].status, "provider_collection_incomplete_manual_review");
+  assert.equal(calls.some(x => x.q.includes("UPDATE public.payment_refund_requests")), false);
 });
