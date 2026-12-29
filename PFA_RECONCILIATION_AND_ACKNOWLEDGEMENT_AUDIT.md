@@ -79,3 +79,17 @@ Email is preferred when both channels are explicitly consented. If no eligible c
 CI now applies the draft migration and tests the acknowledgement number, single-row issuance, explicit-consent outbox insertion, and duplicate-update behaviour. This remains a review draft until the new CI run passes.
 
 **Not yet implemented:** an outbound email/WhatsApp worker, provider delivery, retry scheduling/claiming, donor-safe receipt retrieval/resend, and staff UI. No message is sent by this migration. Any worker must re-check the latest consent and recipient at send time and must use an idempotent provider strategy. No donor-facing receipt wording has been approved.
+
+
+## 7. Delivery worker core — added, adapter and deployment still blocked
+
+The backend now contains `backend/src/acknowledgement-delivery.js`, a bounded worker core that:
+- claims due rows using `FOR UPDATE SKIP LOCKED` so concurrent workers do not claim the same row;
+- re-checks the latest receipt consent and current recipient field before sending;
+- passes a stable acknowledgement/channel idempotency key to the provider adapter;
+- records sent, retry-scheduled or manual-review outcomes without exposing recipient data in its result;
+- uses bounded exponential retry and a ten-minute claim lease for recovery after worker interruption.
+
+Unit tests cover successful delivery, stable idempotency-key construction, retry scheduling, and suppression of provider error text. CI syntax-checks the module and runs the unit suite.
+
+**Not connected or authorised:** there is no email/WhatsApp provider adapter, no delivery credentials, no scheduled worker process, and no live worker database identity/permission grant. This is deliberately not called or scheduled by the HTTP payment server. No donor message has been sent. A production adapter must guarantee provider-side idempotency and be tested for the send-success/database-timeout case before enabling delivery.
