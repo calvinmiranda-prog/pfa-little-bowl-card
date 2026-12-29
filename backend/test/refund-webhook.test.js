@@ -38,7 +38,7 @@ test("processed refund event is passed to the atomic SQL function", async () => 
   assert.equal(f.result.status, 200);
   assert.match(f.result.body, /confirmed/);
   assert.equal(f.calls.length, 1);
-  assert.match(f.calls[0].sql, /private\\.pfa_process_razorpay_refund_event/);
+  assert.match(f.calls[0].sql, /private\.pfa_process_razorpay_refund_event/);
   assert.deepEqual(f.calls[0].values, [
     "evt_refund_test_123", "refund.processed", "rfnd_test123",
     paymentId, 12500, "INR", "processed", null,
