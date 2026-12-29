@@ -1,54 +1,102 @@
 # PFA Little Bowl — refund and payment-finalisation review
 
-Status: review note for the isolated `razorpay-backend-prep` branch. This is not an approved refund policy or an executable migration. No production database, payment service, or public checkout has been changed.
+Status: updated review note for the isolated `razorpay-backend-prep` branch, 29 December 2026. This is not an approved executable migration. No production database, payment service, or public checkout has been changed.
 
-## Findings
+## PFA refund instruction received — 29 December 2026
 
-### 1. Refund processing is not implemented
+The project lead reports PFA's instruction as: **anyone who asks for a refund must be repaid, without being asked for a reason**.
 
-The v4 review schema permits `refunded` values in `payment_transactions.status`, `sponsor_day_requests.payment_status`, `flexible_donation_requests.payment_status`, and request status fields. However, the current branch has:
+Implementation consequences:
+- A donor refund request must not require a reason or justification. A reason field, if retained for internal incident notes, must be optional and must not block the request.
+- The system must record the donor's request and the amount requested, link it to the original captured payment, and preserve an auditable status history.
+- Repeated submissions for the same payment must be idempotent. Concurrent requests must not create duplicate provider refunds.
+- A provider timeout or lost response is an uncertain outcome, not proof of failure. Reconcile the existing provider refund before any retry; never automatically issue a second refund.
+- The original captured payment remains immutable financial evidence. A refund is a separate ledger event and must not overwrite or delete the original payment.
+- For Razorpay payments, the refund is not complete until Razorpay confirms it and the confirmation is reconciled into the ledger.
+- For donations made through the existing SBI UPI route or other offline/manual routes, a Razorpay API cannot return the funds. Those requests need a separately recorded manual refund workflow and evidence of the actual transfer.
 
-- no refund endpoint or staff-authorised refund command;
+This instruction does not itself establish the gateway's operational timing, refund fees, partial-refund rules, or an automatic refund mechanism for offline payments. Do not invent those details. The implementation should default to a full refund of the remaining captured balance for a donor's ordinary refund request unless PFA clarifies otherwise; do not expose partial-refund choices to donors or staff until that policy is explicit.
+
+The two other answers in PFA's response were simply “Yes”. The exact wording of those two questions is not available in the retrieved correspondence, so this review does not assign those approvals to specific privacy, consent, or retention clauses. Do not infer their meaning from this note.
+
+## 1. Current implementation gap
+
+The v4 review schema permits `refunded` values in payment/request status fields. However, the current branch has:
+- no donor refund-request endpoint or staff refund-processing command;
 - no Razorpay refund API adapter;
-- no refund record/table containing provider refund ID, amount, status, reason, actor, timestamps, and idempotency key;
-- no refund webhook processor or reconciliation path;
-- no transaction that atomically records provider-confirmed refund evidence and updates the payment/request summary;
-- no tested partial-refund or multiple-refund accounting.
+- no refund ledger containing provider refund ID, amount, currency, status, idempotency identity, timestamps and audit actor;
+- no refund webhook processor or provider reconciliation path;
+- no transaction that records provider-confirmed refund evidence and updates payment/request summaries atomically;
+- no tested full/partial/multiple-refund accounting.
 
-Therefore, `refunded` is only a schema state option. It must not be set manually or treated as proof that money was returned. A payment must remain `verified_paid` until provider-confirmed refund evidence is reconciled.
+Therefore, `refunded` is only a schema state option. It must not be set manually or treated as proof that money was returned. A payment must remain captured/verified-paid until provider-confirmed refund evidence is reconciled. A refund request being received is not the same as a refund being completed.
 
-### 2. Refund policy is a PFA decision
+## 2. Required refund ledger and state model
 
-Before implementation, PFA must decide whether refunds are allowed, who may authorise them, full versus partial refunds, time limits, fees, handling of duplicate payments, and the donor communication/acknowledgement process. The code must not invent these rules.
+Add a dedicated refund ledger linked by foreign key to the original verified payment transaction. Preserve, at minimum:
+- immutable refund request ID and original payment transaction ID;
+- request idempotency key (stored safely, e.g. as a digest) and unique provider refund ID when available;
+- amount in integer paise and currency copied from the captured payment;
+- request source (donor, authorised staff, or manual/offline process) and request timestamp;
+- processing state with append-only state/audit history;
+- provider name, provider refund ID, provider status/reference and verified timestamps for gateway refunds;
+- actor identity for staff actions and evidence/reference for manual refunds;
+- optional internal notes, never a mandatory donor reason.
 
-### 3. Payment failures and retries need explicit reconciliation
+Use row locks and database-enforced uniqueness/amount bounds. The sum of confirmed refunds must never exceed the captured amount. Repeated donor requests for an already fully refunded payment should return the existing outcome, not create another refund. If a payment has a pending or uncertain refund, block a second provider submission until reconciliation resolves it.
+
+Suggested states: `requested`, `claimed`, `provider_pending`, `reconciliation_required`, `succeeded`, `failed_confirmed`, `manual_review`, and `cancelled`. State changes must be auditable; do not treat browser state or a donor's return-page redirect as provider evidence.
+
+## 3. Safe processing sequence
+
+1. Accept a donor request without demanding a reason. Verify the payment identity using a secure donor-safe reference or authenticated staff lookup; do not expose payment or donor records through public enumeration.
+2. In a database transaction, lock the original payment and create or return the idempotent refund request. Check captured amount, already-confirmed refunds, and any pending/uncertain refund.
+3. Commit the durable claim before contacting Razorpay. Never hold a database transaction open during the provider network call.
+4. Submit the refund using a stable provider idempotency identity where supported, and persist the provider refund ID/reference.
+5. If the provider response is uncertain, mark reconciliation required and query/reconcile the existing refund. Do not issue a fresh refund just because the HTTP request timed out.
+6. Verify final provider status by signed webhook and/or provider-side fetch. Deduplicate events and tolerate duplicate/out-of-order delivery.
+7. In one database transaction, record provider-confirmed refund evidence, update derived payment/request summaries, and append audit evidence.
+8. Notify the donor only after the relevant state is known. Do not claim success while the refund is merely requested or pending.
+
+For offline/manual payments, create a linked manual refund case. A designated PFA operator must record the actual transfer reference and evidence; a staff status change alone is not proof of repayment. Do not route an SBI UPI donation through the Razorpay refund API.
+
+## 4. Payment failures and retries
 
 The current webhook processor intentionally processes `order.paid` as the authoritative success event and ignores other event types. This avoids incorrectly treating a single failed payment attempt as a terminal failure when a donor may still retry against the same Razorpay order.
 
-The order-attempt schema includes `failed_confirmed`, but there is no complete provider-backed transition that proves an order can safely be closed and a new order created. A timeout, browser dismissal, or a `payment.failed` event alone must not release the active-attempt lock or trigger a replacement order. The provider order and all associated payments need reconciliation first.
+A timeout, browser dismissal, or a `payment.failed` event alone must not release the active-attempt lock or trigger a replacement order. The provider order and all associated payments need reconciliation first.
 
-### 4. Existing safeguards worth retaining
+## 5. Existing safeguards to retain
 
-- The webhook verifies the exact raw-body HMAC and requires an event ID.
-- Duplicate webhook event IDs are deduplicated.
-- The processor matches order ID, payment ID, captured state, amount and currency.
-- The payment transaction is locked before state transition.
-- A terminal `failed` ledger row cannot be revived by a later `order.paid` event; this has an integration test.
-- The SQL schema has unique indexes for gateway order IDs, payment IDs and event IDs.
-- Acknowledgements are constrained to verified-paid payments.
+- Exact raw-body HMAC verification and mandatory event IDs.
+- Duplicate webhook event deduplication.
+- Matching of order ID, payment ID, captured state, amount and currency.
+- Consistent payment/request lock ordering.
+- A terminal `failed` ledger row cannot be revived by a later `order.paid` event.
+- Unique indexes for gateway order IDs, payment IDs and event IDs.
+- Acknowledgements constrained to verified-paid payments.
+- No public checkout activation while the backend origin and approved active policy are absent.
 
-## Required design before refund code
+## 6. Tests required before release
 
-1. Obtain PFA's written refund and authorisation rules.
-2. Add a dedicated refund ledger with immutable financial identity and provider evidence. Support idempotent requests and multiple partial refunds only if PFA authorises them.
-3. Restrict initiation and approval to authenticated staff roles; separate requester and approver if PFA requires dual control.
-4. Call the provider only after a durable refund claim is committed. On uncertain provider responses, reconcile by provider refund ID/reference; never issue a second refund automatically.
-5. Verify provider-confirmed refund status before updating the payment ledger. Preserve the original payment and every refund as separate financial evidence.
-6. Make full/partial refund totals impossible to exceed the captured amount, using row locks and database constraints/transactions.
-7. Add signed webhook handling and reconciliation for refund events, with duplicate-event protection.
-8. Update donor/request summaries and append audit evidence atomically. Do not overwrite or delete the original payment record.
-9. Test duplicate submissions, concurrent refund claims, partial/full refunds, provider timeout after acceptance, duplicate/out-of-order webhooks, over-refund attempts, and staff permission boundaries against disposable PostgreSQL and Razorpay Test Mode.
+Add disposable-PostgreSQL integration tests for:
+- donor refund request with no reason and no contact details where policy permits;
+- repeat submission with the same idempotency key;
+- duplicate and concurrent requests against one payment;
+- full refund and, only if policy is approved, partial refunds;
+- over-refund prevention across multiple requests;
+- provider acceptance followed by client timeout;
+- provider refund lookup/recovery without duplicate submission;
+- duplicate and out-of-order refund webhooks;
+- invalid signature and provider amount/currency/reference mismatch;
+- manual/offline refund evidence and separation from Razorpay;
+- staff role boundaries, append-only audit history and no direct donor-ledger access;
+- acknowledgement/receipt state consistency after a confirmed refund.
 
-## Release decision
+Then run Razorpay Test Mode cases with fictional data, including timeout-after-acceptance and webhook replay. CI against disposable PostgreSQL alone is not evidence of live provider behavior.
 
-Refund functionality is a release blocker for any claim that the payment backend supports end-to-end refunds. The present branch remains preparation-only. No refund policy has been assumed, no refund has been initiated, and no live payment or database state has been touched.
+## 7. Release decision
+
+The PFA instruction removes the policy blocker that previously prevented designing donor-requested refunds. It does not mean refund code exists or that the payment system is ready. Refund implementation, provider validation, offline/manual handling, and the exact approved privacy/consent/retention terms remain release gates.
+
+This branch remains preparation-only. No refund has been initiated; no production migration, Render deployment, public checkout activation, PR merge, or SBI UPI change has been performed.
