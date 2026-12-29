@@ -19,7 +19,6 @@ as $fn$
 declare
   v_amount bigint;
   v_currency text;
-  v_payment_status text;
   v_attempt record;
   v_payment_id uuid;
   v_attempt_id uuid;
@@ -36,8 +35,8 @@ begin
 
   -- Parent is always the first lock in the payment lifecycle.
   if p_request_type = 'sponsor_day' then
-    select r.amount_paise, r.currency, r.payment_status
-      into v_amount, v_currency, v_payment_status
+    select r.amount_paise, r.currency
+      into v_amount, v_currency
       from public.sponsor_day_requests r
      where r.id = p_request_id
      for update;
@@ -54,9 +53,7 @@ begin
   end if;
 
   -- Same key is idempotent only for the same request identity.
-  select * into v_attempt
-    from public.payment_order_attempts a
-   where a.idempotency_key_hash = p_idempotency_key_hash
+  select a.id,a.request_type,a.request_id,a.payment_transaction_id,\n         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state\n    into v_attempt\n    from public.payment_order_attempts a\n   where a.idempotency_key_hash = p_idempotency_key_hash
    for update;
   if found then
     if v_attempt.request_type <> p_request_type or v_attempt.request_id <> p_request_id then
@@ -81,11 +78,9 @@ begin
   end if;
 
   -- A different key cannot create a second active attempt for this request.
-  select * into v_attempt
-    from public.payment_order_attempts a
-   where a.request_type = p_request_type and a.request_id = p_request_id
+  select a.id,a.request_type,a.request_id,a.payment_transaction_id,\n         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state\n    into v_attempt\n    from public.payment_order_attempts a\n   where a.request_type = p_request_type and a.request_id = p_request_id
      and a.state in ('creating','created','reconciliation_required')
-   order by a.created_at desc limit 1
+   limit 1
    for update;
   if found then
     if v_attempt.state = 'created' and v_attempt.provider_order_id is not null then
@@ -162,12 +157,11 @@ begin
   end if;
   if not found then return pg_catalog.jsonb_build_object('action','not_found'); end if;
 
-  select * into v_payment from public.payment_transactions p
+  select p.id into v_payment_id from public.payment_transactions p
    where p.id=v_initial.payment_transaction_id for update;
   if not found then return pg_catalog.jsonb_build_object('action','not_found'); end if;
 
-  select * into v_attempt from public.payment_order_attempts a
-   where a.id=p_attempt_id for update;
+  select a.id,a.request_type,a.request_id,a.payment_transaction_id,\n         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state\n    into v_attempt from public.payment_order_attempts a\n   where a.id=p_attempt_id for update;
   if not found
      or v_attempt.payment_transaction_id is distinct from v_payment_id
      or v_attempt.request_type is distinct from v_initial.request_type
