@@ -11,6 +11,7 @@ import { createOrderHandler } from "./order-handler.js";
 import { resolveDonationPolicy, resolveSponsorDayTerms, resolveFlexibleDonationTerms } from "./donation-policy.js";
 import { buildSponsorDaySubmission, buildFlexibleDonationSubmission } from "./donation-submission.js";
 import { createPublicDonationRequest } from "./public-donation-writer.js";
+import { createPublicRefundRequest } from "./public-refund-request-writer.js";
 
 const { Pool } = pg;
 
@@ -68,6 +69,7 @@ export function createApp({
   orderHandler = null,
   donationPolicyRaw = null,
   donationRequestWriter = createPublicDonationRequest,
+  refundRequestWriter = createPublicRefundRequest,
   webhookProcessor = processRazorpayWebhook,
   rateLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }),
 } = {}) {
@@ -122,6 +124,7 @@ export function createApp({
   });
 
   app.use("/api/donations/requests", requireConfig, enforceBrowserOrigin);
+  app.use("/api/donations/refund-requests", requireConfig, enforceBrowserOrigin);
   app.use("/api/payments/orders", requireConfig, enforceBrowserOrigin);
   app.use("/api/payments/verify", requireConfig, enforceBrowserOrigin);
 
@@ -199,6 +202,28 @@ export function createApp({
       }
       next(error);
     }
+  });
+
+  app.post("/api/donations/refund-requests", jsonParser, async (req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = z.object({ refundCapability: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Refund request could not be processed." });
+    const idempotencyKey = req.get("idempotency-key");
+    if (typeof idempotencyKey !== "string"
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      return res.status(400).json({ error: "Refund request could not be processed." });
+    }
+    try {
+      const result = await refundRequestWriter({
+        pool,
+        refundCapability: parsed.data.refundCapability,
+        idempotencyKey,
+      });
+      if (!result?.ok) {
+        return res.status(409).json({ error: "Refund request could not be processed. Please contact PFA support." });
+      }
+      return res.status(202).json({ status: "refund_request_received" });
+    } catch (error) { next(error); }
   });
 
   app.post("/api/payments/orders", jsonParser, (req, res, next) => handleOrder(req, res, next));
