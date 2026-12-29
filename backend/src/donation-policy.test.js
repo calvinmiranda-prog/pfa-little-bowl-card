@@ -56,7 +56,7 @@ test("expired policy fails closed", () => {
   assert.equal(resolveDonationPolicy(expired, NOW).reason, "policy_expired");
 });
 
-test("contradictory amount bounds fail closed", () => {
+test("obsolete fixed amount bounds are rejected by strict policy schema", () => {
   const invalid = { ...VALID_POLICY, flexibleDonation: { ...VALID_POLICY.flexibleDonation, maximumPaise: 5000 } };
   assert.equal(resolveDonationPolicy(invalid, NOW).reason, "policy_invalid");
 });
