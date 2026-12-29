@@ -416,6 +416,11 @@ test("public donation writer inserts request, consent and privacy evidence atomi
     assert.equal(replay.requestId, requestId);
 
     await assert.rejects(() => createPublicDonationRequest({
+      pool: runtimePool, requestType: "sponsor_day", idempotencyKey,
+      submission: { ...requestSubmission, refundCapability: Buffer.alloc(32, 1).toString("base64url") },
+    }), /Donation idempotency key was reused with different request details/);
+
+    await assert.rejects(() => createPublicDonationRequest({
       pool: runtimePool,
       requestType: "sponsor_day",
       idempotencyKey: randomUUID(),
