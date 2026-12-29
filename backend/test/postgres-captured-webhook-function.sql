@@ -62,7 +62,7 @@ begin
       'private.pfa_get_razorpay_checkout_verification(uuid)','EXECUTE') then
    raise exception 'Checkout API identity lacks verification function EXECUTE';
  end if;
-end $;
+end $check$;
 
 set role pfa_webhook_api_test;
 select private.pfa_get_razorpay_checkout_verification(
