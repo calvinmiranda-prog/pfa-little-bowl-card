@@ -81,8 +81,8 @@ CREATE POLICY ci_runtime_payment_webhook_update ON public.payment_transactions
   FOR UPDATE TO pfa_payment_runtime USING (true) WITH CHECK (true);
 
 GRANT INSERT (provider, provider_event_id, event_type, signature_valid, processing_status, payload_redacted),
-      SELECT (id, provider, provider_event_id, signature_valid, processing_status),
-      UPDATE (processing_status, processed_at)
+      SELECT (id, provider, provider_event_id, signature_valid, processing_status, payload_redacted),
+      UPDATE (processing_status, processed_at, payload_redacted)
 ON public.webhook_events TO pfa_payment_runtime;
 CREATE POLICY ci_runtime_webhook_insert ON public.webhook_events
   FOR INSERT TO pfa_payment_runtime WITH CHECK (true);
