@@ -18,9 +18,15 @@ create table if not exists public.acknowledgement_delivery_outbox (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   claimed_at timestamptz,
+  claim_token uuid,
   sent_at timestamptz,
   unique (acknowledgement_id, channel)
 );
+
+-- Per-attempt ownership token prevents a worker whose lease expired from
+-- finalising a later worker's claim. Safe for an already-created draft table.
+alter table public.acknowledgement_delivery_outbox
+  add column if not exists claim_token uuid;
 
 create index if not exists acknowledgement_outbox_due_idx
   on public.acknowledgement_delivery_outbox(next_attempt_at, created_at)
