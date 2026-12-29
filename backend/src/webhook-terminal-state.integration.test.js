@@ -13,7 +13,7 @@ test("valid signed webhook cannot revive a terminal failed payment", {
   const runtime = {
     async connect() {
       const client = await admin.connect();
-      await client.query("SET ROLE pfa_payment_runtime");
+      await client.query("SET ROLE pfa_webhook_api_test");
       return {
         query: (...args) => client.query(...args),
         release: async () => { await client.query("RESET ROLE"); client.release(); },
