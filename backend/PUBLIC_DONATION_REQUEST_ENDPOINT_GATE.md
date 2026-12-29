@@ -1,17 +1,17 @@
 # Public donation-request endpoint gate
 
-Status: implementation contract only. No public request-creation route is enabled by this document. The v4 SQL remains a review copy and has not been installed in the PFA Supabase project.
+Status: implemented in the isolated backend branch, but fail-closed and not deployed. The v4 SQL and public-intake function remain review drafts and have not been installed in the PFA Supabase project.
 
 ## Why this is a separate gate
 
 The payment backend can create Razorpay orders only for an existing donation request. The current branch does not yet have a trusted public request-creation write path. The v4 schema deliberately revokes direct table access from anon/authenticated and the runtime role draft does not grant request-table INSERT. Do not work around this by granting broad INSERT or by using Supabase service_role as the ordinary backend identity.
 
-## Proposed public API contract
+## Implemented public API contract
 
-- `POST /api/donations/sponsor-day`
-- `POST /api/donations/flexible`
+- `GET /api/donations/policy` — returns the active policy only when complete, effective and unexpired; otherwise fails closed.
+- `POST /api/donations/requests` — accepts `requestType` (`sponsor_day` or `flexible_donation`) and the policy-approved request fields. It requires a UUID `Idempotency-Key`, enforces JSON, configured public-site Origin and rate limiting, and returns an opaque request UUID only after the atomic database function commits.
 
-Both routes must be disabled by default and return a generic 503 when the complete approved policy and trusted repository writer are absent. They must accept only JSON, enforce the configured public-site Origin, use the existing API rate limit, and return an opaque request UUID only after the database transaction commits.
+The route returns 503 when a complete approved policy is unavailable. It has not been enabled against PFA production.
 
 ### Sponsor-a-Day
 
@@ -47,9 +47,9 @@ The application must require a complete, versioned policy object at runtime. At 
 
 Missing, malformed, contradictory or expired policy must disable both routes. Do not supply defaults that silently decide PFA policy.
 
-## Required persistence boundary
+## Implemented review-draft persistence boundary
 
-Implement a narrow database function or tightly scoped repository transaction after the final migration and runtime-role design are approved. It must:
+The isolated branch includes `private.pfa_create_public_donation_request(jsonb)` and a narrow writer. The function is still a review draft and must be reconciled with PFA's final approved migration before any live use. It must:
 1. validate the policy version and all request fields server-side;
 2. insert exactly one request into the correct request table;
 3. insert the approved consent events in the same transaction;
