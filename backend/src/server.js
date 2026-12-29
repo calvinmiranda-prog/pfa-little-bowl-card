@@ -97,6 +97,20 @@ export function createApp({
 
   app.get("/health", (_req, res) => res.json({ ok: true, service: "pfa-little-bowl-payments" }));
 
+  // Render readiness is stricter than liveness: only report ready when the
+  // backend has configuration and can reach its database.
+  app.get("/ready", async (_req, res) => {
+    if (!config || !pool) {
+      return res.status(503).json({ ok: false, ready: false });
+    }
+    try {
+      await pool.query("SELECT 1");
+      return res.json({ ok: true, ready: true });
+    } catch {
+      return res.status(503).json({ ok: false, ready: false });
+    }
+  });
+
   app.use("/api/donations/requests", requireConfig, enforceBrowserOrigin);
   app.use("/api/payments/orders", requireConfig, enforceBrowserOrigin);
   app.use("/api/payments/verify", requireConfig, enforceBrowserOrigin);
