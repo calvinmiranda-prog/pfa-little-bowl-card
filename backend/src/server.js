@@ -21,7 +21,6 @@ export const environmentSchema = z.object({
   RAZORPAY_KEY_SECRET: z.string().min(1),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(1),
   PUBLIC_SITE_ORIGIN: z.string().url(),
-  PFA_ONLINE_MINIMUM_AMOUNT_PAISE: z.string().regex(/^[1-9]\d*$/).transform(Number).optional(),
   PFA_DONATION_POLICY_JSON: z.string().max(50000).optional(),
 });
 
@@ -106,7 +105,7 @@ export function createApp({
     pool,
     provider: orderProvider,
     keyId: config?.RAZORPAY_KEY_ID,
-    orderPolicy: { minimumOnlineAmountPaise: config?.PFA_ONLINE_MINIMUM_AMOUNT_PAISE ?? null },
+    orderPolicy: { minimumOnlineAmountPaise: 100 },
   });
 
   app.use("/api/donations/policy", requireConfig, enforceBrowserOrigin);
