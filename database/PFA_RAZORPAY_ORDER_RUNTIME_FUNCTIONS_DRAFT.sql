@@ -20,7 +20,7 @@ declare
   v_amount bigint;
   v_currency text;
   v_payment_status text;
-  v_attempt public.payment_order_attempts%rowtype;
+  v_attempt record;
   v_payment_id uuid;
   v_attempt_id uuid;
   v_receipt text;
@@ -142,7 +142,7 @@ set search_path = ''
 as $fn$
 declare
   v_initial record;
-  v_attempt public.payment_order_attempts%rowtype;
+  v_attempt record;
   v_payment_id uuid;
 begin
   if p_attempt_id is null or p_order_id is null
@@ -210,7 +210,7 @@ set search_path = ''
 as $fn$
 declare
   v_initial record;
-  v_attempt public.payment_order_attempts%rowtype;
+  v_attempt record;
 begin
   if p_attempt_id is null or p_error_code is null
      or p_error_code !~ '^[a-z0-9_]{1,80}$' then
