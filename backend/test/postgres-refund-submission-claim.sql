@@ -18,7 +18,7 @@ SELECT * FROM private.pfa_record_refund_submission_outcome(
   25000,
   'INR',
   'provider_response',
-  'rfnd_refund_ci',
+  'rfndrefundci',
   'pending',
   NULL
 );
