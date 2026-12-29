@@ -13,6 +13,7 @@ import { buildSponsorDaySubmission, buildFlexibleDonationSubmission } from "./do
 import { createPublicDonationRequest } from "./public-donation-writer.js";
 import { createPublicRefundRequest } from "./public-refund-request-writer.js";
 import { hashRefundCapability } from "./refund-capability.js";
+import { createCheckoutVerificationDatabaseApi } from "./database/checkout-verification-api.js";
 
 const { Pool } = pg;
 
@@ -71,6 +72,7 @@ export function createApp({
   donationPolicyRaw = null,
   donationRequestWriter = createPublicDonationRequest,
   refundRequestWriter = createPublicRefundRequest,
+  checkoutVerificationLookup = null,
   webhookProcessor = processRazorpayWebhook,
   rateLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }),
   refundRateLimiter = rateLimit({
@@ -82,6 +84,8 @@ export function createApp({
   }),
 } = {}) {
   const app = express();
+  const getCheckoutVerificationRecord = checkoutVerificationLookup
+    ?? createCheckoutVerificationDatabaseApi({ pool });
   app.disable("x-powered-by");
   app.use(helmet());
   app.use("/api/", rateLimiter);
@@ -241,15 +245,12 @@ export function createApp({
     if (!parsed.success) return res.status(400).json({ error: "Invalid payment verification request." });
     const { paymentTransactionId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = parsed.data;
     try {
-      const stored = await pool.query(
-        "SELECT id, gateway_order_id, amount_paise, currency, status FROM public.payment_transactions WHERE id = $1 AND gateway = 'razorpay'",
-        [paymentTransactionId]
-      );
-      if (!stored.rowCount || stored.rows[0].gateway_order_id !== razorpay_order_id) {
+      const stored = await getCheckoutVerificationRecord(paymentTransactionId);
+      if (!stored || stored.orderId !== razorpay_order_id) {
         return res.status(400).json({ error: "Payment order does not match." });
       }
       if (!verifyCheckoutSignature({
-        orderId: stored.rows[0].gateway_order_id,
+        orderId: stored.orderId,
         paymentId: razorpay_payment_id,
         signature: razorpay_signature,
         secret: config.RAZORPAY_KEY_SECRET,
@@ -259,8 +260,8 @@ export function createApp({
       const payment = await paymentFetcher(razorpay_payment_id);
       if (payment.id !== razorpay_payment_id
           || payment.order_id !== razorpay_order_id
-          || payment.amount !== Number(stored.rows[0].amount_paise)
-          || payment.currency !== stored.rows[0].currency
+          || payment.amount !== stored.amountPaise
+          || payment.currency !== stored.currency
           || payment.status !== "captured") {
         return res.status(409).json({
           status: "verification_pending",
