@@ -32,9 +32,15 @@ grant insert on public.payment_refund_events to pfa_refund_worker_function_owner
 drop policy if exists pfa_refund_worker_owner_sponsor_select on public.sponsor_day_requests;
 create policy pfa_refund_worker_owner_sponsor_select on public.sponsor_day_requests
   for select to pfa_refund_worker_function_owner using (true);
+drop policy if exists pfa_refund_worker_owner_sponsor_lock on public.sponsor_day_requests;
+create policy pfa_refund_worker_owner_sponsor_lock on public.sponsor_day_requests
+  for update to pfa_refund_worker_function_owner using (true) with check (true);
 drop policy if exists pfa_refund_worker_owner_flexible_select on public.flexible_donation_requests;
 create policy pfa_refund_worker_owner_flexible_select on public.flexible_donation_requests
   for select to pfa_refund_worker_function_owner using (true);
+drop policy if exists pfa_refund_worker_owner_flexible_lock on public.flexible_donation_requests;
+create policy pfa_refund_worker_owner_flexible_lock on public.flexible_donation_requests
+  for update to pfa_refund_worker_function_owner using (true) with check (true);
 drop policy if exists pfa_refund_worker_owner_payment_select on public.payment_transactions;
 create policy pfa_refund_worker_owner_payment_select on public.payment_transactions
   for select to pfa_refund_worker_function_owner using (true);
