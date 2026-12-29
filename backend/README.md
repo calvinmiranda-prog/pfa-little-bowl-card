@@ -29,11 +29,11 @@ A database draft issues an acknowledgement number when a payment becomes verifie
 ## Local development
 
 1. Use Node.js 22 or newer.
-2. Install dependencies with `npm install`.
+2. Install the exact committed dependency tree with `npm ci --ignore-scripts --no-audit --no-fund`.
 3. Run `npm test`.
 4. Set the required environment variables privately before running `npm start`.
 
-The manifest pins direct dependency versions, but this branch currently has no `package-lock.json`. Therefore the transitive dependency tree is not locked and installs are not fully reproducible. CI and the Render Blueprint currently use `npm install`, not `npm ci`. Do not switch to `npm ci` until a genuine lockfile has been generated from the manifest and verified. A lockfile generation attempt was blocked by npm registry resolution timeout; no fabricated or partial lockfile was committed.
+The genuine npm v3 lockfile is committed at `backend/package-lock.json`. GitHub Actions and the unapproved Render Blueprint both use the same locked-install command. CI run #537 passed the locked install and full disposable-PostgreSQL test suite. This establishes reproducible dependency installation for the draft; it does not establish a live Render deployment or production readiness.
 
 ## Security and database role
 
