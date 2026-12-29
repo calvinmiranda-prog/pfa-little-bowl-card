@@ -91,3 +91,20 @@ This proves provider order creation and receipt recovery only. It does not repla
 
 ### Refund webhook row mapping correction
 The refund webhook SQL function uses an untyped PL/pgSQL `record` for the refund lookup because the SELECT intentionally projects a subset of columns. Assigning that projection to the table's `%ROWTYPE` would map fields positionally and can coerce `currency` into an unrelated numeric column. Disposable PostgreSQL CI must validate this function before staging.
+
+
+## Database function-boundary audit — 29 December 2026
+
+The production security direction is now function-mediated access, not direct table grants to the payment API. The existing allowlisted adapters cover donation intake, donor refund-request intake, checkout claim, provider-order attachment/reconciliation marking, captured-payment webhook, refund webhook, and refund-submission claim. Their exact function ownership, EXECUTE grants, output columns and reachable call graphs still require review under dedicated login roles.
+
+A source audit found these remaining direct-table paths that must be removed before staging:
+
+- **Checkout verification** (src/server.js): directly reads the payment transaction. Replace with a narrow function returning only provider order ID, amount, currency and state.
+- **Refund submission** (src/refund-submission-worker.js): after the claim function, directly reads/locks request, payment and refund rows, updates the refund request and appends refund events. Replace the entire transaction with one atomic result-recording function.
+- **Refund reconciliation** (src/refund-reconciliation-worker.js): directly reads candidates and locks/updates payment, request and refund rows. Replace with a bounded candidate-read function and an atomic reconciliation-result function.
+- **Acknowledgement delivery** (src/acknowledgement-delivery.js): directly claims outbox rows, expires leases, reads donor contact and latest consent, and finalises delivery/retry/manual-review states. Replace with three narrow functions: batch claim, current recipient/consent recheck, and claim-token-fenced finalisation.
+- **Refund request result** (src/database/public-payment-api.js): replace SELECT * from the capability resolver with an explicit minimal result contract.
+
+Use separate non-superuser, non-owner, non-BYPASSRLS login roles for the public API, refund worker and acknowledgement worker. Grant each role EXECUTE only on its own allowlisted functions and no direct donor/payment/refund/consent/outbox table privileges. Function owners must be dedicated NOLOGIN roles with fixed empty search_path, fully qualified objects, strict typed inputs and minimal outputs.
+
+Next engineering order: narrow checkout verification; complete refund submission function; complete refund reconciliation read/result functions; complete acknowledgement claim/consent/finalisation functions; then test all three exact login roles in disposable PostgreSQL with both positive workflows and direct-table denial assertions. This audit is documentation only. No live Supabase, Render, Razorpay or public-site changes were made.
