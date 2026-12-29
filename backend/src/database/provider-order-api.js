@@ -37,7 +37,7 @@ export function createProviderOrderDatabaseApi({ pool }) {
           || typeof errorCode !== "string" || !/^[a-z0-9_]{1,80}$/.test(errorCode)) {
         throw new TypeError("Invalid order-reconciliation arguments.");
       }
-      const result = await pool.query(
+      const result = await queryDatabase(pool,
         "SELECT private.pfa_mark_razorpay_order_reconciliation_required($1::uuid, $2::text) AS result",
         [attemptId, errorCode],
       );
