@@ -43,3 +43,14 @@ test("Sponsor-a-Day checkout stays dormant until an API origin is explicitly con
   assert.ok(checkoutLoader > guard, "Razorpay Checkout must load only after the guard");
   assert.doesNotMatch(html, /data-payment-api="https?:/);
 });
+
+
+test("Sponsor-a-Day issues a high-entropy private refund code without placing it in a URL", () => {
+  const html = readFileSync(resolve(root, "sponsor-a-day.html"), "utf8");
+  assert.match(html, /crypto\.getRandomValues\(bytes\)/);
+  assert.match(html, /refundCapability,/);
+  assert.match(html, /showRefundCapability\(refundCapability\)/);
+  assert.match(html, /navigator\.clipboard\.writeText\(displayedRefundCapability\)/);
+  assert.match(html, /Keep this private refund code safe/);
+  assert.doesNotMatch(html, /[?&](?:refundCapability|refundCode)=/i);
+});
