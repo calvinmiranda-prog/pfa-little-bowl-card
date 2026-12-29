@@ -132,7 +132,7 @@ begin
         from pg_catalog.pg_policies p
        where p.schemaname = 'public'
          and p.tablename = v_table
-         and 'pfa_webhook_function_owner' = any(p.roles)
+         and 'pfa_webhook_function_owner' = any(p.roles::text[])
     ) then
       raise exception 'missing explicit webhook-owner RLS policy on public.%', v_table;
     end if;
