@@ -243,4 +243,53 @@ grant usage on schema private to pfa_webhook_api_test;
 grant execute on function private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)
   to pfa_webhook_api_test;
 
+
+-- Minimal lookup for browser checkout verification. This confirms the saved
+-- order and ledger amount only; it never marks a payment paid. The verified
+-- webhook remains the sole authoritative paid-state transition.
+create or replace function private.pfa_get_razorpay_checkout_verification(
+  p_payment_transaction_id uuid
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_payment record;
+begin
+  if p_payment_transaction_id is null then
+    raise exception using errcode = '22023',
+      message = 'Payment transaction ID is required';
+  end if;
+
+  select p.gateway_order_id, p.amount_paise, p.currency, p.status
+    into v_payment
+    from public.payment_transactions p
+   where p.id = p_payment_transaction_id
+     and p.gateway = 'razorpay';
+
+  if not found then
+    return pg_catalog.jsonb_build_object('found',false);
+  end if;
+
+  return pg_catalog.jsonb_build_object(
+    'found',true,
+    'orderId',v_payment.gateway_order_id,
+    'amountPaise',v_payment.amount_paise,
+    'currency',v_payment.currency,
+    'status',v_payment.status
+  );
+end;
+$fn$;
+
+alter function private.pfa_get_razorpay_checkout_verification(uuid)
+  owner to pfa_webhook_function_owner;
+
+revoke all on function private.pfa_get_razorpay_checkout_verification(uuid)
+  from public, anon, authenticated, service_role, pfa_payment_runtime;
+
+grant execute on function private.pfa_get_razorpay_checkout_verification(uuid)
+  to pfa_webhook_api_test;
+
+
 commit;
