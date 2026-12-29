@@ -4,7 +4,7 @@ This directory is an isolated backend draft on the `razorpay-backend-prep` branc
 
 ## Current status
 
-- Preparation code only; not deployed and not connected to a database.
+- Preparation code only; not deployed and not connected to PFA's live database.
 - Requires a dedicated PFA Supabase/Postgres project. Do not point it at either Sunfleurs project.
 - Requires Razorpay **Test Mode** credentials for staging.
 - The disposable PostgreSQL CI fixture passes, including the restricted-role payment-flow test and Node test suite.
@@ -29,8 +29,8 @@ The database connection must use the dedicated PFA project's direct/session Post
 ## Required work before staging
 
 - Reconcile every SQL column, constraint and trigger against the final approved PFA migration. CI currently applies the review SQL only to a disposable PostgreSQL fixture; it has not been applied to PFA's database.
-- Add the PFA-approved public request creation/reference workflow and a non-enumerable public payment status reference.
-- The current code implements durable idempotency and conservative provider-order reconciliation; complete staging tests for retry races, provider timeouts, and manual-reconciliation cases before enabling checkout.
+- Complete an approved donor-safe public status/receipt reference workflow; request creation is implemented in the isolated branch but remains fail-closed pending PFA policy and migration approval.
+- The current code implements durable order idempotency and donation-request idempotency, including same-key replay and a concurrent same-key PostgreSQL integration test. Complete staging tests for provider timeouts, receipt lookup and manual-reconciliation cases before enabling checkout.
 - Review refunds, multiple payment attempts, webhook replay/concurrency and audit writes.
 - HTTP-level tests now cover `/health`, configuration failure, origin/preflight enforcement, order request wiring, checkout verification, provider capture matching, raw-body webhook handling and server-side provider authentication. These run against an ephemeral local HTTP server with fake dependencies.
 - Browser payment endpoints now enforce the configured exact origin; verify browser preflight behavior against the final Little Bowl origin in staging.
