@@ -12,6 +12,7 @@ test("sponsor-day request accepts schema fields and rejects client price fields"
     sponsorshipDate: "2027-01-15",
     donorName: "A Donor",
     dedicationCategory: "birthday",
+    amountPaise: 400000,
   });
   assert.equal(parsed.success, true);
   const withClientPrice = sponsorDayRequestSchema.safeParse({
@@ -33,8 +34,8 @@ test("sponsor-day date must be a real ISO calendar date", () => {
 
 test("sponsor-day amount remains disabled until a valid server policy is supplied", () => {
   assert.equal(resolveSponsorDayAmount(undefined), null);
-  assert.equal(resolveSponsorDayAmount({ amountPaise: 0 }), null);
-  assert.equal(resolveSponsorDayAmount({ amountPaise: 400000 }), 400000);
+  assert.equal(resolveSponsorDayAmount(99), null);
+  assert.equal(resolveSponsorDayAmount(400000), 400000);
 });
 
 test("flexible request accepts an amount but rejects unknown/client currency fields", () => {
@@ -49,21 +50,14 @@ test("flexible request accepts an amount but rejects unknown/client currency fie
   }).success, false);
 });
 
-test("flexible donation amount requires explicit server min/max policy", () => {
-  assert.deepEqual(validateFlexibleDonationAmount(25000, undefined), {
-    ok: false, reason: "policy_not_configured",
+test("flexible donation amount has only the Razorpay minimum and no PFA cap", () => {
+  assert.deepEqual(validateFlexibleDonationAmount(99), {
+    ok: false, reason: "amount_below_gateway_minimum",
   });
-  const policy = { minimumPaise: 10000, maximumPaise: 1000000, incrementPaise: 5000 };
-  assert.deepEqual(validateFlexibleDonationAmount(5000, policy), {
-    ok: false, reason: "amount_out_of_policy",
-  });
-  assert.deepEqual(validateFlexibleDonationAmount(12000, policy), {
-    ok: false, reason: "amount_out_of_policy",
-  });
-  assert.deepEqual(validateFlexibleDonationAmount(25000, policy), {
+  assert.deepEqual(validateFlexibleDonationAmount(25000), {
     ok: true, amountPaise: 25000, currency: "INR",
   });
-  assert.deepEqual(validateFlexibleDonationAmount(25000, {
-    minimumPaise: 10000, maximumPaise: 1000000,
-  }), { ok: false, reason: "policy_not_configured" });
+  assert.deepEqual(validateFlexibleDonationAmount(1000000000000), {
+    ok: true, amountPaise: 1000000000000, currency: "INR",
+  });
 });
