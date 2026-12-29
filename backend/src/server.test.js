@@ -11,7 +11,6 @@ const CONFIG = {
   RAZORPAY_KEY_SECRET: "checkout-secret",
   RAZORPAY_WEBHOOK_SECRET: "webhook-secret",
   PUBLIC_SITE_ORIGIN: ORIGIN,
-  PFA_ONLINE_MINIMUM_AMOUNT_PAISE: 10000,
 };
 const PAYMENT_TX_ID = "11111111-1111-4111-8111-111111111111";
 const ORDER_ID = "order_test123";
@@ -258,13 +257,12 @@ const TEST_DONATION_POLICY = {
     wording: "CI-only receipt wording.", required: false,
   }],
   sponsorDay: {
-    enabled: true, amountPaise: 250000,
+    enabled: true,
     allowedCategories: ["memorial", "birthday", "anniversary", "general"],
     maxMessageLength: 300,
   },
   flexibleDonation: {
-    enabled: true, minimumPaise: 10000, maximumPaise: 1000000,
-    incrementPaise: 10000, maxPurposeLength: 200, maxMessageLength: 300,
+    enabled: true, maxPurposeLength: 200, maxMessageLength: 300,
   },
 };
 
@@ -378,9 +376,9 @@ test("public policy endpoint returns approved terms and privacy wording only", a
     assert.equal(body.policyVersion, "ci-policy-1");
     assert.equal(body.privacyNotice.version, "ci-privacy-1");
     assert.equal(body.privacyNotice.text, TEST_DONATION_POLICY.privacyNoticeText);
-    assert.equal(body.sponsorDay.amountPaise, 250000);
+    assert.equal(body.sponsorDay.minimumAmountPaise, 100);
     assert.equal(body.sponsorDay.currency, "INR");
-    assert.equal(body.flexibleDonation.minimumPaise, 10000);
+    assert.equal(body.flexibleDonation.minimumAmountPaise, 100);
     assert.equal(JSON.stringify(body).includes("retentionScheduleId"), false);
   });
 });
