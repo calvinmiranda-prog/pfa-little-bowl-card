@@ -65,25 +65,24 @@ The request summary status is not the authoritative financial ledger. Multi-atte
 
 ## 5. Remaining implementation and policy blockers
 
-The online minimum is no longer hard-coded in the order-claim path. It is supplied by the optional `PFA_ONLINE_MINIMUM_AMOUNT_PAISE` environment setting, validated as a positive integer in paise, and checkout remains unavailable when the setting is missing. No PFA-approved value has been configured.
+The current implementation accepts donor-entered amounts for both Sponsor-a-Day and flexible donations. It imposes no PFA-defined maximum or increment. The only amount floor in the public request validators and order-claim path is Razorpay's technical minimum of ₹1 (100 paise) per online transaction. This reflects the project lead's recorded instruction that donors may give any amount; it is not a PFA policy minimum.
 
-
-1. **Donation minimum:** the order-claim code now reads `PFA_ONLINE_MINIMUM_AMOUNT_PAISE` from server configuration. The setting is optional at startup, but checkout fails closed with `payment_policy_not_configured` when it is absent or invalid. PFA has not approved a value; do not configure a production value until approval.
-2. **Sponsor-a-Day amount:** the public request workflow must use a PFA-approved server-side fixed/suggested amount; no amount may be trusted from the browser.
-3. **Flexible donation bounds:** PFA must approve minimum, maximum and increments; server-side policy must be configured.
-4. **Sponsor date/capacity:** PFA must decide whether multiple sponsors may share a date and whether any capacity restriction applies.
-5. **Contact/privacy/consent:** required contact fields, privacy notice, retention and purpose/channel-specific communication consent remain unapproved.
-6. **Application administration:** trusted staff authentication, role-scoped admin endpoints, refund authorisation, acknowledgement issuance and atomic audit workflows are not complete.
+1. **Donation amount:** the project lead has specified any amount, with no PFA minimum, maximum or increment. The ₹1 floor is a Razorpay online-transaction constraint. Confirm the same treatment in the final PFA-approved donor wording.
+2. **Sponsor-a-Day amount:** donor-entered amount is accepted and saved server-side; the order route reads the saved amount from PostgreSQL and does not trust a browser-supplied order amount.
+3. **Flexible donation bounds:** no PFA maximum or increment is imposed in the current validator; the ₹1 Razorpay technical floor applies.
+4. **Sponsor date/capacity:** the project lead has specified any sponsorship date and no per-day sponsorship limit. Confirm the date-sharing behavior in the final donor-facing wording.
+5. **Contact/privacy/consent:** phone and email are optional under the project lead's instruction. Final privacy notice, retention schedule and purpose/channel-specific consent wording still require PFA approval.
+6. **Application administration:** trusted staff authentication, role-scoped admin endpoints, refund authorisation and complete audit/receipt operations remain incomplete.
 7. **Runtime database role:** production grants, trigger privilege/RLS behavior, backup/recovery and secret storage are not implemented or accepted.
 8. **Provider validation:** receipt lookup and pagination must be exercised against Razorpay Test Mode before operational reliance.
 9. **Operational recovery:** an authenticated/private reconciliation job or operator procedure and alerting need to be designed and tested.
 
 ## 6. Safe next sequence
 
-1. Record PFA approval of donation amounts, Sponsor-a-Day policy, flexible-donation bounds, contact/privacy/consent and refund rules.
+1. Obtain PFA's formal approval of the donor-facing wording, privacy notice, consent, retention and refund rules, preserving the recorded donation choices: any amount, any date, no per-day cap, and optional phone/email.
 2. Finalise the restricted database identity and trigger privilege design.
 3. Reconcile and approve the final SQL schema, including `payment_order_attempts`.
-4. After PFA approves the online minimum, configure `PFA_ONLINE_MINIMUM_AMOUNT_PAISE` in the backend secret/configuration store and verify the fail-closed behavior remains intact.
+4. Retain the ₹1 Razorpay technical minimum; do not describe it as a PFA-imposed donation minimum.
 5. Add real-PostgreSQL concurrency and failure-injection tests; then validate receipt lookup and webhook recovery in Razorpay Test Mode using fictional/test data.
 6. Only after documented acceptance, request separate approval for staging deployment and later production cutover.
 
