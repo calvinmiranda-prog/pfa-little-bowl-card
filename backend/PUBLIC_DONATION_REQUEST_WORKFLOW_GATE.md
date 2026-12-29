@@ -1,6 +1,6 @@
 # PFA public donation-request workflow — implementation gate
 
-Status: design only; not approved for production or deployed.
+Status: implemented as a fail-closed draft in the isolated backend branch; not approved for production or deployed.
 
 This note is grounded in the review-only v4 database migration and the current Razorpay order handler. It does not change the database, public page, or payment configuration.
 
@@ -31,20 +31,16 @@ The SQL explicitly says not to impose one-sponsor-per-date or a capacity cap unt
 
 The current order-claim code reads amount and currency from the saved request; it does not accept an amount from the browser. Keep that trust boundary.
 
-## Proposed public API contract (not implemented)
+## Implemented public API contract (isolated branch)
 
-1. `POST /api/donations/sponsor-day-requests`
-   - Validate and normalize the fields above.
-   - Set amount only from a PFA-approved server-side price/configuration, never from the browser.
-   - Persist a pending request and return only its opaque UUID and a minimal display summary.
-2. `POST /api/donations/flexible-requests`
-   - Validate amount as integer paise, INR only, within PFA-approved minimum/maximum.
-   - Persist a pending request and return only its opaque UUID and a minimal display summary.
-3. Browser calls the existing `POST /api/payments/orders` with the returned request type and UUID plus a fresh random `Idempotency-Key`.
+1. `GET /api/donations/policy` returns only the complete active approved policy; absent or invalid policy fails closed.
+2. `POST /api/donations/requests` accepts `requestType` (`sponsor_day` or `flexible_donation`) plus allowed request fields. Amount and currency are not accepted from the browser for Sponsor-a-Day; the fixed amount is sourced from the active policy.
+3. The route requires a UUID `Idempotency-Key`. The atomic SQL writer stores a payload digest and original request UUID; same-payload retries replay the original UUID, changed-payload reuse is rejected, and concurrent same-key requests are serialized.
+4. The browser calls `POST /api/payments/orders` with the returned request type and UUID plus a separate fresh order `Idempotency-Key`.
 4. Checkout confirmation is informational only; the signed Razorpay webhook remains authoritative for marking the ledger paid.
 5. Public status lookups must use a separate high-entropy, non-enumerable reference or another approved mechanism. Do not expose request rows by sequential IDs or donor email/phone.
 
-## Safeguards required before implementation
+## Safeguards still required before deployment
 
 - Server-side validation, strict request schemas, body-size limits, rate limiting, abuse controls and generic error messages.
 - No public SELECT endpoint for donor records.
@@ -53,7 +49,9 @@ The current order-claim code reads amount and currency from the saved request; i
 - Do not collect more donor information than the approved purpose requires.
 - Avoid logging donor names, phone numbers, email addresses, dedication text, payment credentials or raw webhook payloads.
 - Database writes must use the separately reviewed restricted runtime role, not Supabase `service_role` or `postgres`.
-- The v4 SQL is still a review copy; no schema migration or role grants have been run in the PFA project.
+- The v4 SQL and intake function are still review copies; no schema migration or role grants have been run in the PFA project.
+- Public status-reference lookup and a donor-safe status/receipt workflow are not implemented.
+- The newest same-key concurrent donation-intake regression test is awaiting CI.
 
 ## Decisions PFA must confirm
 
