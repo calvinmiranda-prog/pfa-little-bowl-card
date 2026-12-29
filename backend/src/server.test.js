@@ -127,6 +127,7 @@ test("checkout verification validates signature, stored order, and captured prov
   let fetched = 0;
   const app = createApp({
     config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    checkoutVerificationLookup: async () => ({ orderId: ORDER_ID, amountPaise: 250000, currency: "INR", status: "pending" }),
     paymentFetcher: async () => { fetched += 1; return { id: PAYMENT_ID, order_id: ORDER_ID, amount: 250000, currency: "INR", status: "captured" }; },
   });
   await withServer(app, async (base) => {
@@ -144,6 +145,7 @@ test("checkout verification rejects invalid signatures before provider lookup", 
   let fetched = 0;
   const app = createApp({
     config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    checkoutVerificationLookup: async () => ({ orderId: ORDER_ID, amountPaise: 250000, currency: "INR", status: "pending" }),
     paymentFetcher: async () => { fetched += 1; throw new Error("must not be called"); },
   });
   await withServer(app, async (base) => {
@@ -159,6 +161,7 @@ test("checkout verification rejects invalid signatures before provider lookup", 
 test("checkout verification does not report success for an uncaptured or mismatched provider payment", async () => {
   const app = createApp({
     config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    checkoutVerificationLookup: async () => ({ orderId: ORDER_ID, amountPaise: 250000, currency: "INR", status: "pending" }),
     paymentFetcher: async () => ({ id: PAYMENT_ID, order_id: ORDER_ID, amount: 250000, currency: "INR", status: "authorized" }),
   });
   await withServer(app, async (base) => {
@@ -174,6 +177,7 @@ test("checkout verification does not report success for an uncaptured or mismatc
 test("checkout verification rejects a provider response for a different payment ID", async () => {
   const app = createApp({
     config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    checkoutVerificationLookup: async () => ({ orderId: ORDER_ID, amountPaise: 250000, currency: "INR", status: "pending" }),
     paymentFetcher: async () => ({ id: "pay_someone_else", order_id: ORDER_ID, amount: 250000, currency: "INR", status: "captured" }),
   });
   await withServer(app, async (base) => {
