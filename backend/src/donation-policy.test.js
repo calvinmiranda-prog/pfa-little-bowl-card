@@ -67,6 +67,18 @@ test("duplicate consent purpose/channel entries fail closed", () => {
   assert.equal(resolveDonationPolicy(invalid, NOW).reason, "policy_invalid");
 });
 
+
+test("policy may explicitly collect neither phone nor email", () => {
+  const noContact = {
+    ...VALID_POLICY,
+    contactFields: { donorNameRequired: true, phone: "not_collected", email: "not_collected" },
+  };
+  const result = resolveDonationPolicy(noContact, NOW);
+  assert.equal(result.enabled, true);
+  assert.equal(result.policy.contactFields.phone, "not_collected");
+  assert.equal(result.policy.contactFields.email, "not_collected");
+});
+
 test("valid policy returns server-owned sponsor terms and INR currency", () => {
   const result = resolveDonationPolicy(JSON.stringify(VALID_POLICY), NOW);
   assert.equal(result.enabled, true);
