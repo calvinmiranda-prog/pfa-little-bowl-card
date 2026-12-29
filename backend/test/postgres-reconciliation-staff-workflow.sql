@@ -16,6 +16,9 @@ BEGIN
   INSERT INTO public.sponsor_day_requests
     (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency)
   VALUES (v_request, CURRENT_DATE, 'CI Staff Test', 'general', 125000, 'INR');
+  INSERT INTO public.webhook_events
+    (provider, provider_event_id, event_type, signature_valid, processing_status)
+  VALUES ('razorpay', 'evt_staff_test', 'order.paid', true, 'processed');
   INSERT INTO public.payment_transactions
     (id, sponsor_day_request_id, gateway, gateway_order_id, gateway_payment_id,
      gateway_event_id, amount_paise, currency, status, payment_method,
