@@ -143,7 +143,7 @@ as $fn$
 declare
   v_initial record;
   v_attempt public.payment_order_attempts%rowtype;
-  v_payment public.payment_transactions%rowtype;
+  v_payment_id uuid;
 begin
   if p_attempt_id is null or p_order_id is null
      or p_order_id !~ '^order_[A-Za-z0-9]+$' then
@@ -169,7 +169,7 @@ begin
   select * into v_attempt from public.payment_order_attempts a
    where a.id=p_attempt_id for update;
   if not found
-     or v_attempt.payment_transaction_id is distinct from v_payment.id
+     or v_attempt.payment_transaction_id is distinct from v_payment_id
      or v_attempt.request_type is distinct from v_initial.request_type
      or v_attempt.request_id is distinct from v_initial.request_id then
     return pg_catalog.jsonb_build_object('action','conflict');
