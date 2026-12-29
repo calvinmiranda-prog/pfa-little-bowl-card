@@ -48,7 +48,7 @@ test("Sponsor-a-Day requires configured contact and valid date", () => {
 });
 
 test("Flexible donation accepts any amount above gateway minimum without PFA cap", () => {
-  const base = { donorName: "Test Donor", phone: "9999999999", privacyNoticeAccepted: true };
+  const base = { donorName: "Test Donor", phone: "9999999999", privacyNoticeAccepted: true, refundCapability: "A".repeat(43) };
   assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 100 }, POLICY_RESOLVED).ok, true);
   assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 99 }, POLICY_RESOLVED).ok, false);
   assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 100 }, POLICY_RESOLVED).request.privacyNoticeAccepted, true);
@@ -57,7 +57,7 @@ test("Flexible donation accepts any amount above gateway minimum without PFA cap
 
 test("optional SMS consent is accepted and retained as a versioned event", () => {
   const policy = { ...POLICY_RESOLVED, consentRules: [...POLICY_RESOLVED.consentRules, { purpose: "transactional_update", channel: "sms", wordingVersion: "sms-v1", wording: "SMS is optional.", required: false }] };
-  const base = { donorName: "Test Donor", phone: "9999999999", amountPaise: 10000, privacyNoticeAccepted: true };
+  const base = { donorName: "Test Donor", phone: "9999999999", amountPaise: 10000, privacyNoticeAccepted: true, refundCapability: "A".repeat(43) };
   const result = buildFlexibleDonationSubmission({ ...base, consents: [{ purpose: "transactional_update", channel: "sms", consented: false }] }, policy);
   assert.equal(result.ok, true);
   assert.equal(result.consentEvents[0].channel, "sms");
@@ -65,7 +65,7 @@ test("optional SMS consent is accepted and retained as a versioned event", () =>
 });
 
 test("unapproved and duplicate consent submissions are rejected", () => {
-  const base = { donorName: "Test", phone: "9999999999", amountPaise: 10000, privacyNoticeAccepted: true };
+  const base = { donorName: "Test", phone: "9999999999", amountPaise: 10000, privacyNoticeAccepted: true, refundCapability: "A".repeat(43) };
   assert.equal(buildFlexibleDonationSubmission({ ...base, consents: [{ purpose: "marketing", channel: "email", consented: true }] }, POLICY_RESOLVED).ok, false);
   assert.equal(buildFlexibleDonationSubmission({ ...base, consents: [
     { purpose: "receipt", channel: "email", consented: true },
@@ -92,7 +92,7 @@ test("donor may submit Sponsor-a-Day without phone or email when both are option
     consentRules: [],
   }, NOW).policy;
   const result = buildSponsorDaySubmission({
-    sponsorshipDate: "2027-01-10", amountPaise: 100, donorName: "Test Donor",
+    sponsorshipDate: "2027-01-10", amountPaise: 100, donorName: "Test Donor", phone: "9999999999",
     dedicationCategory: "general", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
   }, noContactPolicy);
   assert.equal(result.ok, true);
