@@ -62,7 +62,7 @@ test("fetches all refunds for a payment with bounded pagination", async () => {
     keySecret: "secret",
     fetchImpl: async (url) => {
       calledUrls.push(url);
-      return response({ entity: "collection", count: 1, items: [] });
+      return response({ entity: "collection", count: 0, items: [] });
     },
   });
   const result = await provider.getRefunds("pay_123abc");
