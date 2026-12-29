@@ -115,3 +115,97 @@ grant execute on function private.pfa_request_full_refund(uuid, text)
   to pfa_payment_runtime;
 
 commit;
+
+
+-- Public donor bearer-code entry point. The bearer itself is never persisted.
+-- It resolves one request-bound capability to exactly one verified payment,
+-- then delegates to the existing lock-safe full-refund transaction above.
+begin;
+
+create or replace function private.pfa_request_full_refund_by_capability(
+  p_capability_hash text,
+  p_request_key_hash text
+)
+returns table (
+  refund_request_id uuid,
+  refund_status text,
+  refund_amount_paise bigint,
+  refund_method text,
+  created_now boolean
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_capability record;
+  v_payment_id uuid;
+  v_paid_count integer;
+begin
+  if p_capability_hash is null or p_capability_hash !~ '^[0-9a-f]{64}$'
+     or p_request_key_hash is null or p_request_key_hash !~ '^[0-9a-f]{64}$' then
+    raise exception using errcode = 'PFA01', message = 'Refund request unavailable';
+  end if;
+
+  select c.request_type, c.request_id
+    into v_capability
+    from private.pfa_donor_refund_capabilities c
+   where c.capability_hash = p_capability_hash
+   for share;
+  if not found then
+    raise exception using errcode = 'PFA01', message = 'Refund request unavailable';
+  end if;
+
+  -- Serialize against payment settlement by taking the donation parent lock
+  -- before counting verified payments, matching the established lock order.
+  if v_capability.request_type = 'sponsor_day' then
+    perform 1 from public.sponsor_day_requests r
+     where r.id = v_capability.request_id for update;
+  elsif v_capability.request_type = 'flexible_donation' then
+    perform 1 from public.flexible_donation_requests r
+     where r.id = v_capability.request_id for update;
+  else
+    raise exception using errcode = 'PFA01', message = 'Refund request unavailable';
+  end if;
+  if not found then
+    raise exception using errcode = 'PFA01', message = 'Refund request unavailable';
+  end if;
+
+  select count(*)::integer
+    into v_paid_count
+    from public.payment_transactions p
+   where p.status = 'verified_paid'
+     and (
+       (v_capability.request_type = 'sponsor_day'
+        and p.sponsor_day_request_id = v_capability.request_id)
+       or
+       (v_capability.request_type = 'flexible_donation'
+        and p.flexible_donation_request_id = v_capability.request_id)
+     );
+  if v_paid_count <> 1 then
+    raise exception using errcode = 'PFA01', message = 'Refund request unavailable';
+  end if;
+
+  select p.id into v_payment_id
+    from public.payment_transactions p
+   where p.status = 'verified_paid'
+     and (
+       (v_capability.request_type = 'sponsor_day'
+        and p.sponsor_day_request_id = v_capability.request_id)
+       or
+       (v_capability.request_type = 'flexible_donation'
+        and p.flexible_donation_request_id = v_capability.request_id)
+     );
+
+  return query
+    select * from private.pfa_request_full_refund(v_payment_id, p_request_key_hash);
+end;
+$$;
+
+revoke all on function private.pfa_request_full_refund_by_capability(text, text)
+  from public, anon, authenticated;
+grant usage on schema private to pfa_payment_runtime;
+grant execute on function private.pfa_request_full_refund_by_capability(text, text)
+  to pfa_payment_runtime;
+
+commit;
