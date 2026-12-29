@@ -21,13 +21,12 @@ const VALID_POLICY = {
     wording: "Test-only approved receipt wording.", required: false,
   }],
   sponsorDay: {
-    enabled: true, amountPaise: 250000,
+    enabled: true,
     allowedCategories: ["memorial", "birthday", "anniversary", "general"],
     maxMessageLength: 300,
   },
   flexibleDonation: {
-    enabled: true, minimumPaise: 10000, maximumPaise: 10000000,
-    incrementPaise: 10000, maxPurposeLength: 200, maxMessageLength: 300,
+    enabled: true, maxPurposeLength: 200, maxMessageLength: 300,
   },
 };
 
@@ -85,7 +84,7 @@ test("valid policy returns server-owned sponsor terms and INR currency", () => {
   const result = resolveDonationPolicy(JSON.stringify(VALID_POLICY), NOW);
   assert.equal(result.enabled, true);
   assert.deepEqual(resolveSponsorDayTerms(result.policy), {
-    amountPaise: 250000, currency: "INR",
+    minimumAmountPaise: 100, currency: "INR",
     allowedCategories: ["memorial", "birthday", "anniversary", "general"],
     maxMessageLength: 300, policyVersion: "pfa-policy-test-1",
     privacyNoticeVersion: "privacy-test-1",
@@ -103,8 +102,7 @@ test("disabled donation type produces no terms", () => {
 test("flexible donation terms expose only approved bounds and increment", () => {
   const result = resolveDonationPolicy(VALID_POLICY, NOW);
   assert.deepEqual(resolveFlexibleDonationTerms(result.policy), {
-    minimumPaise: 10000, maximumPaise: 10000000, incrementPaise: 10000,
-    currency: "INR", maxPurposeLength: 200, maxMessageLength: 300,
+    minimumAmountPaise: 100, currency: "INR", maxPurposeLength: 200, maxMessageLength: 300,
     policyVersion: "pfa-policy-test-1", privacyNoticeVersion: "privacy-test-1",
   });
 });
