@@ -20,6 +20,11 @@ begin
     raise exception 'acknowledgement SECURITY DEFINER function has unexpected owner';
   end if;
 
+  if (select proowner from pg_proc
+       where oid = 'private.pfa_require_verified_payment_for_ack()'::regprocedure) <> v_role then
+    raise exception 'verified-payment guard trigger has unexpected owner';
+  end if;
+
   if not has_sequence_privilege(v_role, 'private.pfa_acknowledgement_number_seq', 'USAGE')
      or not has_sequence_privilege(v_role, 'private.pfa_acknowledgement_number_seq', 'SELECT') then
     raise exception 'acknowledgement owner lacks required sequence access';
