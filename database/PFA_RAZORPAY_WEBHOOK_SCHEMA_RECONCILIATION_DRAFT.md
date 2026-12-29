@@ -133,7 +133,7 @@ The CI workflow currently applies the core schema, order-attempt schema, existin
 
 ## 6. Next safe engineering action
 
-Before SQL implementation, update the Node refund adapter to pass the original verified Razorpay event name if the database contract is to persist exact provider event types. Then implement the two SECURITY DEFINER functions against the field names above, with explicit trigger-aware ordering and parent → payment → attempt/refund lock ordering. The captured function signature is five arguments; the refund function signature is eight arguments, including the original event type. Run the complete disposable PostgreSQL 17 migration bundle and negative/concurrency tests.
+The Node refund adapter already passes the original verified Razorpay event name as argument 2, and `backend/src/database/razorpay-refund-webhook-api.test.js` asserts the exact eight-argument SQL call and parameter order. No adapter change is currently required for this contract. The next implementation task is the two SECURITY DEFINER SQL functions, backed by a separate webhook function-owner/API-role draft and disposable PostgreSQL 17 privilege, trigger, rollback and concurrency tests. Keep the captured function signature at five arguments and the refund function signature at eight arguments, including the original event type. Add the SQL integration steps to CI only when the implementation and tests exist; do not mask missing-function failures with mocks.
 
 Until those tests pass, do not apply the additive schema or function SQL to `payment-staging` or `pfa-donations`. This review is not production approval.
 
