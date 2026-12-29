@@ -10,6 +10,7 @@ on:
       - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
       - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
       - "database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql"
+      - "database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
   push:
     branches:
@@ -75,10 +76,14 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql
       - name: Apply staff reconciliation workflow draft to disposable PostgreSQL
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql
+      - name: Apply acknowledgement and delivery outbox draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql
       - name: Assert runtime role cannot read donor PII or alter financial terms
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-privilege-boundary.sql
       - name: Test staff reconciliation permissions and audit trail
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-reconciliation-staff-workflow.sql
       - name: Exercise payment flow under restricted runtime role
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-runtime-payment-flow.sql
+      - name: Test acknowledgement issuance and delivery outbox
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-acknowledgement-outbox.sql
       - run: npm test
