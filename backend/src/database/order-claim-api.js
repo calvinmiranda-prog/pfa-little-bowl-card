@@ -3,7 +3,7 @@ async function queryDatabase(pool, sql, params) {
   if (typeof pool.connect === "function") {
     const client = await pool.connect();
     try { return await client.query(sql, params); }
-    finally { client.release(); }
+    finally { await client.release(); }
   }
   throw new TypeError("A PostgreSQL pool or query client is required.");
 }
