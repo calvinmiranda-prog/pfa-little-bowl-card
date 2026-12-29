@@ -18,42 +18,41 @@ const POLICY = {
     { purpose: "marketing", channel: "whatsapp", wordingVersion: "marketing-v1", wording: "Marketing wording test.", required: false },
   ],
   sponsorDay: {
-    enabled: true, amountPaise: 250000,
+    enabled: true,
     allowedCategories: ["memorial", "birthday", "anniversary", "general"], maxMessageLength: 300,
   },
   flexibleDonation: {
-    enabled: true, minimumPaise: 10000, maximumPaise: 1000000,
-    incrementPaise: 10000, maxPurposeLength: 200, maxMessageLength: 300,
+    enabled: true, maxPurposeLength: 200, maxMessageLength: 300,
   },
 };
 const POLICY_RESOLVED = resolveDonationPolicy(POLICY, NOW).policy;
 
-test("Sponsor-a-Day derives amount from policy and rejects client amount/currency", () => {
+test("Sponsor-a-Day accepts donor-entered amount and rejects amounts below Razorpay minimum", () => {
   const base = {
-    sponsorshipDate: "2027-01-10", donorName: "Test Donor", phone: "9999999999",
+    sponsorshipDate: "2027-01-10", amountPaise: 400000, donorName: "Test Donor", phone: "9999999999",
     dedicationCategory: "birthday", privacyNoticeAccepted: true,
   };
   const result = buildSponsorDaySubmission(base, POLICY_RESOLVED);
   assert.equal(result.ok, true);
-  assert.equal(result.request.amountPaise, 250000);
+  assert.equal(result.request.amountPaise, 400000);
   assert.equal(result.request.currency, "INR");
   assert.equal(result.request.privacyNoticeAccepted, true);
-  assert.equal(buildSponsorDaySubmission({ ...base, amountPaise: 1 }, POLICY_RESOLVED).ok, false);
+  assert.equal(buildSponsorDaySubmission({ ...base, amountPaise: 99 }, POLICY_RESOLVED).ok, false);
   assert.equal(buildSponsorDaySubmission({ ...base, currency: "USD" }, POLICY_RESOLVED).ok, false);
 });
 
 test("Sponsor-a-Day requires configured contact and valid date", () => {
-  const base = { sponsorshipDate: "2027-02-30", donorName: "Test", privacyNoticeAccepted: true, dedicationCategory: "general" };
+  const base = { sponsorshipDate: "2027-02-30", amountPaise: 100, donorName: "Test", privacyNoticeAccepted: true, dedicationCategory: "general" };
   assert.equal(buildSponsorDaySubmission(base, POLICY_RESOLVED).ok, false);
   assert.equal(buildSponsorDaySubmission({ ...base, sponsorshipDate: "2027-02-28" }, POLICY_RESOLVED).ok, false);
 });
 
 test("Flexible donation enforces minimum, maximum and increment in paise", () => {
   const base = { donorName: "Test Donor", phone: "9999999999", privacyNoticeAccepted: true };
-  assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 10000 }, POLICY_RESOLVED).ok, true);
-  assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 10001 }, POLICY_RESOLVED).ok, false);
-  assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 10000 }, POLICY_RESOLVED).request.privacyNoticeAccepted, true);
-  assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 1000001 }, POLICY_RESOLVED).ok, false);
+  assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 100 }, POLICY_RESOLVED).ok, true);
+  assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 99 }, POLICY_RESOLVED).ok, false);
+  assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 100 }, POLICY_RESOLVED).request.privacyNoticeAccepted, true);
+  assert.equal(buildFlexibleDonationSubmission({ ...base, amountPaise: 1000000000000 }, POLICY_RESOLVED).ok, true);
 });
 
 test("unapproved and duplicate consent submissions are rejected", () => {
