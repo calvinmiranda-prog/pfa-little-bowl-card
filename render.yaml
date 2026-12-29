@@ -22,7 +22,5 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
-      - key: PFA_ONLINE_MINIMUM_AMOUNT_PAISE
-        sync: false
       - key: PFA_DONATION_POLICY_JSON
         sync: false
