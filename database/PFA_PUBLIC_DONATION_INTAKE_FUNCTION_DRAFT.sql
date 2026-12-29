@@ -43,7 +43,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $pfa$
 declare
   v_request_id uuid;
   v_request_type text;
@@ -254,7 +254,7 @@ begin
 
   return v_request_id;
 end;
-$;
+$pfa$;
 
 revoke all on function private.pfa_create_public_donation_request(jsonb) from public, anon, authenticated;
 grant usage on schema private to pfa_payment_runtime;
