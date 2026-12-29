@@ -237,6 +237,16 @@ test("environment schema does not require a separate PFA donation minimum", () =
   };
   const valid = environmentSchema.safeParse(base);
   assert.equal(valid.success, true);
+
+  for (const invalidOrigin of [
+    "http://littlebowl.pfa.sunfleurs.com",
+    "https://littlebowl.pfa.sunfleurs.com/donate",
+    "https://littlebowl.pfa.sunfleurs.com?preview=1",
+    "https://user:pass@littlebowl.pfa.sunfleurs.com",
+  ]) {
+    const parsed = environmentSchema.safeParse({ ...base, PUBLIC_SITE_ORIGIN: invalidOrigin });
+    assert.equal(parsed.success, false, invalidOrigin + " must not be accepted as a browser origin");
+  }
 });
 
 const TEST_DONATION_POLICY = {
