@@ -25,7 +25,7 @@ declare
   v_attempt_id uuid;
   v_receipt text;
 begin
-  if p_request_type not in ('sponsor_day','flexible_donation')
+  if p_request_type is null or p_request_type not in ('sponsor_day','flexible_donation')
      or p_request_id is null
      or p_idempotency_key_hash is null
      or pg_catalog.octet_length(p_idempotency_key_hash) <> 32
