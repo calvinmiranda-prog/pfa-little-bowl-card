@@ -141,7 +141,10 @@ begin
     update public.webhook_events
        set processing_status='rejected',
            payload_redacted=payload_redacted ||
-             pg_catalog.jsonb_build_object('incident_type','conflicting_captured_payment_id'),
+             pg_catalog.jsonb_build_object(
+             'incident_type','conflicting_captured_payment_id',
+             'existing_gateway_payment_id',v_payment.gateway_payment_id,
+             'conflicting_gateway_payment_id',p_payment_id),
            processed_at=pg_catalog.now()
      where id=v_event_id;
 
