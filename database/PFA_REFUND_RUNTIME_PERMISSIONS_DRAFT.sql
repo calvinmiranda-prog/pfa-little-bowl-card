@@ -5,7 +5,7 @@ begin;
 
 grant select (
   id, payment_transaction_id, amount_paise, currency, refund_method, status,
-  provider_refund_id, provider_status
+  provider_refund_id, provider_status, requested_at
 )
 on public.payment_refund_requests to pfa_payment_runtime;
 
