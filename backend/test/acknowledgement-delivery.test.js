@@ -83,7 +83,7 @@ test("worker suppresses delivery when latest consent or recipient is unavailable
   });
   assert.equal(delivered, false);
   assert.deepEqual(result.results, [{ outboxId: "outbox-revoked", status: "manual_review" }]);
-  assert.ok(pool.calls.some(call => String(call.sql).includes("consent_or_recipient_unavailable")));
+  assert.ok(pool.calls.some(call => call.params?.includes("consent_or_recipient_unavailable")));
 });
 
 test("delivery failure schedules bounded retry without exposing provider error text", async () => {
