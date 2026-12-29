@@ -90,11 +90,30 @@ export function createRazorpayProvider({ keyId, keySecret, fetchImpl = fetch }) 
       return request("/payments/" + encodeURIComponent(paymentId)
         + "/refunds/" + encodeURIComponent(refundId));
     },
-    getRefunds(paymentId) {
+    async getRefunds(paymentId) {
       if (typeof paymentId !== "string" || !/^pay_[A-Za-z0-9]+$/.test(paymentId)) {
         throw new TypeError("Invalid Razorpay payment ID.");
       }
-      return request("/payments/" + encodeURIComponent(paymentId) + "/refunds");
+      const items = [];
+      const pageSize = 100;
+      const maxPages = 5;
+      for (let page = 0; page < maxPages; page += 1) {
+        const params = new URLSearchParams({
+          count: String(pageSize),
+          skip: String(page * pageSize),
+        });
+        const result = await request("/payments/" + encodeURIComponent(paymentId)
+          + "/refunds?" + params.toString());
+        if (!Array.isArray(result.items) || !Number.isInteger(result.count)
+            || result.count !== result.items.length) {
+          throw new Error("Razorpay returned an unexpected refund collection.");
+        }
+        items.push(...result.items);
+        if (result.items.length < pageSize) {
+          return { items, incomplete: false, count: items.length };
+        }
+      }
+      return { items, incomplete: true, count: items.length };
     },
   });
 }
