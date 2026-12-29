@@ -34,9 +34,46 @@ export async function processRazorpayWebhook({ pool, rawBody, signature, eventId
       await client.query("COMMIT");
       return { status: 200, body: "Duplicate event acknowledged" };
     }
-    const tx = await client.query(
-      "SELECT id, amount_paise, currency, status, gateway_payment_id FROM public.payment_transactions WHERE gateway = 'razorpay' AND gateway_order_id = $1 FOR UPDATE",
+    // Match the provider-order path and the payment-status trigger's lock
+    // order: donation request -> order attempt (when applicable) -> payment
+    // transaction. The trigger updates the parent request after this ledger
+    // row changes, so locking the ledger first can deadlock with order
+    // persistence, which already holds the parent request.
+    const identity = await client.query(
+      `SELECT id, sponsor_day_request_id, flexible_donation_request_id
+         FROM public.payment_transactions
+        WHERE gateway = 'razorpay' AND gateway_order_id = $1`,
       [order.id]
+    );
+    if (identity.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return { status: 503, body: "Order is not linked yet; retry webhook delivery" };
+    }
+    if (identity.rowCount !== 1) {
+      await client.query("ROLLBACK");
+      return { status: 503, body: "Order mapping is ambiguous; manual reconciliation required" };
+    }
+    const request = identity.rows[0];
+    const requestTable = request.sponsor_day_request_id
+      ? "sponsor_day_requests"
+      : request.flexible_donation_request_id
+        ? "flexible_donation_requests" : null;
+    const requestId = request.sponsor_day_request_id ?? request.flexible_donation_request_id;
+    if (!requestTable || !requestId) {
+      await client.query("ROLLBACK");
+      return { status: 503, body: "Order request mapping is invalid; manual reconciliation required" };
+    }
+    const requestLock = await client.query(
+      `SELECT id FROM public.${requestTable} WHERE id = $1 FOR UPDATE`,
+      [requestId]
+    );
+    if (requestLock.rowCount !== 1) {
+      await client.query("ROLLBACK");
+      return { status: 503, body: "Donation request is missing; manual reconciliation required" };
+    }
+    const tx = await client.query(
+      "SELECT id, amount_paise, currency, status, gateway_payment_id FROM public.payment_transactions WHERE id = $1 AND gateway = 'razorpay' AND gateway_order_id = $2 FOR UPDATE",
+      [request.id, order.id]
     );
     if (tx.rowCount === 0) {
       await client.query("ROLLBACK");
