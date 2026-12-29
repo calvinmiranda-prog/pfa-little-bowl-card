@@ -327,6 +327,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
   };
   const { createPublicDonationRequest } = await import("./public-donation-writer.js");
   let requestId;
+  const idempotencyKey = randomUUID();
   const policyDocument = {
     version: "ci-policy-1",
     privacyNoticeVersion: "ci-privacy-1",
@@ -372,6 +373,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
     const created = await createPublicDonationRequest({
       pool: runtimePool,
       requestType: "sponsor_day",
+      idempotencyKey,
       submission: {
         ok: true,
         request: {
@@ -398,9 +400,39 @@ test("public donation writer inserts request, consent and privacy evidence atomi
     });
     assert.equal(created.ok, true);
     requestId = created.requestId;
+
+    const replay = await createPublicDonationRequest({
+      pool: runtimePool,
+      requestType: "sponsor_day",
+      idempotencyKey,
+      submission: {
+        ok: true,
+        request: {
+          sponsorshipDate: "2027-01-10",
+          donorName: "CI Public Intake Donor",
+          phone: "9999999999",
+          dedicationCategory: "birthday",
+          amountPaise: 250000,
+          currency: "INR",
+          privacyNoticeAccepted: true,
+          policyVersion: "ci-policy-1",
+          privacyNoticeVersion: "ci-privacy-1",
+          retentionScheduleId: "ci-retention-1",
+          retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
+        },
+        consentEvents: [{
+          purpose: "receipt", channel: "email", consented: true,
+          wordingVersion: "ci-receipt-v1", policyVersion: "ci-policy-1",
+        }],
+      },
+    });
+    assert.equal(replay.ok, true);
+    assert.equal(replay.requestId, requestId);
+
     await assert.rejects(() => createPublicDonationRequest({
       pool: runtimePool,
       requestType: "sponsor_day",
+      idempotencyKey: randomUUID(),
       submission: {
         ok: true,
         request: {
@@ -437,6 +469,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
     assert.equal(audit.rows[0].after_snapshot.privacy_notice_version, "ci-privacy-1");
   } finally {
     if (requestId) {
+      await pool.query("DELETE FROM private.pfa_public_donation_request_idempotency WHERE request_id = $1", [requestId]).catch(() => {});
       await pool.query("DELETE FROM public.communication_consents WHERE sponsor_day_request_id = $1", [requestId]).catch(() => {});
       await pool.query("DELETE FROM public.admin_audit_log WHERE entity_id = $1", [requestId]).catch(() => {});
       await pool.query("DELETE FROM public.sponsor_day_requests WHERE id = $1", [requestId]).catch(() => {});
