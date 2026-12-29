@@ -22,6 +22,8 @@ on:
       - "database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql"
       - "database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql"
       - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
+      - "database/PFA_RAZORPAY_REFUND_WEBHOOK_FUNCTION_DRAFT.sql"
+      - "backend/test/postgres-refund-webhook-function.sql"
       - "backend/test/postgres-webhook-function-owner-role.sql"
       - "backend/test/postgres-refund-submission-claim.sql"
       - "backend/test/postgres-refund-request.sql"
@@ -170,4 +172,8 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql
       - name: Test captured Razorpay webhook through execute-only API role
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-captured-webhook-function.sql
+      - name: Apply atomic Razorpay refund webhook function
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_REFUND_WEBHOOK_FUNCTION_DRAFT.sql
+      - name: Test Razorpay refund webhook through execute-only API role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-webhook-function.sql
       - run: npm test
