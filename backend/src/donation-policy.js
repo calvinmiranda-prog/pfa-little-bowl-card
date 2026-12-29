@@ -27,7 +27,7 @@ export const donationPolicySchema = z.object({
   retentionScheduleId: nonBlank,
   retentionEffectiveAt: isoTimestamp,
   contactFields: contactFieldRules,
-  consentRules: z.array(consentRule).min(1),
+  consentRules: z.array(consentRule),
   sponsorDay: z.object({
     enabled: z.boolean(),
     amountPaise: positivePaise,
