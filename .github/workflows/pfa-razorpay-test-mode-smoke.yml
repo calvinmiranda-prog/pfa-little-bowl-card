@@ -17,6 +17,9 @@ jobs:
       - name: Install locked backend dependencies
         working-directory: backend
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate smoke script syntax
+        working-directory: backend
+        run: node --check scripts/razorpay-test-mode-smoke.js
       - name: Create and recover a ₹1 Test Mode order
         working-directory: backend
         env:
