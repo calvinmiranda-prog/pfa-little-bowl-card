@@ -41,8 +41,8 @@ begin
      where r.id = p_request_id
      for update;
   else
-    select r.amount_paise, r.currency, r.payment_status
-      into v_amount, v_currency, v_payment_status
+    select r.amount_paise, r.currency
+      into v_amount, v_currency
       from public.flexible_donation_requests r
      where r.id = p_request_id
      for update;
@@ -225,7 +225,9 @@ begin
    where p.id=v_initial.payment_transaction_id for update;
   if not found then return pg_catalog.jsonb_build_object('action','not_found'); end if;
 
-  select * into v_attempt from public.payment_order_attempts a
+  select a.id,a.request_type,a.request_id,a.payment_transaction_id,
+         a.amount_paise,a.currency,a.provider_receipt,a.provider_order_id,a.state
+    into v_attempt from public.payment_order_attempts a
    where a.id=p_attempt_id for update;
   if not found then return pg_catalog.jsonb_build_object('action','not_found'); end if;
   if v_attempt.state='reconciliation_required' then
