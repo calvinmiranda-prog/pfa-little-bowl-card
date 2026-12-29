@@ -280,7 +280,7 @@ test("public donation intake is disabled without an active approved policy", asy
       headers: { Origin: ORIGIN, "Content-Type": "application/json" },
       body: JSON.stringify({
         requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
-        donorName: "Test", dedicationCategory: "general", privacyNoticeAccepted: true,
+        donorName: "Test", dedicationCategory: "general", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
       }),
     });
     assert.equal(response.status, 503);
@@ -304,7 +304,7 @@ test("public donation intake accepts donor-entered sponsor amount and returns no
       body: JSON.stringify({
         requestType: "sponsor_day", sponsorshipDate: "2027-01-10", amountPaise: 37500,
         donorName: "Test Donor", phone: "9999999999",
-        dedicationCategory: "birthday", privacyNoticeAccepted: true,
+        dedicationCategory: "birthday", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
       }),
     });
     assert.equal(response.status, 201);
@@ -334,7 +334,7 @@ test("public donation intake requires a UUID idempotency key", async () => {
       headers: { Origin: ORIGIN, "Content-Type": "application/json" },
       body: JSON.stringify({
         requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
-        donorName: "Test Donor", dedicationCategory: "birthday", privacyNoticeAccepted: true,
+        donorName: "Test Donor", dedicationCategory: "birthday", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
       }),
     });
     assert.equal(response.status, 400);
@@ -355,7 +355,7 @@ test("public donation intake rejects below-gateway-minimum amount and unsupporte
       body: JSON.stringify({
         requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
         donorName: "Test Donor", dedicationCategory: "birthday",
-        privacyNoticeAccepted: true, amountPaise: 1, currency: "USD",
+        privacyNoticeAccepted: true, refundCapability: "A".repeat(43), amountPaise: 1, currency: "USD",
       }),
     });
     assert.equal(response.status, 400);
