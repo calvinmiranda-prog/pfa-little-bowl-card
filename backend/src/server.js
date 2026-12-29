@@ -137,6 +137,12 @@ export function createApp({
     }).passthrough().safeParse(req.body);
     if (!envelope.success) return res.status(400).json({ error: "Invalid donation request." });
 
+    const idempotencyKey = req.get("idempotency-key");
+    if (typeof idempotencyKey !== "string"
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      return res.status(400).json({ error: "A valid donation request idempotency key is required." });
+    }
+
     const { requestType, ...submissionInput } = envelope.data;
     const activePolicy = resolveDonationPolicy(donationPolicyRaw, new Date());
     if (!activePolicy.enabled) {
@@ -155,7 +161,7 @@ export function createApp({
     }
 
     try {
-      const created = await donationRequestWriter({ pool, requestType, submission });
+      const created = await donationRequestWriter({ pool, requestType, submission, idempotencyKey });
       if (!created?.ok || !created.requestId) {
         return res.status(500).json({ error: "Donation request could not be created." });
       }
