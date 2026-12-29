@@ -65,7 +65,7 @@ END
 $$;
 
 -- Changed idempotency key cannot create a second request for the same payment.
-DO $
+DO $$
 BEGIN
   BEGIN
     PERFORM * FROM private.pfa_request_full_refund(
@@ -88,7 +88,7 @@ VALUES
   ('sponsor_day', '22222222-2222-4222-8222-222222222222', repeat('c',64));
 
 SET ROLE pfa_payment_runtime;
-DO $
+DO $$
 BEGIN
   IF has_function_privilege(current_user,
        'private.pfa_request_full_refund(uuid,text)', 'EXECUTE') THEN
@@ -99,7 +99,7 @@ BEGIN
     RAISE EXCEPTION 'Runtime role must execute the donor-capability refund entry point';
   END IF;
 END
-$;
+$$;
 SELECT * FROM private.pfa_request_full_refund_by_capability(
   repeat('c',64), repeat('a',64)
 ) \gset public_refund_
