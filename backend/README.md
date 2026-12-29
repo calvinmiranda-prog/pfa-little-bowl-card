@@ -110,6 +110,12 @@ Use separate non-superuser, non-owner, non-BYPASSRLS login roles for the public 
 Next engineering order: narrow checkout verification; complete refund submission function; complete refund reconciliation read/result functions; complete acknowledgement claim/consent/finalisation functions; then test all three exact login roles in disposable PostgreSQL with both positive workflows and direct-table denial assertions. This audit is documentation only. No live Supabase, Render, Razorpay or public-site changes were made.
 
 
+### Refund submission database boundary update
+
+The submission worker now uses only `private.pfa_claim_refund_submission()` and `private.pfa_record_refund_submission_outcome(...)`. The candidate permission draft creates a dedicated NOLOGIN refund-worker API role and a separate NOLOGIN SECURITY DEFINER function owner. The worker API receives EXECUTE on those two functions and no direct payment, donation-request or refund-ledger table privileges. The claim function now projects only the required non-PII columns. The outcome function locks the parent request, payment and refund in that order, validates the processing claim and provider response, and appends a redacted event atomically. A provider API response can move a refund to pending/manual review but cannot mark the payment refunded; signed webhook/reconciliation evidence remains authoritative.
+
+These are disposable-CI/review drafts only. The dedicated worker LOGIN principal, role membership, schema compatibility and complete PostgreSQL tests must be reviewed before any staging use. No production SQL has been applied and the worker remains undeployed.
+
 ### Checkout verification database boundary update
 
 The browser checkout verification route now calls the allowlisted adapter `src/database/checkout-verification-api.js` rather than selecting `public.payment_transactions` directly. Its database function returns only the stored Razorpay order ID, amount in paise, currency and payment state. It does not update payment status; the signed captured-payment webhook remains authoritative. The candidate function is in `database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql`, owned by the restricted NOLOGIN webhook function owner and executable by the isolated test API role only. Disposable PostgreSQL assertions check the function-only call path and deny direct payment-table SELECT to that API role. Node adapter tests cover valid, missing and malformed results. CI is running; this change is not yet marked passed.
