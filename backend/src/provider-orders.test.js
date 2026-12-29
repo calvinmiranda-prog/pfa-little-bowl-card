@@ -29,6 +29,9 @@ function fakePool({ currentState = "creating" } = {}) {
   const client = {
     async query(sql, params = []) {
       log.push({ sql, params });
+      if (sql.includes("SELECT request_type, request_id")) {
+        return { rowCount: 1, rows: [{ request_type: attempt.request_type, request_id: attempt.request_id }] };
+      }
       if (sql.includes("SELECT id, state, provider_order_id")) {
         return { rowCount: 1, rows: [{
           id: attempt.id, state: currentState, provider_order_id: null,
