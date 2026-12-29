@@ -20,6 +20,7 @@ grant select (
   id, sponsor_day_request_id, flexible_donation_request_id, gateway,
   gateway_payment_id, amount_paise, currency, status
 ) on public.payment_transactions to pfa_refund_worker_function_owner;
+grant update (id) on public.payment_transactions to pfa_refund_worker_function_owner;
 grant select (
   id, payment_transaction_id, amount_paise, currency, refund_method, status,
   provider_refund_id, provider_idempotency_key, requested_at
@@ -44,6 +45,9 @@ create policy pfa_refund_worker_owner_flexible_lock on public.flexible_donation_
 drop policy if exists pfa_refund_worker_owner_payment_select on public.payment_transactions;
 create policy pfa_refund_worker_owner_payment_select on public.payment_transactions
   for select to pfa_refund_worker_function_owner using (true);
+drop policy if exists pfa_refund_worker_owner_payment_lock on public.payment_transactions;
+create policy pfa_refund_worker_owner_payment_lock on public.payment_transactions
+  for update to pfa_refund_worker_function_owner using (true) with check (true);
 drop policy if exists pfa_refund_worker_owner_refund_select on public.payment_refund_requests;
 create policy pfa_refund_worker_owner_refund_select on public.payment_refund_requests
   for select to pfa_refund_worker_function_owner using (true);
