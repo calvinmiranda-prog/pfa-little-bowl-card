@@ -22,7 +22,7 @@ This directory contains an isolated payment-backend draft on `razorpay-backend-p
 
 ## Acknowledgement delivery
 
-A database draft issues an acknowledgement number when a payment becomes verified and queues an outbox item only when the relevant receipt consent and contact channel are present. The worker core claims rows safely, rechecks consent and recipient, uses a stable provider idempotency key, retries with backoff, and moves exhausted or expired claims to manual review.
+A database draft issues an acknowledgement number when a payment becomes verified and queues an outbox item only when the relevant receipt consent and contact channel are present. The worker core claims rows safely, rechecks the latest consent and recipient immediately before sending, uses a stable provider idempotency key, retries with backoff, and moves exhausted or expired claims to manual review. Each claim has a fresh database-generated fencing token, so a stale worker cannot finalise a newer claim.
 
 **Delivery is not operational.** There is no configured email/WhatsApp provider adapter, provider credential, deployed worker process, schedule, production worker role, or evidence of a delivered donor message. Do not tell donors that electronic acknowledgements are being sent until the provider and worker have been configured and tested.
 
@@ -33,7 +33,7 @@ A database draft issues an acknowledgement number when a payment becomes verifie
 3. Run `npm test`.
 4. Set the required environment variables privately before running `npm start`.
 
-The genuine npm v3 lockfile is committed at `backend/package-lock.json`. GitHub Actions and the unapproved Render Blueprint both use the same locked-install command. CI run #537 passed the locked install and full disposable-PostgreSQL test suite. This establishes reproducible dependency installation for the draft; it does not establish a live Render deployment or production readiness.
+The genuine npm v3 lockfile is committed at `backend/package-lock.json`. GitHub Actions and the unapproved Render Blueprint both use the same locked-install command. CI run #537 passed the locked install and full disposable-PostgreSQL test suite. The later worker-hardening changes also passed CI run #548, including all 101 Node tests. This establishes reproducible dependency installation and validates the current draft against disposable PostgreSQL; it does not establish a live Render deployment or production readiness.
 
 ## Security and database role
 
@@ -42,10 +42,10 @@ The Node PostgreSQL pool requires TLS certificate verification (`rejectUnauthori
 ## Remaining release gates
 
 1. PFA approval of the final privacy notice, communication/receipt consent wording, retention schedule, refund policy and operating authority.
-2. Generate and verify a genuine npm lockfile; then change CI and Render to deterministic installation.
+2. The genuine npm lockfile is committed, and both CI and the unapproved Render Blueprint use deterministic `npm ci` installation. Keep the lockfile and install commands in sync when dependencies change.
 3. Review all SQL against the final approved PFA schema and provision the dedicated staging login/role safely.
 4. Run live staging checks with fictional data: Razorpay Test Mode create/lookup, timeout and retry, signed webhook delivery/replay, reconciliation and failure injection.
-5. Select and approve an acknowledgement delivery provider; implement and deploy its adapter/worker with secret management, idempotency and delivery evidence.
+5. Select and approve an acknowledgement delivery provider; implement and deploy its adapter/worker with secret management, provider-side idempotency, delivery evidence and the tested send-time consent/claim-fencing safeguards.
 6. Complete donor-safe receipt/status retrieval, refund processing/reconciliation and operational monitoring before any public payment activation.
 7. Review the donor-facing form and complete browser end-to-end checks against the deployed private staging backend.
 
