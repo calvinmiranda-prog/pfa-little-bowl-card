@@ -17,6 +17,10 @@ test("sponsor-day request requires a donor-entered amount", () => {
   assert.equal(parsed.success, true);
   assert.equal(sponsorDayRequestSchema.safeParse({
     sponsorshipDate: "2027-01-15", donorName: "A Donor",
+    dedicationCategory: "birthday",
+  }).success, false);
+  assert.equal(sponsorDayRequestSchema.safeParse({
+    sponsorshipDate: "2027-01-15", donorName: "A Donor",
     dedicationCategory: "birthday", amountPaise: 99,
   }).success, false);
 });
@@ -26,6 +30,7 @@ test("sponsor-day date must be a real ISO calendar date", () => {
     sponsorshipDate: "2027-02-30",
     donorName: "A Donor",
     dedicationCategory: "general",
+    amountPaise: 100,
   }).success, false);
 });
 
