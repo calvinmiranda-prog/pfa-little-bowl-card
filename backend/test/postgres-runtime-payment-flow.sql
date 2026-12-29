@@ -84,7 +84,7 @@ UPDATE public.webhook_events
        processed_at = now()
  WHERE provider = 'razorpay' AND provider_event_id = 'evt_ci_conflict_001';
 
-DO $
+DO $$
 BEGIN
   IF (SELECT payload_redacted->>'incident_type'
         FROM public.webhook_events
@@ -93,7 +93,7 @@ BEGIN
     RAISE EXCEPTION 'Runtime could not read/write the required redacted incident payload';
   END IF;
 END
-$;
+$$;
 
 INSERT INTO public.payment_reconciliation_incidents
   (provider, provider_event_id, payment_transaction_id, gateway_order_id,
@@ -105,7 +105,7 @@ VALUES
    'conflicting_captured_payment_id');
 
 -- Runtime role must not be able to read donor PII or change the amount.
-DO $
+DO $$
 BEGIN
   BEGIN
     PERFORM donor_name FROM public.sponsor_day_requests
