@@ -17,7 +17,7 @@ test("writer passes validated request, privacy evidence and consents to atomic D
       request: {
         sponsorshipDate: "2027-01-10", donorName: "Test Donor",
         dedicationCategory: "birthday", amountPaise: 250000, currency: "INR",
-        privacyNoticeAccepted: true, refundCapability: "A".repeat(43), policyVersion: "policy-1",
+        privacyNoticeAccepted: true, policyVersion: "policy-1",
         privacyNoticeVersion: "privacy-1",
         retentionScheduleId: "retention-1", retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
       },
@@ -31,7 +31,7 @@ test("writer passes validated request, privacy evidence and consents to atomic D
   assert.equal(payload.amountPaise, 250000);
   assert.equal(payload.privacyNoticeAccepted, true);
   assert.equal(payload.refundCapabilityHash, createHash("sha256").update(Buffer.alloc(32)).digest("hex"));
-  assert.equal(JSON.stringify(payload).includes("refundCapability"), false);
+  assert.equal(JSON.stringify(payload).includes("A".repeat(43)), false);
   assert.equal(payload.consentEvents[0].wordingVersion, "receipt-v1");
 });
 
@@ -51,7 +51,7 @@ test("writer rejects missing or malformed idempotency keys before database acces
   const pool = { async query() { calls++; return { rowCount: 1, rows: [{ request_id: "x" }] }; } };
   const result = await createPublicDonationRequest({
     pool, requestType: "sponsor_day",
-    submission: { ok: true, request: { amountPaise: 250000, currency: "INR", privacyNoticeAccepted: true, refundCapability: "A".repeat(43), policyVersion: "p", privacyNoticeVersion: "v", retentionScheduleId: "r", retentionEffectiveAt: "2026-12-28T00:00:00.000Z" } },
+    submission: { ok: true, refundCapability: "A".repeat(43), request: { amountPaise: 250000, currency: "INR", privacyNoticeAccepted: true, refundCapability: "A".repeat(43), policyVersion: "p", privacyNoticeVersion: "v", retentionScheduleId: "r", retentionEffectiveAt: "2026-12-28T00:00:00.000Z" } },
   });
   assert.equal(result.ok, false);
   assert.equal(result.reason, "invalid_idempotency_key");
