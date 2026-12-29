@@ -22,7 +22,7 @@ test("refund webhook adapter invokes only the fixed atomic database function", a
     } },
   });
   assert.deepEqual(await api.processRefundEvent(input), { action: "processed" });
-  assert.match(captured.sql, /^SELECT private\\.pfa_process_razorpay_refund_event/);
+  assert.match(captured.sql, /^SELECT private\.pfa_process_razorpay_refund_event/);
   assert.deepEqual(captured.params, [
     input.eventId, input.eventType, input.refundId, input.paymentId,
     input.amountPaise, input.currency, input.providerStatus, input.failureCode,
