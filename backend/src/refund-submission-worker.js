@@ -64,7 +64,7 @@ export function createRefundSubmissionWorker({ pool, provider }) {
         throw new Error("Refund request changed during provider submission.");
       }
 
-      const nextStatus = outcome.kind === "provider_response"
+      const safeFailureCode = typeof outcome.failureCode === "string"\n        && /^[A-Za-z0-9_.-]{1,64}$/.test(outcome.failureCode)\n        ? outcome.failureCode : null;\n      const nextStatus = outcome.kind === "provider_response"
         && outcome.providerStatus !== "failed"
         ? "provider_pending" : "manual_review";
       const eventType = outcome.kind === "provider_response"
@@ -79,7 +79,7 @@ export function createRefundSubmissionWorker({ pool, provider }) {
                 updated_at = now()
           WHERE id = $1`,
         [claim.refund_request_id, nextStatus, outcome.refundId ?? null,
-          outcome.providerStatus ?? "unknown", outcome.failureCode ?? null],
+          outcome.providerStatus ?? "unknown", safeFailureCode],
       );
       await client.query(
         `INSERT INTO public.payment_refund_events
@@ -91,7 +91,7 @@ export function createRefundSubmissionWorker({ pool, provider }) {
           JSON.stringify({
             provider_status: outcome.providerStatus ?? "unknown",
             provider_refund_id: outcome.refundId ?? null,
-            failure_code: outcome.failureCode ?? null,
+            failure_code: safeFailureCode,
           })],
       );
       await client.query("COMMIT");
