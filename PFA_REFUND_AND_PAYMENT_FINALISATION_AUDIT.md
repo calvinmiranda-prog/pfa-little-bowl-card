@@ -17,7 +17,20 @@ Implementation consequences:
 
 This instruction does not itself establish the gateway's operational timing, refund fees, partial-refund rules, or an automatic refund mechanism for offline payments. Do not invent those details. The implementation should default to a full refund of the remaining captured balance for a donor's ordinary refund request unless PFA clarifies otherwise; do not expose partial-refund choices to donors or staff until that policy is explicit.
 
-The two other answers in PFA's response were simply “Yes”. The exact wording of those two questions is not available in the retrieved correspondence, so this review does not assign those approvals to specific privacy, consent, or retention clauses. Do not infer their meaning from this note.
+## PFA privacy and communications approvals — exact wording confirmed
+
+The project lead has now supplied the exact three questions sent to PFA and confirmed that the first two answers were “Yes”:
+
+1. **Donor privacy:** donor personal information may be collected and used only for processing donations, maintaining donation records and necessary administrative purposes, and must not be used for unsolicited marketing.
+2. **Donor communications:** WhatsApp, SMS and email communications are entirely optional. Obtain the donor's explicit consent separately wherever applicable.
+3. **Refunds:** anyone requesting a refund must be repaid without being asked for a reason.
+
+Implementation consequences:
+- Donation must remain possible when the donor declines all optional WhatsApp, SMS and email communications.
+- Record consent separately by channel and purpose; no bundled or preselected marketing consent. A withdrawn consent must prevent future non-essential messages.
+- The privacy notice must state the approved purposes and no-unsolicited-marketing rule clearly.
+- These answers do not specify a retention duration, statutory recordkeeping period, lawful disclosure requirements, or a complete privacy notice. Do not invent a retention schedule; finalise it separately before enabling intake.
+- Necessary transactional messages (for example, a payment receipt) must be distinguished from optional promotional or follow-up communications, and the exact legal/operational basis for each channel must be documented.
 
 ## 1. Current implementation gap
 
@@ -97,6 +110,6 @@ Then run Razorpay Test Mode cases with fictional data, including timeout-after-a
 
 ## 7. Release decision
 
-The PFA instruction removes the policy blocker that previously prevented designing donor-requested refunds. It does not mean refund code exists or that the payment system is ready. Refund implementation, provider validation, offline/manual handling, and the exact approved privacy/consent/retention terms remain release gates.
+The PFA instruction removes the policy blocker that previously prevented designing donor-requested refunds. It does not mean refund code exists or that the payment system is ready. Refund implementation, provider validation, offline/manual handling, and the exact retention schedule plus final donor-facing privacy/consent wording remain release gates. The approved privacy-purpose restriction and optional channel-specific communications consent must be reflected in the active policy snapshot and verified by tests.
 
 This branch remains preparation-only. No refund has been initiated; no production migration, Render deployment, public checkout activation, PR merge, or SBI UPI change has been performed.
