@@ -1,119 +1,83 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { claimOrderAttempt } from "./order-attempts.js";
+import { createOrderClaimDatabaseApi } from "./database/order-claim-api.js";
 
-function fakePool(responses) {
-  const calls = [];
-  const client = {
-    async query(sql, params = []) {
-      calls.push({ sql, params });
-      const match = responses.find((entry) => entry.when(sql));
-      if (match) return structuredClone(match.result);
-      return { rowCount: 0, rows: [] };
-    },
-    release() { calls.push({ sql: "RELEASE" }); },
-  };
-  return { pool: { async connect() { return client; } }, calls };
-}
-
-const validKey = "K".repeat(43);
 const requestId = "11111111-1111-4111-8111-111111111111";
+const key = "K".repeat(43);
 
-test("invalid idempotency key is rejected before opening a database connection", async () => {
-  let connected = false;
+test("invalid key and policy are rejected before database adapter invocation", async () => {
+  let calls = 0;
+  const databaseApi = { async claimRazorpayOrderAttempt() { calls += 1; return {}; } };
+  assert.deepEqual(await claimOrderAttempt({
+    databaseApi, requestType: "sponsor_day", requestId, idempotencyKey: "bad",
+  }), { action: "invalid_idempotency_key" });
+  assert.deepEqual(await claimOrderAttempt({
+    databaseApi, requestType: "sponsor_day", requestId, idempotencyKey: key,
+    minimumOnlineAmountPaise: 99,
+  }), { action: "payment_policy_not_configured" });
+  assert.equal(calls, 0);
+});
+
+test("claim delegates one hashed idempotency key and server minimum to database function", async () => {
+  let captured;
+  const expected = {
+    action: "claimed", attemptId: "attempt-1", requestType: "sponsor_day",
+    requestId, paymentTransactionId: "22222222-2222-4222-8222-222222222222",
+    receipt: "pfa_receipt", amountPaise: 250000, currency: "INR", state: "creating",
+  };
+  const databaseApi = {
+    async claimRazorpayOrderAttempt(args) { captured = args; return expected; },
+  };
   const result = await claimOrderAttempt({
-    pool: { async connect() { connected = true; throw new Error("must not connect"); } },
-    requestType: "sponsor_day",
-    requestId,
-    idempotencyKey: "bad",
+    databaseApi, requestType: "sponsor_day", requestId, idempotencyKey: key,
+    minimumOnlineAmountPaise: 100,
   });
-  assert.deepEqual(result, { action: "invalid_idempotency_key" });
-  assert.equal(connected, false);
+  assert.deepEqual(result, expected);
+  assert.equal(captured.requestType, "sponsor_day");
+  assert.equal(captured.requestId, requestId);
+  assert.deepEqual(captured.idempotencyKeyHash, createHash("sha256").update(key).digest());
+  assert.equal(captured.minimumOnlineAmountPaise, 100);
 });
 
-test("claim locks the request, creates ledger and attempt, then commits", async () => {
-  const { pool, calls } = fakePool([
-    { when: (sql) => sql.includes("FROM public.sponsor_day_requests"), result: {
-      rowCount: 1, rows: [{ id: requestId, amount_paise: "250000", currency: "INR" }],
+test("database adapter calls only the named atomic order-claim function", async () => {
+  let captured;
+  const api = createOrderClaimDatabaseApi({
+    pool: { async query(sql, params) {
+      captured = { sql, params };
+      return { rowCount: 1, rows: [{ result: { action: "not_found" } }] };
     } },
-    { when: (sql) => sql.includes("FROM public.payment_order_attempts") && sql.includes("idempotency_key_hash"), result: { rowCount: 0, rows: [] } },
-    { when: (sql) => sql.includes("FROM public.payment_order_attempts") && sql.includes("state IN"), result: { rowCount: 0, rows: [] } },
-    { when: (sql) => sql.includes("INSERT INTO public.payment_transactions"), result: { rowCount: 1, rows: [{ id: "22222222-2222-4222-8222-222222222222" }] } },
-    { when: (sql) => sql.includes("INSERT INTO public.payment_order_attempts"), result: { rowCount: 1, rows: [{ id: "attempt-1", provider_receipt: "pfa_testreceipt", state: "creating" }] } },
-  ]);
-
-  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey, minimumOnlineAmountPaise: 10000 });
-  assert.equal(result.action, "claimed");
-  assert.equal(result.attemptId, "attempt-1");
-  assert.equal(result.paymentTransactionId, "22222222-2222-4222-8222-222222222222");
-  assert.equal(result.receipt, "pfa_testreceipt");
-  assert.ok(calls.some((call) => call.sql === "BEGIN"));
-  assert.ok(calls.some((call) => call.sql === "COMMIT"));
-  assert.equal(calls.at(-1).sql, "RELEASE");
-  assert.ok(calls.find((call) => call.sql.includes("idempotency_key_hash")).params[0] instanceof Buffer);
-});
-
-test("same idempotency key for a different request is committed as a conflict without inserting", async () => {
-  const { pool, calls } = fakePool([
-    { when: (sql) => sql.includes("FROM public.sponsor_day_requests"), result: {
-      rowCount: 1, rows: [{ id: requestId, amount_paise: "250000", currency: "INR" }],
-    } },
-    { when: (sql) => sql.includes("idempotency_key_hash"), result: { rowCount: 1, rows: [{
-      id: "attempt-existing", request_type: "sponsor_day", request_id: "33333333-3333-4333-8333-333333333333",
-      amount_paise: "250000", currency: "INR", state: "created", provider_order_id: "order_existing",
-      payment_transaction_id: "44444444-4444-4444-8444-444444444444",
-    }] } },
-    { when: (sql) => sql.includes("state IN"), result: { rowCount: 0, rows: [] } },
-  ]);
-  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey, minimumOnlineAmountPaise: 10000 });
-  assert.equal(result.action, "conflict");
-  assert.equal(result.reason, "idempotency_key_reused_for_different_request");
-  assert.equal(calls.some((call) => call.sql.includes("INSERT INTO public.payment_transactions")), false);
-  assert.ok(calls.some((call) => call.sql === "COMMIT"));
-});
-
-test("missing donation request rolls back without creating an attempt", async () => {
-  const { pool, calls } = fakePool([
-    { when: (sql) => sql.includes("FROM public.sponsor_day_requests"), result: { rowCount: 0, rows: [] } },
-  ]);
-  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey, minimumOnlineAmountPaise: 10000 });
+  });
+  const hash = Buffer.alloc(32, 7);
+  const result = await api.claimRazorpayOrderAttempt({
+    requestType: "flexible_donation", requestId,
+    idempotencyKeyHash: hash, minimumOnlineAmountPaise: 100,
+  });
   assert.deepEqual(result, { action: "not_found" });
-  assert.ok(calls.some((call) => call.sql === "ROLLBACK"));
-  assert.equal(calls.some((call) => call.sql.includes("INSERT INTO")), false);
+  assert.match(captured.sql, /^SELECT private\.pfa_claim_razorpay_order_attempt/);
+  assert.deepEqual(captured.params, ["flexible_donation", requestId, hash, 100]);
 });
 
-test("gateway minimum defaults to one rupee without a PFA amount cap", async () => {
-  const { pool, calls } = fakePool([
-    { when: (sql) => sql.includes("FROM public.sponsor_day_requests"), result: {
-      rowCount: 1, rows: [{ id: requestId, amount_paise: "99", currency: "INR" }],
-    } },
-  ]);
-  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey });
-  assert.deepEqual(result, { action: "ineligible_amount" });
-  assert.ok(calls.some((call) => call.sql === "ROLLBACK"));
-});
-
-test("configured online minimum is applied from server policy", async () => {
-  let connected = false;
-  const calls = [];
-  const pool = { async connect() {
-    connected = true;
-    return {
-      async query(sql) {
-        calls.push(sql);
-        if (sql.includes("FROM public.sponsor_day_requests")) {
-          return { rowCount: 1, rows: [{ id: requestId, amount_paise: "250000", currency: "INR" }] };
-        }
-        return { rowCount: 0, rows: [] };
-      },
-      release() {},
-    };
-  } };
-  const result = await claimOrderAttempt({
-    pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey,
-    minimumOnlineAmountPaise: 500000,
+test("malformed adapter arguments are rejected before SQL", async () => {
+  let calls = 0;
+  const api = createOrderClaimDatabaseApi({
+    pool: { async query() { calls += 1; return { rowCount: 0, rows: [] }; } },
   });
-  assert.deepEqual(result, { action: "ineligible_amount" });
-  assert.equal(connected, true);
-  assert.ok(calls.includes("ROLLBACK"));
+  await assert.rejects(api.claimRazorpayOrderAttempt({
+    requestType: "unknown", requestId,
+    idempotencyKeyHash: Buffer.alloc(32), minimumOnlineAmountPaise: 100,
+  }), /invalid order-claim arguments/i);
+  assert.equal(calls, 0);
+});
+
+test("unknown database actions and incomplete claimed results fail closed", async () => {
+  const unknown = { async claimRazorpayOrderAttempt() { return { action: "execute_arbitrary_sql" }; } };
+  await assert.rejects(claimOrderAttempt({
+    databaseApi: unknown, requestType: "sponsor_day", requestId, idempotencyKey: key,
+  }), /unsupported action/i);
+  const incomplete = { async claimRazorpayOrderAttempt() { return { action: "claimed", attemptId: "x" }; } };
+  await assert.rejects(claimOrderAttempt({
+    databaseApi: incomplete, requestType: "sponsor_day", requestId, idempotencyKey: key,
+  }), /omitted required result fields/i);
 });
