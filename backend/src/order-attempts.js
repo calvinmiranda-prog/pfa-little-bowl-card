@@ -30,7 +30,7 @@ export async function claimOrderAttempt({
   if (!Number.isSafeInteger(minimumOnlineAmountPaise) || minimumOnlineAmountPaise < 100) {
     return { action: "payment_policy_not_configured" };
   }
-  if (!databaseApi && (!pool || typeof pool.query !== "function")) {
+  if (!databaseApi && (!pool || (typeof pool.query !== "function" && typeof pool.connect !== "function"))) {
     throw new TypeError("A database pool or order-claim database API is required.");
   }
 
