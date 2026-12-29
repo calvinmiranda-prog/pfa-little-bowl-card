@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { processRazorpayWebhook } from "../src/webhook-processor.js";
 
-const paymentId = "pay_test_123";
+const paymentId = "pay_test123";
 const transactionId = "11111111-1111-4111-8111-111111111111";
 const requestId = "22222222-2222-4222-8222-222222222222";
 const refundRequestId = "33333333-3333-4333-8333-333333333333";
@@ -35,7 +35,7 @@ function fixture(providerStatus, existingStatus = "requested", duplicate = false
   const event = {
     event: providerStatus === "processed" ? "refund.processed" : providerStatus === "failed" ? "refund.failed" : "refund.created",
     payload: { refund: { entity: {
-      id: "rfnd_test_123", payment_id: paymentId, amount: 12500,
+      id: "rfnd_test123", payment_id: paymentId, amount: 12500,
       currency: "INR", status: providerStatus,
     } } },
   };
