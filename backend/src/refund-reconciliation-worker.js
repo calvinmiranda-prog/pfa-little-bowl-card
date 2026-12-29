@@ -149,7 +149,16 @@ export function createRefundReconciliationWorker({ pool, provider }) {
       } else {
         const collection = await provider.getRefunds(candidate.gateway_payment_id);
         const items = Array.isArray(collection?.items) ? collection.items : null;
-        if (!items) throw new Error("Razorpay refund collection response is invalid.");
+        if (!items || typeof collection.incomplete !== "boolean") {
+          throw new Error("Razorpay refund collection response is invalid.");
+        }
+        if (collection.incomplete) {
+          results.push({
+            refundRequestId: candidate.id,
+            status: "provider_collection_incomplete_manual_review",
+          });
+          continue;
+        }
         const receipt = "pfa_" + candidate.id.replaceAll("-", "");
         matches = items.filter(item => item?.receipt === receipt);
       }
