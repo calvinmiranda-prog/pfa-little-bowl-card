@@ -82,16 +82,15 @@ test("missing donation request rolls back without creating an attempt", async ()
   assert.equal(calls.some((call) => call.sql.includes("INSERT INTO")), false);
 });
 
-test("checkout fails closed when PFA has not configured an online minimum", async () => {
-  let connected = false;
-  const result = await claimOrderAttempt({
-    pool: { async connect() { connected = true; throw new Error("must not connect"); } },
-    requestType: "sponsor_day",
-    requestId,
-    idempotencyKey: validKey,
-  });
-  assert.deepEqual(result, { action: "payment_policy_not_configured" });
-  assert.equal(connected, false);
+test("gateway minimum defaults to one rupee without a PFA amount cap", async () => {
+  const { pool, calls } = fakePool([
+    { when: (sql) => sql.includes("FROM public.sponsor_day_requests"), result: {
+      rowCount: 1, rows: [{ id: requestId, amount_paise: "99", currency: "INR" }],
+    } },
+  ]);
+  const result = await claimOrderAttempt({ pool, requestType: "sponsor_day", requestId, idempotencyKey: validKey });
+  assert.deepEqual(result, { action: "ineligible_amount" });
+  assert.ok(calls.some((call) => call.sql === "ROLLBACK"));
 });
 
 test("configured online minimum is applied from server policy", async () => {
