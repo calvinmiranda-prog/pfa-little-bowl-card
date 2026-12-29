@@ -50,10 +50,19 @@ Status: implemented in the isolated backend branch and validated by disposable P
 No migration execution, database role/grant/policy changes, Razorpay credentials, staging payment, production deployment, public DNS change, PR merge, or live payment activation.
 
 
+## Public donation-request idempotency addition
+
+- `POST /api/donations/requests` now requires a UUID `Idempotency-Key` and passes it to the narrow database writer function.
+- The SQL draft stores the key, request type, SHA-256 digest of the request payload and resulting request UUID. A transaction-scoped advisory lock serializes concurrent retries. Identical retries return the original UUID; reuse with different details raises a conflict.
+- The browser retains the key through uncertain network outcomes and rotates it when the form changes or the request is confirmed.
+- The disposable PostgreSQL integration test now races two independent sessions using the same key and asserts both receive the same request UUID.
+- CI run #396 passed on commit `adf657558c37fe7519359769367f393dc450800c` (91 tests, 0 failures). A further concurrent-intake test is now being validated in CI.
+
 ## Explicit release blockers
 
-- Public donation-request creation and opaque public status-reference endpoints are not implemented. They depend on PFA-approved donor fields, privacy notice, consent, retention and amount/date rules.
-- Sponsor-a-Day price, flexible-donation minimum/maximum/increment, and date capacity rules remain unset. The helper validators fail closed but are not yet connected to a public request-creation route.
+- The public request route and policy endpoint are implemented in the isolated branch, but remain disabled unless a complete approved PFA policy is configured. No public status-reference lookup endpoint exists yet.
+- Sponsor-a-Day price, flexible-donation minimum/maximum/increment, date capacity rules, donor/contact requirements, privacy notice, consent and retention must be approved by PFA.
+
 - No PFA production migration, database login, Render deployment, Razorpay credentials, Test Mode transaction, webhook configuration, DNS/site change, PR merge or live checkout activation has occurred.
 
 
