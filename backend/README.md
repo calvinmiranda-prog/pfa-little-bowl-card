@@ -88,3 +88,6 @@ Never use live Razorpay credentials for this workflow and never paste credential
 The smoke test creates a ₹1 (100 paise) Test Mode order, then deliberately recovers it through the provider receipt lookup and verifies the order ID, amount, currency and test-only notes. It does not capture a payment, initiate a refund, connect to Supabase, or touch the public PFA site. The created test order remains visible in the Razorpay Test Mode dashboard.
 
 This proves provider order creation and receipt recovery only. It does not replace browser Checkout, captured-payment, webhook, refund or production database acceptance tests.
+
+### Refund webhook row mapping correction
+The refund webhook SQL function uses an untyped PL/pgSQL `record` for the refund lookup because the SELECT intentionally projects a subset of columns. Assigning that projection to the table's `%ROWTYPE` would map fields positionally and can coerce `currency` into an unrelated numeric column. Disposable PostgreSQL CI must validate this function before staging.
