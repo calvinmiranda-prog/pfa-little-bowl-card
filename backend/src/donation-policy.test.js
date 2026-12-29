@@ -61,7 +61,13 @@ test("obsolete fixed amount bounds are rejected by strict policy schema", () => 
   assert.equal(resolveDonationPolicy(invalid, NOW).reason, "policy_invalid");
 });
 
-test("SMS is accepted as an optional consent channel", () => {\n  const result = resolveDonationPolicy({ ...VALID_POLICY, consentRules: [{ purpose: "transactional_update", channel: "sms", wordingVersion: "sms-v1", wording: "SMS is optional.", required: false }] }, NOW);\n  assert.equal(result.enabled, true);\n  assert.equal(result.policy.consentRules[0].channel, "sms");\n});\n\ntest("duplicate consent purpose/channel entries fail closed", () => {
+test("SMS is accepted as an optional consent channel", () => {
+  const result = resolveDonationPolicy({ ...VALID_POLICY, consentRules: [{ purpose: "transactional_update", channel: "sms", wordingVersion: "sms-v1", wording: "SMS is optional.", required: false }] }, NOW);
+  assert.equal(result.enabled, true);
+  assert.equal(result.policy.consentRules[0].channel, "sms");
+});
+
+test("duplicate consent purpose/channel entries fail closed", () => {
   const invalid = { ...VALID_POLICY, consentRules: [...VALID_POLICY.consentRules, ...VALID_POLICY.consentRules] };
   assert.equal(resolveDonationPolicy(invalid, NOW).reason, "policy_invalid");
 });
