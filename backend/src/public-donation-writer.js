@@ -1,7 +1,8 @@
+import { hashRefundCapability } from "./refund-capability.js";
+
 /**
- * Public donation intake writer. The database function performs request,
- * consent and audit inserts atomically; the caller must pass only a validated
- * submission built from the currently active PFA policy.
+ * Public donation intake writer. The database function atomically persists
+ * the donation, consent evidence and a request-bound hash of the refund bearer.
  */
 export async function createPublicDonationRequest({ pool, requestType, submission, idempotencyKey }) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A database pool is required.");
@@ -12,7 +13,8 @@ export async function createPublicDonationRequest({ pool, requestType, submissio
   if (!["sponsor_day", "flexible_donation"].includes(requestType)) {
     return { ok: false, reason: "unsupported_request_type" };
   }
-  if (!submission?.ok || !submission.request
+  const capabilityHash = hashRefundCapability(submission?.refundCapability);
+  if (!capabilityHash || !submission?.ok || !submission.request
       || submission.request.currency !== "INR"
       || !Number.isSafeInteger(submission.request.amountPaise)
       || submission.request.amountPaise <= 0
@@ -27,6 +29,7 @@ export async function createPublicDonationRequest({ pool, requestType, submissio
   const payload = {
     requestType,
     idempotencyKey,
+    refundCapabilityHash: capabilityHash,
     ...submission.request,
     consentEvents: submission.consentEvents ?? [],
   };
