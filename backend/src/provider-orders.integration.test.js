@@ -9,12 +9,20 @@ test("provider order persistence and recovery work under restricted runtime role
   skip: !databaseUrl,
 }, async () => {
   const admin = new pg.Pool({ connectionString: databaseUrl });
+  const runtimeErrors = [];
   const runtime = {
     async connect() {
       const client = await admin.connect();
       await client.query("SET ROLE pfa_payment_runtime");
       return {
-        query: (...args) => client.query(...args),
+        query: async (...args) => {
+          try {
+            return await client.query(...args);
+          } catch (error) {
+            runtimeErrors.push({ code: error?.code ?? null, message: error?.message ?? "Database operation failed" });
+            throw error;
+          }
+        },
         release: async () => {
           await client.query("RESET ROLE");
           client.release();
@@ -126,6 +134,7 @@ test("provider order persistence and recovery work under restricted runtime role
       freshClaim: false,
     });
     assert.equal(recovered.action, "reconciliation_required");
+    assert.deepEqual(runtimeErrors, [], "restricted runtime database operation failed during stale-order recovery");
     assert.equal(createCalls, 0);
     assert.equal(lookupCalls, 1);
     const stale = await admin.query(
