@@ -25,7 +25,14 @@ grant select (id, status)
   on public.payment_transactions to pfa_acknowledgement_function_owner;
 
 -- The function creates one acknowledgement, optional delivery work and an audit event.
+-- INSERT ... ON CONFLICT and RETURNING require SELECT on the referenced
+-- conflict/return columns; do not grant table-wide acknowledgement reads.
+grant select (id, payment_transaction_id, acknowledgement_number)
+  on public.acknowledgements to pfa_acknowledgement_function_owner;
 grant insert on public.acknowledgements
+  to pfa_acknowledgement_function_owner;
+grant select (id, acknowledgement_id, channel)
+  on public.acknowledgement_delivery_outbox
   to pfa_acknowledgement_function_owner;
 grant insert on public.acknowledgement_delivery_outbox
   to pfa_acknowledgement_function_owner;
@@ -47,9 +54,15 @@ create policy pfa_ack_owner_consent_select on public.communication_consents
 drop policy if exists pfa_ack_owner_payment_select on public.payment_transactions;
 create policy pfa_ack_owner_payment_select on public.payment_transactions
   for select to pfa_acknowledgement_function_owner using (true);
+drop policy if exists pfa_ack_owner_ack_select on public.acknowledgements;
+create policy pfa_ack_owner_ack_select on public.acknowledgements
+  for select to pfa_acknowledgement_function_owner using (true);
 drop policy if exists pfa_ack_owner_ack_insert on public.acknowledgements;
 create policy pfa_ack_owner_ack_insert on public.acknowledgements
   for insert to pfa_acknowledgement_function_owner with check (true);
+drop policy if exists pfa_ack_owner_outbox_select on public.acknowledgement_delivery_outbox;
+create policy pfa_ack_owner_outbox_select on public.acknowledgement_delivery_outbox
+  for select to pfa_acknowledgement_function_owner using (true);
 drop policy if exists pfa_ack_owner_outbox_insert on public.acknowledgement_delivery_outbox;
 create policy pfa_ack_owner_outbox_insert on public.acknowledgement_delivery_outbox
   for insert to pfa_acknowledgement_function_owner with check (true);
