@@ -246,7 +246,7 @@ export function buildRuntime({ env = process.env, fetchImpl = fetch } = {}) {
   const config = parsed.data;
   const pool = new Pool({
     connectionString: config.DATABASE_URL,
-    ssl: env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: true },
+    ssl: { rejectUnauthorized: true },
     max: 5,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 5_000,
