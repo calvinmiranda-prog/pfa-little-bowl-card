@@ -89,11 +89,10 @@ grant select (
 )
 on public.webhook_events to pfa_payment_runtime;
 
-grant insert (
-  provider, provider_event_id, event_type, signature_valid,
-  processing_status, payload_redacted
-)
-on public.webhook_events to pfa_payment_runtime;
+-- webhook_events contains only provider event metadata and redacted payloads;
+-- table-level INSERT is needed for the generated UUID/default columns used by
+-- the INSERT ... ON CONFLICT ... RETURNING path. SELECT/UPDATE remain column-scoped.
+grant insert on table public.webhook_events to pfa_payment_runtime;
 
 grant update (processing_status, processed_at, payload_redacted)
 on public.webhook_events to pfa_payment_runtime;
