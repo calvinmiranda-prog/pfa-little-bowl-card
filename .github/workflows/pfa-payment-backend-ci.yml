@@ -26,7 +26,7 @@ on:
       - ".github/workflows/pfa-payment-backend-ci.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -55,28 +55,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate genuine npm lockfile in GitHub runner
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Export generated lockfile for repository review
-        uses: actions/upload-artifact@v4
-        with:
-          name: pfa-backend-package-lock
-          path: backend/package-lock.json
-          if-no-files-found: error
-          retention-days: 1
-      - name: Commit generated lockfile on branch pushes
-        if: github.event_name == 'push'
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo 'Lockfile already matches the generated dependency tree.'
-          else
-            git commit -m 'build: add reproducible backend npm lockfile'
-            git push
-          fi
-      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node --check src/server.js
       - run: node --check src/security.js
       - run: node --check src/idempotency.js
