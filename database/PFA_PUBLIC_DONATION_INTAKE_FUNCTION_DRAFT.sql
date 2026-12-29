@@ -112,12 +112,8 @@ begin
      or coalesce(jsonb_typeof(v_policy->'consentRules'),'') <> 'array'
      or coalesce(jsonb_typeof(v_policy->'sponsorDay'),'') <> 'object'
      or coalesce(jsonb_typeof(v_policy->'flexibleDonation'),'') <> 'object'
-     or nullif(v_policy->'sponsorDay'->>'amountPaise','') is null
      or nullif(v_policy->'sponsorDay'->>'maxMessageLength','') is null
      or coalesce(jsonb_typeof(v_policy->'sponsorDay'->'allowedCategories'),'') <> 'array'
-     or nullif(v_policy->'flexibleDonation'->>'minimumPaise','') is null
-     or nullif(v_policy->'flexibleDonation'->>'maximumPaise','') is null
-     or nullif(v_policy->'flexibleDonation'->>'incrementPaise','') is null
      or nullif(v_policy->'flexibleDonation'->>'maxPurposeLength','') is null
      or nullif(v_policy->'flexibleDonation'->>'maxMessageLength','') is null then
     raise exception 'Active PFA donation policy is incomplete';
@@ -143,7 +139,7 @@ begin
 
   v_message := nullif(p_payload->>'dedicationMessage','');
   if v_request_type = 'sponsor_day' then
-    if v_amount is distinct from (v_policy->'sponsorDay'->>'amountPaise')::bigint
+    if v_amount < 100
        or coalesce((v_policy->'sponsorDay'->>'enabled')::boolean, false) is not true
        or coalesce(v_policy->'sponsorDay'->'allowedCategories' ? (p_payload->>'dedicationCategory'), false) is not true
        or length(coalesce(v_message,'')) > (v_policy->'sponsorDay'->>'maxMessageLength')::integer then
@@ -151,11 +147,7 @@ begin
     end if;
   elsif v_request_type = 'flexible_donation' then
     if coalesce((v_policy->'flexibleDonation'->>'enabled')::boolean, false) is not true
-       or (v_policy->'flexibleDonation'->>'incrementPaise')::bigint <= 0
-       or v_amount < (v_policy->'flexibleDonation'->>'minimumPaise')::bigint
-       or v_amount > (v_policy->'flexibleDonation'->>'maximumPaise')::bigint
-       or mod(v_amount - (v_policy->'flexibleDonation'->>'minimumPaise')::bigint,
-              (v_policy->'flexibleDonation'->>'incrementPaise')::bigint) <> 0
+       or v_amount < 100
        or length(coalesce(p_payload->>'purpose','')) > (v_policy->'flexibleDonation'->>'maxPurposeLength')::integer
        or length(coalesce(v_message,'')) > (v_policy->'flexibleDonation'->>'maxMessageLength')::integer then
       raise exception 'Flexible donation does not match active policy';
