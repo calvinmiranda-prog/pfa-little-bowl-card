@@ -136,3 +136,40 @@ The CI workflow currently applies the core schema, order-attempt schema, existin
 Before SQL implementation, update the Node refund adapter to pass the original verified Razorpay event name if the database contract is to persist exact provider event types. Then implement the two SECURITY DEFINER functions against the field names above, with explicit trigger-aware ordering and parent → payment → attempt/refund lock ordering. The captured function signature is five arguments; the refund function signature is eight arguments, including the original event type. Run the complete disposable PostgreSQL 17 migration bundle and negative/concurrency tests.
 
 Until those tests pass, do not apply the additive schema or function SQL to `payment-staging` or `pfa-donations`. This review is not production approval.
+
+
+## 5.5 Trigger privilege map and disposable-role test boundary (29 Dec 2026)
+
+The following is derived from the current v4 schema, order-attempt draft, runtime-role draft, and acknowledgement-outbox draft. It is a design/test checklist, not a grant script.
+
+| Trigger/function | Execution mode in current draft | Required underlying access when invoked |
+| --- | --- | --- |
+| `private.pfa_check_payment_request_match()` on payment INSERT/UPDATE | Invoker rights | SELECT the linked parent request's amount/currency; SELECT the matching `webhook_events` row when verifying a gateway payment. |
+| `private.pfa_sync_request_payment_status()` after payment INSERT/UPDATE | Invoker rights | SELECT payment rows for the same parent; SELECT and UPDATE the parent request's `payment_status`. |
+| `private.pfa_check_order_attempt_matches_payment()` on attempt INSERT/UPDATE | Invoker rights | SELECT the linked payment transaction, including request mapping and amount/currency, with the trigger's `FOR SHARE` lock. |
+| `private.pfa_guard_order_attempt_update()` on attempt UPDATE | Invoker rights | No additional table lookup in its current body; caller still needs the applicable attempt UPDATE privilege and RLS policy. |
+| `private.pfa_issue_acknowledgement_after_verified_payment()` after payment status becomes verified | SECURITY DEFINER | Its own function owner needs SELECT on request contact columns and communication consents; INSERT on acknowledgements, acknowledgement outbox and admin audit; USAGE/SELECT on the private acknowledgement sequence. |
+| `private.pfa_require_verified_payment_for_ack()` on acknowledgement INSERT/UPDATE | Invoker rights | SELECT the referenced payment transaction to validate verified-payment evidence. |
+
+Important implications:
+
+- The dedicated webhook SECURITY DEFINER owner is the effective invoker for ordinary (non-SECURITY-DEFINER) triggers reached from statements inside the webhook function. Its grants/RLS policies must satisfy the payment-match, payment-summary and order-attempt triggers; granting only payment/refund table access is insufficient.
+- The acknowledgement trigger has its own SECURITY DEFINER execution context. Its access must be audited separately. Do not grant donor contact/consent access or sequence privileges to the webhook API login merely to make acknowledgement issuance work.
+- The v4 payment-match trigger requires the webhook event to be marked `processed` before the payment status update. The event row and all ledger changes must nevertheless remain in the same database transaction so any later trigger failure rolls the entire operation back.
+- The payment-summary trigger locks the parent request after payment update. The webhook function must already hold that parent lock first, preserving the documented parent → payment → order-attempt/refund order.
+- The order-attempt match trigger takes a payment `FOR SHARE` lock. The webhook function must hold the payment row before updating the attempt, as specified in the corrected contract.
+
+### Disposable PostgreSQL 17 tests required for this privilege map
+
+1. Create a dedicated NOLOGIN function-owner role with no superuser, role-creation, database-creation or BYPASSRLS attributes, plus a separate NOLOGIN webhook API test role. Assert the API role is not a member of `pfa_payment_runtime`.
+2. Give the function owner only the table/column privileges and explicit RLS policies required by the two webhook functions and invoker-rights triggers. Keep donor contact/consent reads out of this role if the acknowledgement trigger's separate owner can perform them.
+3. Transfer ownership of only the two webhook SECURITY DEFINER functions to that owner. Grant EXECUTE only to the webhook API test role; assert PUBLIC, anon, authenticated and service_role cannot execute them.
+4. Run captured-payment and refund operations under `SET ROLE` for the webhook API role. Confirm trigger chains complete while the API role itself cannot SELECT/INSERT/UPDATE/DELETE base tables or use sequences.
+5. Verify acknowledgement issuance, audit insertion, consent-aware outbox creation and sequence use under the acknowledgement function's actual owner. Do not assume the owner is the same as the webhook function owner.
+6. Assert the webhook function owner cannot read donor PII, cannot change request amount/currency, cannot bypass RLS, cannot own unrelated application tables, and cannot log in.
+7. Exercise rollback after a forced acknowledgement/outbox/trigger error; assert the webhook event, payment ledger, request summary, order attempt/refund state and acknowledgement effects all roll back together.
+8. Add concurrency tests for duplicate provider event delivery and for payment/refund operations racing with order-attempt updates. Assert no deadlocks, duplicate acknowledgements, duplicate refund events or invalid terminal-state regressions.
+
+### CI integration gap
+
+The current workflow applies the existing payment runtime and acknowledgement drafts, then runs JavaScript webhook tests. It does not apply a separate webhook function-owner/API-role draft or execute webhook SQL integration tests. A passing current migration bundle therefore cannot establish that the execute-only webhook architecture works. Add the new SQL and tests to the disposable PostgreSQL workflow only after the role design is implemented; never add the live PFA project as a CI target.
