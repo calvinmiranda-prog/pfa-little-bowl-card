@@ -58,10 +58,10 @@ begin
   end if;
   if not found then raise exception 'Refund parent request is missing'; end if;
 
-  select id, sponsor_day_request_id, flexible_donation_request_id,
-         gateway, gateway_payment_id, amount_paise, currency, status
+  select p.id, p.sponsor_day_request_id, p.flexible_donation_request_id,
+         p.gateway, p.gateway_payment_id, p.amount_paise, p.currency, p.status
     into v_payment
-    from public.payment_transactions
+    from public.payment_transactions p
    where id = v_initial.payment_id
    for update;
   if not found
@@ -70,11 +70,11 @@ begin
     raise exception 'Refund payment mapping changed; retry';
   end if;
 
-  select id, payment_transaction_id, amount_paise, currency, refund_method,
-         status, provider_idempotency_key
+  select r.id, r.payment_transaction_id, r.amount_paise, r.currency, r.refund_method,
+         r.status, r.provider_idempotency_key
     into v_refund
-    from public.payment_refund_requests
-   where id = v_initial.refund_id
+    from public.payment_refund_requests r
+   where r.id = v_initial.refund_id
    for update;
   if not found or v_refund.status <> 'requested'
      or v_refund.refund_method <> 'gateway'
