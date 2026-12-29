@@ -52,12 +52,18 @@ The current order-claim code reads amount and currency from the saved request; i
 - The v4 SQL and intake function are still review copies; no schema migration or role grants have been run in the PFA project.
 - Public status-reference lookup and a donor-safe status/receipt workflow are not implemented.
 - The newest same-key concurrent donation-intake regression test is awaiting CI.
+- SMS consent is not yet represented in the current schema/validator; it must be added and tested before the three-channel approval is fully implemented.
 
 ## Decisions PFA must confirm
 
 The project lead has already specified these donation choices for implementation: any amount (no PFA minimum, maximum or increment), any sponsorship date, no per-day sponsorship limit, and optional phone/email. The only amount floor is Razorpay's technical minimum of ₹1 per online transaction.
 
-The remaining PFA decisions are the final privacy notice, retention period, channel/purpose-specific consent wording, refund policy and operating authority.
+PFA has now approved:
+- Donor information is limited to donation processing, donation records and necessary administrative purposes; it must not be used for unsolicited marketing.
+- WhatsApp, SMS and email communications are optional, with separate explicit consent wherever applicable. Declining optional communications must not block a donation.
+- Anyone requesting a refund must be repaid without being asked for a reason.
+
+Implementation gaps remain: the current consent policy and submission validators support only email and WhatsApp, not SMS. Add SMS consistently to policy validation, consent-event validation/storage, database constraints, tests and any delivery adapter before claiming all three channels are supported. The exact retention duration and final donor-facing privacy/consent wording still need to be specified; do not invent them.
 
 ## Release gate
 
