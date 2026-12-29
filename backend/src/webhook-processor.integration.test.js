@@ -142,7 +142,7 @@ test("Razorpay webhook verifies and completes payment under restricted runtime r
     assert.equal(dedicatedIncident.rows[0].payment_transaction_id, paymentId);
     assert.equal(dedicatedIncident.rows[0].gateway_order_id, orderId);
     assert.equal(dedicatedIncident.rows[0].original_gateway_payment_id, paymentProviderId);
-    assert.equal(dedicatedIncident.rows[0].amount_paise, 125000);
+    assert.equal(Number(dedicatedIncident.rows[0].amount_paise), 125000);
     assert.equal(dedicatedIncident.rows[0].currency, "INR");
     assert.equal(dedicatedIncident.rows[0].status, "open");
 
