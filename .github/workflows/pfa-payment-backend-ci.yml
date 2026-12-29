@@ -55,6 +55,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Generate genuine npm lockfile in GitHub runner
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Export generated lockfile for repository review
+        uses: actions/upload-artifact@v4
+        with:
+          name: pfa-backend-package-lock
+          path: backend/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: node --check src/server.js
       - run: node --check src/security.js
