@@ -73,12 +73,14 @@ export async function createOrRecoverOrder({
     }
   } else if (attempt.state === "creating" || attempt.state === "reconciliation_required") {
     // Recovery is lookup-only. Never POST a replacement order after uncertainty.
-    // A concurrent request may observe the durable claim while the first
-    // request is still inside the provider create call. Do not mark that
-    // active claim stale: doing so can race the first request's attachment
-    // and strand a successfully-created provider order. Recovery remains
-    // lookup-only; a truly stale attempt is escalated by the reconciliation
-    // worker/staff path rather than mutated by an overlapping HTTP replay.
+    // Recovery is lookup-only. Never POST a replacement order after uncertainty.
+    if (attempt.state === "creating") {
+      try {
+        await markReconciliationRequired(api, attempt.id, "stale_create_recovery");
+      } catch {
+        return { action: "reconciliation_required" };
+      }
+    }
     let results;
     try {
       results = await provider.getOrdersByReceipt(attempt.provider_receipt);
