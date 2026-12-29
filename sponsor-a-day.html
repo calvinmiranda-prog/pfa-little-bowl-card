@@ -93,6 +93,7 @@
     })
     .catch(() => setStatus("Online checkout is not enabled yet. You can still use the existing SBI UPI option above."));
   let checkoutActive = false;
+  let donationRequestKey = crypto.randomUUID();
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (form.dataset.policyLoaded !== "true" || checkoutActive) return;
@@ -118,10 +119,16 @@
       if (phone) payload.phone = phone;
       if (email) payload.email = email;
       const createdResponse = await fetch(apiBase + "/api/donations/requests", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": donationRequestKey },
+        body: JSON.stringify(payload),
       });
       const created = await createdResponse.json();
-      if (!createdResponse.ok) throw new Error(created.error || "Could not create donation request.");
+      if (!createdResponse.ok) {
+        if (createdResponse.status >= 400 && createdResponse.status < 500) donationRequestKey = crypto.randomUUID();
+        throw new Error(created.error || "Could not create donation request.");
+      }
+      donationRequestKey = crypto.randomUUID();
       const orderResponse = await fetch(apiBase + "/api/payments/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
