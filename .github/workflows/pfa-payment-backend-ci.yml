@@ -82,6 +82,7 @@ jobs:
       - run: node --check src/webhook-processor.js
       - run: node --check src/acknowledgement-delivery.js
       - run: node --check src/refund-submission-worker.js
+      - run: node --check src/refund-reconciliation-worker.js
       - name: Bootstrap disposable PostgreSQL fixture
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-bootstrap.sql
       - name: Apply v4 review schema to disposable PostgreSQL
