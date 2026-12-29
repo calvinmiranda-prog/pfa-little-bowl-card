@@ -86,7 +86,7 @@ export function buildSponsorDaySubmission(input, policy) {
   };
 }
 
-/** Flexible donation amount is checked in integer paise against policy only. */
+/** Flexible donation amount is checked in integer paise against the gateway minimum. */
 export function buildFlexibleDonationSubmission(input, policy) {
   if (!policy?.flexibleDonation?.enabled) return { ok: false, status: 503, reason: "flexible_donation_disabled" };
   const schema = z.object({
