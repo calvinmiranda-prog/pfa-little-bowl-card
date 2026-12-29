@@ -78,7 +78,8 @@ SELECT 1 / CASE WHEN (
   SELECT count(*)=1 FROM public.payment_transactions
    WHERE id=:'payment_id'::uuid
      AND amount_paise=25000 AND currency='INR'
-     AND gateway='razorpay' AND status='created'
+     AND gateway='razorpay' AND status='pending'
+     AND gateway_order_id='order_ciFunction001'
 ) THEN 1 ELSE 0 END AS one_payment_ledger_assertion;
 
 SELECT 'PFA atomic order lifecycle functions passed' AS result;
