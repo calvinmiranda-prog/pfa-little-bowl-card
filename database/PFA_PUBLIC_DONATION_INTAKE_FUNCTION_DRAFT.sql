@@ -35,7 +35,7 @@ create table if not exists private.pfa_donor_refund_capabilities (
   id uuid primary key default gen_random_uuid(),
   request_type text not null check (request_type in ('sponsor_day','flexible_donation')),
   request_id uuid not null,
-  capability_hash text not null unique check (capability_hash ~ '^[0-9a-f]{64}
+  capability_hash text not null unique check (length(capability_hash) = 64 and capability_hash !~ '[^0-9a-f]')
 alter table public.sponsor_day_requests
   add column if not exists privacy_notice_version text,
   add column if not exists privacy_notice_accepted_at timestamptz;
@@ -76,7 +76,8 @@ begin
      or nullif(p_payload->>'privacyNoticeVersion','') is null
      or nullif(p_payload->>'retentionScheduleId','') is null
      or nullif(p_payload->>'retentionEffectiveAt','') is null
-     or coalesce(p_payload->>'refundCapabilityHash','') !~ '^[0-9a-f]{64}
+     or length(coalesce(p_payload->>'refundCapabilityHash','')) <> 64
+     or coalesce(p_payload->>'refundCapabilityHash','') ~ '[^0-9a-f]'
     raise exception 'Invalid public donation submission evidence';
   end if;
 
