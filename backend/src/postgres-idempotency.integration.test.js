@@ -421,6 +421,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
       idempotencyKey: randomUUID(),
       submission: {
         ok: true,
+        refundCapability: Buffer.alloc(32).toString("base64url"),
         request: {
           sponsorshipDate: "2027-01-11", donorName: "CI Tamper Attempt",
           amountPaise: 99, currency: "INR", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
