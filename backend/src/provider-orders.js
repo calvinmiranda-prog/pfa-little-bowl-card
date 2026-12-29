@@ -22,6 +22,25 @@ async function persistOrder({ pool, attempt, order }) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // Use the same parent-request -> attempt -> payment lock order as
+    // claimOrderAttempt. Locking the attempt first can deadlock against a
+    // concurrent claim that holds the request row while waiting for the attempt.
+    const identity = await client.query(
+      `SELECT request_type, request_id
+         FROM public.payment_order_attempts WHERE id = $1`,
+      [attempt.id],
+    );
+    if (identity.rowCount !== 1) throw new Error("Order attempt disappeared during provider reconciliation.");
+    const requestTable = identity.rows[0].request_type === "sponsor_day"
+      ? "sponsor_day_requests"
+      : identity.rows[0].request_type === "flexible_donation"
+        ? "flexible_donation_requests" : null;
+    if (!requestTable) throw new Error("Order attempt has an unsupported request type.");
+    const requestLock = await client.query(
+      `SELECT id FROM public.${requestTable} WHERE id = $1 FOR UPDATE`,
+      [identity.rows[0].request_id],
+    );
+    if (requestLock.rowCount !== 1) throw new Error("Donation request disappeared during provider reconciliation.");
     const locked = await client.query(
       `SELECT id, state, provider_order_id, payment_transaction_id
          FROM public.payment_order_attempts WHERE id = $1 FOR UPDATE`,
@@ -97,6 +116,25 @@ async function markReconciliationRequired(pool, attemptId, errorCode = "provider
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // Match claimOrderAttempt's request -> attempt -> payment lock order.
+    const identity = await client.query(
+      `SELECT request_type, request_id
+         FROM public.payment_order_attempts WHERE id = $1`,
+      [attemptId],
+    );
+    if (identity.rowCount !== 1) {
+      await client.query("COMMIT");
+      return;
+    }
+    const requestTable = identity.rows[0].request_type === "sponsor_day"
+      ? "sponsor_day_requests"
+      : identity.rows[0].request_type === "flexible_donation"
+        ? "flexible_donation_requests" : null;
+    if (!requestTable) throw new Error("Order attempt has an unsupported request type.");
+    await client.query(
+      `SELECT id FROM public.${requestTable} WHERE id = $1 FOR UPDATE`,
+      [identity.rows[0].request_id],
+    );
     const locked = await client.query(
       `SELECT state, payment_transaction_id
          FROM public.payment_order_attempts
