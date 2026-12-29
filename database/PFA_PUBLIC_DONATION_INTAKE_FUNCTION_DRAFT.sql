@@ -83,7 +83,7 @@ begin
      or nullif(p_payload->>'retentionScheduleId','') is null
      or nullif(p_payload->>'retentionEffectiveAt','') is null
      or length(coalesce(p_payload->>'refundCapabilityHash','')) <> 64
-     or coalesce(p_payload->>'refundCapabilityHash','') ~ '[^0-9a-f]'
+     or coalesce(p_payload->>'refundCapabilityHash','') ~ '[^0-9a-f]' then
     raise exception 'Invalid public donation submission evidence';
   end if;
 
