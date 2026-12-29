@@ -5,7 +5,7 @@ import { createRazorpayWebhookDatabaseApi } from "./razorpay-webhook-api.js";
 const input = {
   eventId: "evt_test_123",
   orderId: "order_test123",
-  paymentId: "pay_test_123",
+  paymentId: "pay_test123",
   amountPaise: 100,
   currency: "INR",
 };
