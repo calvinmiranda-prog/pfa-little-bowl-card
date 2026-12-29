@@ -29,3 +29,17 @@ test("Sponsor-a-Day reuses the payment-order idempotency key across uncertain re
   assert.match(html, /amountPaise: Math\.round\(Number\(data\.get\("amountRupees"\)\) \* 100\)/);
   assert.doesNotMatch(html, /am=4000|₹4,000/);
 });
+
+test("Sponsor-a-Day checkout stays dormant until an API origin is explicitly configured", () => {
+  const html = readFileSync(resolve(root, "sponsor-a-day.html"), "utf8");
+  assert.match(html, /<html[^>]*data-payment-api=""/);
+  const scriptStart = html.indexOf("const apiBase =");
+  const guard = html.indexOf("if (!apiBase) return;", scriptStart);
+  const firstFetch = html.indexOf("fetch(apiBase", scriptStart);
+  const checkoutLoader = html.indexOf("checkout.js", scriptStart);
+  assert.ok(scriptStart >= 0, "payment API configuration must be explicit");
+  assert.ok(guard > scriptStart, "blank API origin must exit early");
+  assert.ok(firstFetch > guard, "policy fetch must occur only after the guard");
+  assert.ok(checkoutLoader > guard, "Razorpay Checkout must load only after the guard");
+  assert.doesNotMatch(html, /data-payment-api="https?:/);
+});
