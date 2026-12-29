@@ -165,7 +165,9 @@ begin
     return pg_catalog.jsonb_build_object('action','state_rejected');
   end if;
 
-  -- Guard against a payment ID already attached to another ledger row.
+  -- A provider payment ID already linked to another ledger row is an
+  -- inconsistent mapping. Do not fabricate an incident whose "original"
+  -- payment ID would equal the conflicting ID; reject for staff reconciliation.
   select p.gateway_payment_id into v_existing_payment_id
     from public.payment_transactions p
    where p.gateway='razorpay' and p.gateway_payment_id=p_payment_id
@@ -174,19 +176,10 @@ begin
     update public.webhook_events
        set processing_status='rejected',
            payload_redacted=payload_redacted ||
-             pg_catalog.jsonb_build_object('incident_type','conflicting_captured_payment_id'),
+             pg_catalog.jsonb_build_object('incident_type','payment_id_already_linked'),
            processed_at=pg_catalog.now()
      where id=v_event_id;
-    insert into public.payment_reconciliation_incidents
-      (provider, provider_event_id, payment_transaction_id, gateway_order_id,
-       original_gateway_payment_id, conflicting_gateway_payment_id,
-       amount_paise, currency, incident_type)
-    values
-      ('razorpay',p_event_id,v_payment.id,p_order_id,
-       coalesce(v_payment.gateway_payment_id,v_existing_payment_id),
-       p_payment_id,p_amount_paise,p_currency,'conflicting_captured_payment_id')
-    on conflict do nothing;
-    return pg_catalog.jsonb_build_object('action','conflicting_payment');
+    return pg_catalog.jsonb_build_object('action','invalid_mapping');
   end if;
 
   -- v4's BEFORE trigger requires processed+signature_valid evidence before
