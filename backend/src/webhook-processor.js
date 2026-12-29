@@ -68,6 +68,20 @@ export async function processRazorpayWebhook({ pool, rawBody, signature, eventId
             reconciliation_required: true,
           })]
         );
+        // Append a separate restricted incident record. The unique provider +
+        // conflicting payment ID constraint makes distinct event replays
+        // idempotent without changing the original payment ledger.
+        await client.query(
+          `INSERT INTO public.payment_reconciliation_incidents
+             (provider, provider_event_id, payment_transaction_id, gateway_order_id,
+              original_gateway_payment_id, conflicting_gateway_payment_id,
+              amount_paise, currency, incident_type)
+           VALUES ('razorpay', $1, $2, $3, $4, $5, $6, $7,
+                   'conflicting_captured_payment_id')
+           ON CONFLICT DO NOTHING`,
+          [eventId, tx.rows[0].id, order.id, tx.rows[0].gateway_payment_id,
+            payment.id, payment.amount, payment.currency]
+        );
         await client.query("COMMIT");
         return { status: 200, body: "Conflicting captured payment recorded; manual reconciliation required" };
       }
