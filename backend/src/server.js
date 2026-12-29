@@ -85,7 +85,7 @@ export function createApp({
 } = {}) {
   const app = express();
   const getCheckoutVerificationRecord = checkoutVerificationLookup
-    ?? createCheckoutVerificationDatabaseApi({ pool });
+    ?? (pool ? createCheckoutVerificationDatabaseApi({ pool }) : async () => null);
   app.disable("x-powered-by");
   app.use(helmet());
   app.use("/api/", rateLimiter);
