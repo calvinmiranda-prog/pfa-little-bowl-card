@@ -91,15 +91,9 @@ begin
    limit 1
    for update;
   if found then
-    if v_attempt.state = 'created' and v_attempt.provider_order_id is not null then
-      return pg_catalog.jsonb_build_object(
-        'action','reuse_order','attemptId',v_attempt.id,
-        'paymentTransactionId',v_attempt.payment_transaction_id,
-        'orderId',v_attempt.provider_order_id,
-        'amountPaise',v_attempt.amount_paise,'currency',v_attempt.currency);
-    end if;
-    -- A different idempotency key must not silently join an in-flight
-    -- attempt. Return a conflict; only a replay of the original key may wait.
+    -- The original key was checked above. Any active attempt found here
+    -- therefore belongs to a different key, including an already-created
+    -- provider order. Only the original key may reuse that order.
     return pg_catalog.jsonb_build_object('action','conflict');
   end if;
 
@@ -198,6 +192,13 @@ begin
      set provider_order_id=p_order_id,state='created',
          last_error_code=null,reconciled_at=pg_catalog.now(),updated_at=pg_catalog.now()
    where id=p_attempt_id;
+
+  -- Persist the provider order on the authoritative payment ledger. The
+  -- matching payment row was locked above; this is only an order/status
+  -- update, never a change to donor identity or financial terms.
+  update public.payment_transactions
+     set gateway_order_id=p_order_id,status='pending',updated_at=pg_catalog.now()
+   where id=v_payment_id;
 
   return pg_catalog.jsonb_build_object('action','order_ready','orderId',p_order_id);
 end;
