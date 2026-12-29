@@ -48,7 +48,7 @@ private.pfa_process_razorpay_captured_payment(
 2. If the provider/event unique key already exists, return `{"action":"duplicate"}` without reapplying business effects. A concurrent insert must wait for the unique-key conflict to resolve.
 3. Find the unique Razorpay payment transaction by gateway order ID. If none exists, roll back the entire transaction and return `order_not_linked`; the provider must retry. If multiple matches exist, roll back and return `ambiguous_order`.
 4. Derive exactly one parent request identity from the payment row. If neither or both request FKs are populated, return `invalid_mapping` after rolling back.
-5. Lock the parent donation request first (`sponsor_day_requests` or `flexible_donation_requests`), then any matching `payment_order_attempts` row, then `payment_transactions`. This order must match order-claim, order-attach, verification and refund operations.
+5. Lock the parent donation request first (`sponsor_day_requests` or `flexible_donation_requests`), then re-read and lock `payment_transactions`, then lock the matching `payment_order_attempts` row. Revalidate all mapping and provider-order identifiers after each lock. This parent → payment → attempt order matches the existing order/refund workflows and avoids taking the attempt lock before the payment lock.
 6. Re-read and lock the payment transaction. Confirm it still maps to the same Razorpay order, and compare stored amount and currency with the webhook. If mismatch, record the webhook as rejected and return `amount_mismatch`.
 7. If already `verified_paid`:
    - Same payment ID: mark event processed; ensure the matching order attempt is completed; return `already_verified`.
@@ -110,6 +110,14 @@ private.pfa_process_razorpay_refund_event(
 ### Allowed action values
 
 `processed`, `provider_pending`, `provider_failed`, `already_succeeded`, `duplicate`, `mapping_not_found`, `amount_mismatch`, `payment_state_rejected`, `refund_not_authorised`, `retry_mapping`, `request_missing`.
+
+
+
+### Runtime identity separation (required before implementation)
+
+The current `pfa_payment_runtime` role is not an execute-only webhook identity: its reviewed draft grants column-scoped direct table privileges used by order creation, order reconciliation and refund submission. Do not grant this role to the webhook API login while claiming that login has execute-only access.
+
+For the webhook endpoints, provision a separate backend login with no membership in `pfa_payment_runtime`, and grant it EXECUTE only on these two functions. Own the functions with a dedicated NOLOGIN/NOSUPERUSER/NOBYPASSRLS role and grant that owner only the required table/sequence privileges and RLS policies. Test the existing payment-summary and acknowledgement triggers under this owner model, including their SECURITY DEFINER owners and sequence access. If a unified function-only backend is preferred, redesign and replace all existing order/refund runtime operations as a separate migration; do not mix the two models implicitly.
 
 ## Required negative and concurrency tests before SQL is accepted
 
