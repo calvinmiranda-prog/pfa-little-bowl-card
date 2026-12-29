@@ -30,11 +30,11 @@ async function withServer(app, run) {
 }
 const noRateLimit = (_req, _res, next) => next();
 const fakePool = {
-  async query() {
-    return {
-      rowCount: 1,
-      rows: [{ id: PAYMENT_TX_ID, gateway_order_id: ORDER_ID, amount_paise: 250000, currency: "INR", status: "pending" }],
-    };
+  async query(sql) {
+    if (sql.includes("pfa_get_razorpay_checkout_verification")) {
+      return { rowCount: 1, rows: [{ result: { found: true, orderId: ORDER_ID, amountPaise: 250000, currency: "INR", status: "pending" } }] };
+    }
+    return { rowCount: 1, rows: [{ id: PAYMENT_TX_ID, gateway_order_id: ORDER_ID, amount_paise: 250000, currency: "INR", status: "pending" }] };
   },
 };
 
