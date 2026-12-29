@@ -1,5 +1,5 @@
 -- PFA Little Bowl platform — CORRECTED REVIEW DRAFT v4
--- STATUS: REVIEW COPY ONLY — STATIC CHECKS ONLY — NOT EXECUTED OR APPROVED.
+-- STATUS: REVIEW DRAFT — validated in disposable PostgreSQL 17 CI; NOT executed on the live PFA project or approved for production.
 -- This is a separate proposed replacement for PFA_DATABASE_MIGRATION_DRAFT.sql.
 -- The original GitHub file is untouched.
 -- Intended only for a NEW, dedicated PFA Supabase project after PFA approval.
