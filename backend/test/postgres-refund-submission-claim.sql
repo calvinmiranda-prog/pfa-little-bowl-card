@@ -7,13 +7,13 @@ RESET ROLE;
 -- The test fixture contains exactly one eligible refund for this payment.
 SELECT id AS refund_id
   FROM public.payment_refund_requests
- WHERE payment_transaction_id = '33333333-3333-4333-8333-333333333333'
+ WHERE payment_transaction_id = '55555555-5555-4555-8555-555555555555'
  \gset
 
 SET ROLE pfa_refund_worker_api;
 SELECT * FROM private.pfa_record_refund_submission_outcome(
   :'refund_id'::uuid,
-  '33333333-3333-4333-8333-333333333333'::uuid,
+  '55555555-5555-4555-8555-555555555555'::uuid,
   'pay_refund_ci',
   25000,
   'INR',
@@ -33,14 +33,14 @@ DECLARE
 BEGIN
   SELECT id, status INTO v_refund_id, v_status
     FROM public.payment_refund_requests
-   WHERE payment_transaction_id = '33333333-3333-4333-8333-333333333333';
+   WHERE payment_transaction_id = '55555555-5555-4555-8555-555555555555';
   IF v_status <> 'provider_pending' THEN
     RAISE EXCEPTION 'Provider response did not persist pending refund state';
   END IF;
 
   SELECT status INTO v_payment_status
     FROM public.payment_transactions
-   WHERE id = '33333333-3333-4333-8333-333333333333';
+   WHERE id = '55555555-5555-4555-8555-555555555555';
   IF v_payment_status = 'refunded' THEN
     RAISE EXCEPTION 'Submission response must not finalise payment as refunded';
   END IF;
