@@ -127,14 +127,26 @@ test("provider order persistence and recovery work under restricted runtime role
         return { items: [] };
       },
     };
+    const recoveryDbResults = [];
     const recovered = await createOrRecoverOrder({
       pool: runtime,
+      databaseApi: {
+        async markRazorpayOrderReconciliationRequired(args) {
+          const result = await (await import("./database/provider-order-api.js")).createProviderOrderDatabaseApi({ pool: runtime }).markRazorpayOrderReconciliationRequired(args);
+          recoveryDbResults.push(result);
+          return result;
+        },
+        async attachRazorpayOrder(args) {
+          return (await import("./database/provider-order-api.js")).createProviderOrderDatabaseApi({ pool: runtime }).attachRazorpayOrder(args);
+        },
+      },
       provider: recoveryProvider,
       attempt: { ...attempt, id: staleAttemptId, request_id: staleRequestId, payment_transaction_id: stalePaymentId, provider_receipt: staleReceipt },
       freshClaim: false,
     });
     assert.equal(recovered.action, "reconciliation_required");
     assert.deepEqual(runtimeErrors, [], "restricted runtime database operation failed during stale-order recovery");
+    assert.deepEqual(recoveryDbResults, [{ action: "marked" }], "stale recovery database action was unexpected");
     assert.equal(createCalls, 0);
     assert.equal(lookupCalls, 1);
     const stale = await admin.query(
