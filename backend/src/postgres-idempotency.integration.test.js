@@ -380,7 +380,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
         dedicationCategory: "birthday",
         amountPaise: 250000,
         currency: "INR",
-        privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
+        privacyNoticeAccepted: true,
         policyVersion: "ci-policy-1",
         privacyNoticeVersion: "ci-privacy-1",
         retentionScheduleId: "ci-retention-1",
