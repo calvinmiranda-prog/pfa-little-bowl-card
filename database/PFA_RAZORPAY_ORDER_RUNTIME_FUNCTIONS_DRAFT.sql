@@ -98,26 +98,27 @@ begin
       'currency',v_attempt.currency,'state',v_attempt.state);
   end if;
 
-  v_payment_id := pg_catalog.gen_random_uuid();
-  v_attempt_id := pg_catalog.gen_random_uuid();
-  v_receipt := 'pfa_' || pg_catalog.replace(v_attempt_id::text,'-','');
+  v_receipt := 'pfa_' || pg_catalog.replace(pg_catalog.gen_random_uuid()::text,'-','');
 
   if p_request_type = 'sponsor_day' then
     insert into public.payment_transactions
-      (id,sponsor_day_request_id,gateway,amount_paise,currency,status,payment_method)
-    values (v_payment_id,p_request_id,'razorpay',v_amount,v_currency,'created','online');
+      (sponsor_day_request_id,gateway,amount_paise,currency,status,payment_method)
+    values (p_request_id,'razorpay',v_amount,v_currency,'created','online')
+    returning id into v_payment_id;
   else
     insert into public.payment_transactions
-      (id,flexible_donation_request_id,gateway,amount_paise,currency,status,payment_method)
-    values (v_payment_id,p_request_id,'razorpay',v_amount,v_currency,'created','online');
+      (flexible_donation_request_id,gateway,amount_paise,currency,status,payment_method)
+    values (p_request_id,'razorpay',v_amount,v_currency,'created','online')
+    returning id into v_payment_id;
   end if;
 
   insert into public.payment_order_attempts
-    (id,request_type,request_id,idempotency_key_hash,payment_transaction_id,
+    (request_type,request_id,idempotency_key_hash,payment_transaction_id,
      amount_paise,currency,provider_receipt,state)
   values
-    (v_attempt_id,p_request_type,p_request_id,p_idempotency_key_hash,v_payment_id,
-     v_amount,v_currency,v_receipt,'creating');
+    (p_request_type,p_request_id,p_idempotency_key_hash,v_payment_id,
+     v_amount,v_currency,v_receipt,'creating')
+  returning id into v_attempt_id;
 
   return pg_catalog.jsonb_build_object(
     'action','claimed','attemptId',v_attempt_id,
