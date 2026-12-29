@@ -89,7 +89,7 @@ export function createApp({
     res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
     res.setHeader("Vary", "Origin");
     if (req.method === "OPTIONS") {
-      res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
       res.setHeader("Access-Control-Allow-Headers", "Content-Type, Idempotency-Key");
       return res.status(204).end();
     }
@@ -108,6 +108,8 @@ export function createApp({
     keyId: config?.RAZORPAY_KEY_ID,
     orderPolicy: { minimumOnlineAmountPaise: config?.PFA_ONLINE_MINIMUM_AMOUNT_PAISE ?? null },
   });
+
+  app.use("/api/donations/policy", requireConfig, enforceBrowserOrigin);
 
   app.get("/api/donations/policy", (req, res) => {
     res.setHeader("Cache-Control", "no-store");
