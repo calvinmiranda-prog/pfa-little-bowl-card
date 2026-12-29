@@ -5,7 +5,8 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const date = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 });
-const refundCapabilitySchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);\nconst consentInputSchema = z.array(z.object({
+const refundCapabilitySchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const consentInputSchema = z.array(z.object({
   purpose: z.string().min(1),
   channel: z.enum(["email", "whatsapp", "sms"]),
   consented: z.boolean(),
