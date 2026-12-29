@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createRazorpayRefundWebhookDatabaseApi } from "./razorpay-refund-webhook-api.js";
 
 const input = {
-  eventId: "evt_refund_123",\n  eventType: "refund.processed",
+  eventId: "evt_refund_123",
+  eventType: "refund.processed",
   refundId: "rfnd_test123",
   paymentId: "pay_test123",
   amountPaise: 100,
@@ -21,10 +22,10 @@ test("refund webhook adapter invokes only the fixed atomic database function", a
     } },
   });
   assert.deepEqual(await api.processRefundEvent(input), { action: "processed" });
-  assert.match(captured.sql, /^SELECT private\.pfa_process_razorpay_refund_event/);
+  assert.match(captured.sql, /^SELECT private\\.pfa_process_razorpay_refund_event/);
   assert.deepEqual(captured.params, [
-    input.eventId, input.refundId, input.paymentId, input.amountPaise,
-    input.currency, input.providerStatus, input.failureCode,
+    input.eventId, input.eventType, input.refundId, input.paymentId,
+    input.amountPaise, input.currency, input.providerStatus, input.failureCode,
   ]);
 });
 
@@ -34,6 +35,7 @@ test("refund webhook adapter rejects invalid identifiers, amounts and statuses b
     pool: { async query() { calls += 1; return { rowCount: 0, rows: [] }; } },
   });
   await assert.rejects(api.processRefundEvent({ ...input, refundId: "bad" }), /invalid refund webhook/i);
+  await assert.rejects(api.processRefundEvent({ ...input, eventType: "unknown" }), /invalid refund webhook/i);
   await assert.rejects(api.processRefundEvent({ ...input, amountPaise: 0 }), /invalid refund webhook/i);
   await assert.rejects(api.processRefundEvent({ ...input, providerStatus: "unknown" }), /invalid refund webhook/i);
   assert.equal(calls, 0);
