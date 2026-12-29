@@ -285,8 +285,8 @@ as $$
   select coalesce(private.pfa_current_role() = any(allowed_roles), false)
 $$;
 
-revoke all on function private.pfa_current_role() from public, anon;
-revoke all on function private.pfa_has_any_role(text[]) from public, anon;
+revoke all on function private.pfa_current_role() from public, anon, service_role;
+revoke all on function private.pfa_has_any_role(text[]) from public, anon, service_role;
 grant execute on function private.pfa_current_role() to authenticated;
 grant execute on function private.pfa_has_any_role(text[]) to authenticated;
 
@@ -454,15 +454,15 @@ revoke all on table
   public.reminders,
   public.webhook_events,
   public.admin_audit_log
-from public, anon, authenticated;
+from public, anon, authenticated, service_role;
 
 grant select on table public.admin_profiles to authenticated;
 
 -- Explicitly revoke direct function execution from untrusted API roles.
-revoke all on function private.pfa_set_updated_at() from public, anon, authenticated;
-revoke all on function private.pfa_check_payment_request_match() from public, anon, authenticated;
-revoke all on function private.pfa_require_verified_payment_for_ack() from public, anon, authenticated;
-revoke all on function private.pfa_reject_mutation() from public, anon, authenticated;
+revoke all on function private.pfa_set_updated_at() from public, anon, authenticated, service_role;
+revoke all on function private.pfa_check_payment_request_match() from public, anon, authenticated, service_role;
+revoke all on function private.pfa_require_verified_payment_for_ack() from public, anon, authenticated, service_role;
+revoke all on function private.pfa_reject_mutation() from public, anon, authenticated, service_role;
 
 
 -- ---------------------------------------------------------------------------
@@ -689,13 +689,13 @@ revoke truncate on table
   public.admin_audit_log,
   public.payment_transactions,
   public.webhook_events
-from public, anon, authenticated;
+from public, anon, authenticated, service_role;
 
 -- Trigger functions are not callable as ordinary RPC functions.
-revoke all on function private.pfa_check_offline_verifier() from public, anon, authenticated;
-revoke all on function private.pfa_check_payment_status_transition() from public, anon, authenticated;
-revoke all on function private.pfa_sync_request_payment_status() from public, anon, authenticated;
-revoke all on function private.pfa_lock_request_financial_terms() from public, anon, authenticated;
+revoke all on function private.pfa_check_offline_verifier() from public, anon, authenticated, service_role;
+revoke all on function private.pfa_check_payment_status_transition() from public, anon, authenticated, service_role;
+revoke all on function private.pfa_sync_request_payment_status() from public, anon, authenticated, service_role;
+revoke all on function private.pfa_lock_request_financial_terms() from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Deployment and application TODOs — MUST be resolved before production
@@ -748,5 +748,24 @@ revoke all on function private.pfa_lock_request_financial_terms() from public, a
 -- access to donor/payment tables. The field-level matrix, trusted write layer,
 -- atomic audit workflows and consent-aware sender must be completed before
 -- an operational admin dashboard or production processing can work.
+
+
+-- ---------------------------------------------------------------------------
+-- Harden future objects against Supabase's currently observed broad defaults.
+-- This project currently grants new public tables to anon/authenticated/
+-- service_role and new functions to PUBLIC/API roles. Revoke those defaults
+-- for objects subsequently created by postgres (including the additive
+-- order-attempt and refund migrations). Each migration must then grant only
+-- the exact privileges its dedicated runtime requires.
+-- ---------------------------------------------------------------------------
+
+alter default privileges for role postgres in schema public
+  revoke all on tables from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke all on sequences from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke all on functions from anon, authenticated, service_role;
+alter default privileges for role postgres
+  revoke execute on functions from public;
 
 commit;
