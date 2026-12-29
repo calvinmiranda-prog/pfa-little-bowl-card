@@ -26,6 +26,9 @@ on:
       - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
       - "database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql"
       - "database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql"
+      - "database/PFA_REFUND_LEDGER_FOUNDATION_REVIEW_DRAFT.sql"
+      - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
+      - "backend/test/postgres-refund-request.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
 
 permissions:
