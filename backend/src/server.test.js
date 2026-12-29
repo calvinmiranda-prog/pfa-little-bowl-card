@@ -227,7 +227,7 @@ test("Razorpay payment fetcher encodes the payment ID and uses server-side Basic
   assert.equal(request.options.headers.Authorization, "Basic " + Buffer.from("rzp_test_key:secret").toString("base64"));
 });
 
-test("environment schema accepts integer paise policy and rejects malformed values", () => {
+test("environment schema does not require a separate PFA donation minimum", () => {
   const base = {
     DATABASE_URL: "postgres://pfa:secret@localhost:5432/pfa",
     RAZORPAY_KEY_ID: "rzp_test_key",
@@ -235,12 +235,8 @@ test("environment schema accepts integer paise policy and rejects malformed valu
     RAZORPAY_WEBHOOK_SECRET: "webhook",
     PUBLIC_SITE_ORIGIN: ORIGIN,
   };
-  const valid = environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "15000" });
+  const valid = environmentSchema.safeParse(base);
   assert.equal(valid.success, true);
-  assert.equal(valid.data.PFA_ONLINE_MINIMUM_AMOUNT_PAISE, 15000);
-  assert.equal(environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "0" }).success, false);
-  assert.equal(environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "15.5" }).success, false);
-  assert.equal(environmentSchema.safeParse({ ...base, PFA_ONLINE_MINIMUM_AMOUNT_PAISE: "abc" }).success, false);
 });
 
 const TEST_DONATION_POLICY = {
