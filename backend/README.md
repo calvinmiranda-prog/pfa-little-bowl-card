@@ -1,49 +1,63 @@
 # PFA Little Bowl — Razorpay backend preparation
 
-This directory is an isolated backend draft on the `razorpay-backend-prep` branch. It does not change the existing static poster site or its SBI UPI route.
+This directory contains an isolated payment-backend draft on `razorpay-backend-prep`. It does not alter the existing public poster experience or SBI UPI route.
 
-## Current status
+## Release status
 
-- Preparation code only; not deployed and not connected to PFA's live database.
-- Requires a dedicated PFA Supabase/Postgres project. Do not point it at either Sunfleurs project.
-- Requires Razorpay **Test Mode** credentials for staging.
-- The disposable PostgreSQL CI fixture passes, including the restricted-role payment-flow test and Node test suite.
-- No live payment activation, real donor data, production migration or public cutover is authorised by this branch.
+- Not deployed; not connected to PFA's live database; public intake remains disabled unless a complete, valid, approved policy is configured.
+- The current pull request is draft and unmerged.
+- CI uses disposable PostgreSQL 17 and test doubles. Passing CI is not evidence of a live Supabase connection, Razorpay Test Mode transaction, Render deployment, or donor message delivery.
+- No production migration, live payment, donor message, DNS change, or payment activation has occurred.
+- Use a dedicated PFA staging database only after PFA approval. Never use a Sunfleurs database, Supabase `service_role`, or a broad owner account.
 
 ## Routes
 
-- `GET /health` — service health.
-- `POST /api/payments/orders` — accepts a PFA request UUID and type; reads the amount/currency from the database, creates a Razorpay order server-side and records the payment attempt.
-- `POST /api/payments/verify` — checks the checkout signature against the server-stored order ID and fetches the payment from Razorpay. It deliberately does not mark the donation paid.
-- `POST /api/payments/webhook` — verifies the HMAC signature against the exact raw body, deduplicates event IDs and transactionally records a matching captured `order.paid` event.
+- `GET /health` — process liveness only.
+- `GET /ready` — readiness; returns success only when runtime configuration exists and PostgreSQL answers `SELECT 1`.
+- `GET /api/donations/policy` — exposes only an active, valid policy; otherwise fails closed.
+- `POST /api/donations/requests` — creates a policy-validated Sponsor-a-Day or flexible donation request using a UUID idempotency key.
+- `POST /api/payments/orders` — accepts a saved request reference and reads amount/currency from PostgreSQL; it never trusts a browser-supplied amount.
+- `POST /api/payments/verify` — verifies the checkout signature and fetches provider-side payment details. It does not mark the donation paid.
+- `POST /api/payments/webhook` — verifies the exact raw-body HMAC, deduplicates provider event IDs and transactionally records a matching captured payment. The verified webhook is authoritative.
 
-## Run locally
+## Acknowledgement delivery
+
+A database draft issues an acknowledgement number when a payment becomes verified and queues an outbox item only when the relevant receipt consent and contact channel are present. The worker core claims rows safely, rechecks consent and recipient, uses a stable provider idempotency key, retries with backoff, and moves exhausted or expired claims to manual review.
+
+**Delivery is not operational.** There is no configured email/WhatsApp provider adapter, provider credential, deployed worker process, schedule, production worker role, or evidence of a delivered donor message. Do not tell donors that electronic acknowledgements are being sent until the provider and worker have been configured and tested.
+
+## Local development
 
 1. Use Node.js 22 or newer.
-2. Copy `.env.example` to `.env` and fill values only in a private local environment.
-3. Use a disposable PFA staging database created after PFA approval and schema review.
-4. Run `npm install`, then `npm test`, then `npm start`.
+2. Install dependencies with `npm install`.
+3. Run `npm test`.
+4. Set the required environment variables privately before running `npm start`.
 
-The database connection must use the dedicated PFA project's direct/session Postgres connection string and a dedicated login principal (for example `pfa_payment_api_login`) that is a member of `pfa_payment_runtime`. The SQL draft creates only the restricted NOLOGIN role; the login principal and its credential must be provisioned out-of-band. Do not connect the application as `postgres`, Supabase `service_role`, or another broad owner. Keep all credentials out of GitHub and browser code. Confirm the effective database role on a staging connection before testing any endpoint.
+The manifest pins direct dependency versions, but this branch currently has no `package-lock.json`. Therefore the transitive dependency tree is not locked and installs are not fully reproducible. CI and the Render Blueprint currently use `npm install`, not `npm ci`. Do not switch to `npm ci` until a genuine lockfile has been generated from the manifest and verified. A lockfile generation attempt was blocked by npm registry resolution timeout; no fabricated or partial lockfile was committed.
 
-## Required work before staging
+## Security and database role
 
-- Reconcile every SQL column, constraint and trigger against the final approved PFA migration. CI currently applies the review SQL only to a disposable PostgreSQL fixture; it has not been applied to PFA's database.
-- Complete an approved donor-safe public status/receipt reference workflow; request creation is implemented in the isolated branch but remains fail-closed pending PFA policy and migration approval.
-- The current code implements durable order idempotency and donation-request idempotency, including same-key replay and a concurrent same-key PostgreSQL integration test. Complete staging tests for provider timeouts, receipt lookup and manual-reconciliation cases before enabling checkout.
-- Project lead's policy instructions recorded for preparation: donor chooses any donation amount, any sponsorship date is allowed with no daily cap, and phone/email are optional. PFA privacy wording, communication consent, refund policy and retention schedule still require confirmation.
-- Donor-entered amounts are validated and saved server-side. No PFA amount cap or increment is imposed. Razorpay online checkout has a technical minimum of ₹1 per transaction; the payment-order endpoint reads the saved amount from the database.
-- Review refunds, multiple payment attempts, webhook replay/concurrency and audit writes.
-- HTTP-level tests now cover `/health`, configuration failure, origin/preflight enforcement, order request wiring, checkout verification, provider capture matching, raw-body webhook handling and server-side provider authentication. These run against an ephemeral local HTTP server with fake dependencies.
-- Browser payment endpoints now enforce the configured exact origin; verify browser preflight behavior against the final Little Bowl origin in staging.
-- Add operational alerts and reconciliation monitoring.
-- Run the full PFA staging security checklist with fictional donor records.
-- Add a frontend checkout button only after the backend is deployed to a private staging URL and end-to-end tests pass.
+The Node PostgreSQL pool requires TLS certificate verification (`rejectUnauthorized: true`). The SQL draft creates a restricted NOLOGIN runtime role; a dedicated LOGIN principal and credential must be provisioned out-of-band. Before staging, verify the actual connection's effective role, inherited memberships, grants, pooler mode and TLS behavior. Never connect the application as `postgres`, Supabase `service_role`, or another broad owner. Keep credentials out of GitHub and browser code.
 
-## Important integration constraints
+## Remaining release gates
 
-- Amounts are integer paise. The donor enters the amount in the form; the server validates it against the active policy and persists it. Payment-order creation then reads the saved amount from the database, never trusting an amount supplied to the order endpoint.
-- The browser never decides whether a donation is paid.
-- Checkout signature verification is not a substitute for the webhook ledger update.
-- The webhook handler only accepts configured event types and uses raw request bytes.
-- Never put Razorpay secrets, database credentials or Supabase secret keys in frontend code.
+1. PFA approval of the final privacy notice, communication/receipt consent wording, retention schedule, refund policy and operating authority.
+2. Generate and verify a genuine npm lockfile; then change CI and Render to deterministic installation.
+3. Review all SQL against the final approved PFA schema and provision the dedicated staging login/role safely.
+4. Run live staging checks with fictional data: Razorpay Test Mode create/lookup, timeout and retry, signed webhook delivery/replay, reconciliation and failure injection.
+5. Select and approve an acknowledgement delivery provider; implement and deploy its adapter/worker with secret management, idempotency and delivery evidence.
+6. Complete donor-safe receipt/status retrieval, refund processing/reconciliation and operational monitoring before any public payment activation.
+7. Review the donor-facing form and complete browser end-to-end checks against the deployed private staging backend.
+
+## Donation policy implementation notes
+
+The project lead's recorded policy decisions for implementation are: any donation amount, any sponsorship date, no per-day sponsorship limit, and optional phone/email contact details. The donor name remains required in the current implementation. Razorpay's technical minimum of ₹1 per online transaction is enforced; this is a provider constraint, not a PFA-imposed minimum. PFA must approve the final policy text and supporting privacy/consent/retention terms before enabling intake.
+
+## Safety invariants
+
+- Amounts are integer paise, validated and persisted server-side. Order creation reads the saved amount from the database.
+- Browser checkout signature verification is not a substitute for the webhook ledger update.
+- A timeout or uncertain provider response must not trigger an automatic replacement order; receipt lookup and reconciliation are required.
+- Conflicting captured payment IDs must not overwrite the first verified payment; they are recorded for staff reconciliation.
+- No electronic acknowledgement is sent without the latest explicit channel-specific receipt consent and a matching recipient.
+- Existing SBI UPI and the public poster/share experience remain outside this backend draft.
