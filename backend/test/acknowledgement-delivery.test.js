@@ -36,6 +36,8 @@ test("delivery worker sends claimed item with stable provider idempotency key an
   assert.equal(sent[0].idempotencyKey, "pfa-ack-ack-1-email");
   assert.equal(JSON.stringify(result).includes("donor@example.invalid"), false);
   assert.ok(pool.calls.some(call => String(call.sql).includes("SKIP LOCKED")));
+  assert.ok(pool.calls.some(call => String(call.sql).includes("attempt_count >= $1")
+    && call.params?.[0] === 8 && String(call.sql).includes("status='manual_review'")));
   assert.ok(pool.calls.some(call => String(call.sql).includes("status='sent'")));
 });
 
