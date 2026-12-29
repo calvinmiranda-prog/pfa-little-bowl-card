@@ -340,13 +340,12 @@ test("public donation writer inserts request, consent and privacy evidence atomi
       wording: "CI-only receipt wording.", required: false,
     }],
     sponsorDay: {
-      enabled: true, amountPaise: 250000,
+      enabled: true,
       allowedCategories: ["memorial", "birthday", "anniversary", "general"],
       maxMessageLength: 300,
     },
     flexibleDonation: {
-      enabled: true, minimumPaise: 10000, maximumPaise: 1000000,
-      incrementPaise: 10000, maxPurposeLength: 200, maxMessageLength: 300,
+      enabled: true, maxPurposeLength: 200, maxMessageLength: 300,
     },
   };
   try {
@@ -422,7 +421,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
         ok: true,
         request: {
           sponsorshipDate: "2027-01-11", donorName: "CI Tamper Attempt",
-          amountPaise: 1, currency: "INR", privacyNoticeAccepted: true,
+          amountPaise: 99, currency: "INR", privacyNoticeAccepted: true,
           policyVersion: "ci-policy-1", privacyNoticeVersion: "ci-privacy-1",
           retentionScheduleId: "ci-retention-1",
           retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
