@@ -48,6 +48,24 @@ test("health endpoint is available without payment secrets and exposes no enviro
   });
 });
 
+test("donation policy endpoint enforces exact browser origin and returns CORS headers", async () => {
+  const app = createApp({ config: CONFIG, pool: fakePool, rateLimiter: noRateLimit });
+  await withServer(app, async (base) => {
+    const denied = await fetch(base + "/api/donations/policy", {
+      headers: { Origin: "https://attacker.example" },
+    });
+    assert.equal(denied.status, 403);
+    assert.equal(denied.headers.get("access-control-allow-origin"), null);
+
+    const allowed = await fetch(base + "/api/donations/policy", {
+      headers: { Origin: ORIGIN },
+    });
+    assert.equal(allowed.status, 503);
+    assert.equal(allowed.headers.get("access-control-allow-origin"), ORIGIN);
+    assert.equal(allowed.headers.get("cache-control"), "no-store");
+  });
+});
+
 test("payment routes fail closed when configuration or database is missing", async () => {
   await withServer(createApp({ rateLimiter: noRateLimit }), async (base) => {
     const response = await fetch(base + "/api/payments/orders", {
@@ -80,7 +98,7 @@ test("allowed browser preflight returns the exact origin and required headers", 
     });
     assert.equal(response.status, 204);
     assert.equal(response.headers.get("access-control-allow-origin"), ORIGIN);
-    assert.equal(response.headers.get("access-control-allow-methods"), "POST, OPTIONS");
+    assert.equal(response.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
     assert.match(response.headers.get("access-control-allow-headers"), /Idempotency-Key/i);
   });
 });
