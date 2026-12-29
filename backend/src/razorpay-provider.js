@@ -14,6 +14,7 @@ export function createRazorpayProvider({ keyId, keySecret, fetchImpl = fetch }) 
       headers: {
         Authorization: "Basic " + authorization,
         "Content-Type": "application/json",
+        ...(idempotencyKey ? { "X-Refund-Idempotency": idempotencyKey } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(12_000),
@@ -59,9 +60,41 @@ export function createRazorpayProvider({ keyId, keySecret, fetchImpl = fetch }) 
           return { items, incomplete: false, count: items.length };
         }
       }
-      // A full final page means there may be more matches. Do not claim the
-      // receipt lookup is exhaustive after the bounded recovery scan.
       return { items, incomplete: true, count: items.length };
+    },
+    createRefund(paymentId, { amountPaise, receipt, idempotencyKey }) {
+      if (typeof paymentId !== "string" || !/^pay_[A-Za-z0-9]+$/.test(paymentId)) {
+        throw new TypeError("Invalid Razorpay payment ID.");
+      }
+      if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
+        throw new TypeError("A positive full refund amount in paise is required.");
+      }
+      if (typeof receipt !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(receipt)) {
+        throw new TypeError("Invalid Razorpay refund receipt.");
+      }
+      if (typeof idempotencyKey !== "string"
+          || !/^[A-Za-z0-9_-]{10,128}$/.test(idempotencyKey)) {
+        throw new TypeError("Invalid Razorpay refund idempotency key.");
+      }
+      return request("/payments/" + encodeURIComponent(paymentId) + "/refund", {
+        method: "POST",
+        body: { amount: amountPaise, receipt },
+        idempotencyKey,
+      });
+    },
+    getRefund(paymentId, refundId) {
+      if (typeof paymentId !== "string" || !/^pay_[A-Za-z0-9]+$/.test(paymentId)
+          || typeof refundId !== "string" || !/^rfnd_[A-Za-z0-9]+$/.test(refundId)) {
+        throw new TypeError("Invalid Razorpay refund reference.");
+      }
+      return request("/payments/" + encodeURIComponent(paymentId)
+        + "/refunds/" + encodeURIComponent(refundId));
+    },
+    getRefunds(paymentId) {
+      if (typeof paymentId !== "string" || !/^pay_[A-Za-z0-9]+$/.test(paymentId)) {
+        throw new TypeError("Invalid Razorpay payment ID.");
+      }
+      return request("/payments/" + encodeURIComponent(paymentId) + "/refunds");
     },
   });
 }
