@@ -77,6 +77,7 @@ async function processRefundWebhook({ pool, event, eventId }) {
   const databaseApi = createRazorpayRefundWebhookDatabaseApi({ pool });
   const result = await databaseApi.processRefundEvent({
     eventId,
+    eventType: event.event,
     refundId: refund.id,
     paymentId: refund.payment_id,
     amountPaise: refund.amount,
