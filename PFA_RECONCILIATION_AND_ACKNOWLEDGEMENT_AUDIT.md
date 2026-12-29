@@ -4,18 +4,15 @@ Status: review note for the isolated `razorpay-backend-prep` branch. No runtime 
 
 ## 1. Critical reconciliation finding: a second captured payment can be hidden
 
-In `backend/src/webhook-processor.js`, when the payment transaction is already `verified_paid`, the handler marks a newly received `order.paid` event as processed and returns “Payment already verified”. It does not compare the incoming Razorpay payment ID with the existing `payment_transactions.gateway_payment_id`.
+**Status: partially corrected in the current branch.** The webhook processor now compares the incoming payment ID with `payment_transactions.gateway_payment_id` while holding the payment row lock. A same-ID replay is acknowledged idempotently. A different captured payment ID is marked rejected, and both IDs plus `reconciliation_required: true` are retained in the restricted `webhook_events.payload_redacted` record. The original verified ledger ID and `verified_paid` state are preserved. Disposable-PostgreSQL integration tests cover both same-ID replay and a conflicting second payment ID.
 
-This is safe only for a replay referring to the same captured payment. If a different captured payment ID is reported for the same order, it must not be silently treated as a duplicate. It may represent a second charge or an inconsistent provider event and needs a separate reconciliation incident.
-
-**Required correction before live use:**
-- Compare the incoming payment ID to the ledger's existing `gateway_payment_id` while holding the payment row lock.
-- Same payment ID: treat as a duplicate/late event, preserve the original financial evidence and acknowledge idempotently.
-- Different payment ID: record the signed event as rejected or needing manual reconciliation, retain the conflicting provider identifiers and amount in a restricted incident/audit record, and alert an authorised operator.
+**Still required before live use:**
+- Move conflict evidence into a dedicated, append-only reconciliation incident/evidence table with explicit uniqueness and provider-event linkage; do not rely on a JSON field in the general webhook event table as the final incident register.
+- Add an authorised-operator alert and a restricted staff review/resolution workflow with actor, reason, timestamps and immutable audit evidence.
+- Add tests for concurrent distinct events and repeat delivery of the conflicting event, including exactly-once incident creation and preservation of both payment IDs.
 - Never overwrite the first verified payment ID or mark a second payment as already reconciled.
-- Add PostgreSQL integration tests for same-payment replay, different-payment capture against an already-paid order, concurrent distinct events, and repeat delivery of the conflicting event.
 
-The existing `payment_transactions` row stores only one gateway payment ID. A reviewed incident/evidence design is required so a second captured payment can be recorded without overwriting the original payment. Do not improvise a second ledger row that violates the current one-attempt/one-payment assumptions.
+The existing `payment_transactions` row stores only one gateway payment ID. The current webhook record is an interim safety record, not a complete second-capture accounting or refund workflow. Do not improvise a second ledger row that violates the current one-attempt/one-payment assumptions.
 
 ## 2. Acknowledgements are constrained but not operationally implemented
 
@@ -58,7 +55,7 @@ It must show the provider receipt, order/payment identifiers, amount/currency, r
 
 ## 5. Release gates
 
-1. Fix and test the different-payment-ID-after-paid edge case, with durable evidence for the conflicting capture.
+1. Complete the different-payment-ID-after-paid path with a dedicated append-only incident record, staff alert/reconciliation workflow and concurrency/replay tests. The webhook-level detection and interim evidence record are now implemented and CI-tested.
 2. Design and implement acknowledgement issuance and delivery outbox with idempotent retries.
 3. Implement restricted staff reconciliation and alerting.
 4. Test all concurrency and late-event cases against disposable PostgreSQL, then Razorpay Test Mode.
