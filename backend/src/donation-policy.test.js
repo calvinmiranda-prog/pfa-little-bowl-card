@@ -72,11 +72,13 @@ test("policy may explicitly collect neither phone nor email", () => {
   const noContact = {
     ...VALID_POLICY,
     contactFields: { donorNameRequired: true, phone: "not_collected", email: "not_collected" },
+    consentRules: [],
   };
   const result = resolveDonationPolicy(noContact, NOW);
   assert.equal(result.enabled, true);
   assert.equal(result.policy.contactFields.phone, "not_collected");
   assert.equal(result.policy.contactFields.email, "not_collected");
+  assert.deepEqual(result.policy.consentRules, []);
 });
 
 test("valid policy returns server-owned sponsor terms and INR currency", () => {
