@@ -94,7 +94,7 @@ VALUES
 SET ROLE pfa_payment_runtime;
 SELECT * FROM private.pfa_request_full_refund_by_capability(
   repeat('c',64), repeat('a',64)
-) \\gset public_refund_
+) \gset public_refund_
 
 DO $$
 BEGIN
