@@ -11,6 +11,9 @@ on:
       - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
       - "database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql"
       - "database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql"
+      - "database/PFA_REFUND_LEDGER_FOUNDATION_REVIEW_DRAFT.sql"
+      - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
+      - "backend/test/postgres-refund-request.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
   push:
     branches:
@@ -83,6 +86,10 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql
       - name: Apply acknowledgement and delivery outbox draft to disposable PostgreSQL
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql
+      - name: Apply refund ledger foundation review draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_LEDGER_FOUNDATION_REVIEW_DRAFT.sql
+      - name: Apply trusted refund request transaction draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql
       - name: Assert runtime role cannot read donor PII or alter financial terms
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-privilege-boundary.sql
       - name: Test staff reconciliation permissions and audit trail
@@ -91,4 +98,6 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-runtime-payment-flow.sql
       - name: Test acknowledgement issuance and delivery outbox
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-acknowledgement-outbox.sql
+      - name: Test idempotent refund request transaction
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-request.sql
       - run: npm test
