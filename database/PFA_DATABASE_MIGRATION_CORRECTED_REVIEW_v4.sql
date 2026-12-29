@@ -199,7 +199,7 @@ create table if not exists public.reminders (
   scheduled_at timestamptz not null,
   status text not null default 'scheduled'
     check (status in ('scheduled','sent','paused','cancelled','failed')),
-  channel text not null check (channel in ('email','whatsapp')),
+  channel text not null check (channel in ('email','whatsapp','sms')),
   sent_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
