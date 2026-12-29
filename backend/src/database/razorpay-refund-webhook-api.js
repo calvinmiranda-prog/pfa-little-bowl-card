@@ -13,7 +13,8 @@ export function createRazorpayRefundWebhookDatabaseApi({ pool }) {
           || typeof refundId !== "string" || !/^rfnd_[A-Za-z0-9]+$/.test(refundId)
           || typeof paymentId !== "string" || !/^pay_[A-Za-z0-9]+$/.test(paymentId)
           || !Number.isSafeInteger(amountPaise) || amountPaise <= 0
-          || currency !== "INR" || !["pending", "processed", "failed"].includes(providerStatus)\n          || !(({ "refund.created": "pending", "refund.processed": "processed", "refund.failed": "failed" })[eventType] === providerStatus)
+          || currency !== "INR" || !["pending", "processed", "failed"].includes(providerStatus)
+          || ({ "refund.created": "pending", "refund.processed": "processed", "refund.failed": "failed" })[eventType] !== providerStatus
           || (failureCode !== null && (typeof failureCode !== "string" || failureCode.length > 200))) {
         throw new TypeError("Invalid refund webhook arguments.");
       }
