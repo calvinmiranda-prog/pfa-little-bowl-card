@@ -96,3 +96,18 @@ Unit tests cover successful delivery, stable idempotency-key construction, retry
 
 
 Worker hardening update: delivery completion/failure state and acknowledgement delivery status now commit together. A database error after provider acceptance bubbles up instead of being misclassified as a provider delivery failure; the lease recovery path retries with the same provider idempotency key. Recipient addresses/numbers are trimmed and revalidated at claim time.
+
+
+## 8. Send-time consent and worker-claim fencing — 29 December 2026
+
+A further review found that the previous worker implementation checked consent while claiming an outbox item, but did not re-read consent immediately before calling the provider. A donor could therefore withdraw consent during the interval between claim and send.
+
+The worker has now been hardened:
+- It re-reads the latest channel-specific receipt consent and current recipient immediately before provider delivery. If consent or a usable recipient is no longer present, it suppresses the send and moves the item to manual review.
+- Each claim receives a fresh database-generated `claim_token`. Success, failure and manual-review finalisation are conditional on that exact token, preventing a worker whose ten-minute lease expired from overwriting a later worker's outcome.
+- The token is cleared when an item leaves the sending state or its lease expires.
+- Tests now cover updated recipient use, consent/recipient withdrawal suppression, and stale-claim finalisation rejection.
+
+Commits: `3caa677bf4abc2797b13303828f370660f5ab4fe` (worker), `34bd25ee8da3f93272dbf2639237146e5a875d84` (schema), `0b797acdc4214d2b46643bb1cf9677f73d4ed598` and `75d40c525addd451655770ebff858735949167e0` (tests).
+
+CI for the final test commit is still running. Earlier runs against the intermediate worker/schema commits failed because the test fixture had not yet been updated for claim tokens; those failures are not being represented as passes. No provider adapter, live worker, donor delivery, database migration or production change has been enabled.
