@@ -4,7 +4,7 @@
 
 This contract defines the database behaviour required by the Node adapters:
 - `private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)`
-- `private.pfa_process_razorpay_refund_event(text,text,text,bigint,text,text,text)`
+- `private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)`
 
 The functions must be implemented only after reconciling the exact table definitions, constraints, triggers, and status enums in the complete approved PFA migration set. The original base migration currently visible in this branch is not sufficient on its own to establish the additive payment/refund table definitions. Do not infer those definitions.
 
@@ -85,7 +85,7 @@ private.pfa_process_razorpay_refund_event(
 - Refund ID matches `rfnd_[A-Za-z0-9]+`.
 - Payment ID matches `pay_[A-Za-z0-9]+`.
 - Amount is positive integer paise; currency exactly `INR`.
-- Provider status is one of `pending`, `processed`, `failed`.
+- Event type is exactly `refund.created`, `refund.processed`, or `refund.failed`.\n- Event type/status pair must be one of (`refund.created`,`pending`), (`refund.processed`,`processed`), or (`refund.failed`,`failed`).\n- Provider status is one of `pending`, `processed`, `failed`.
 - Failure code/reason is optional, bounded, and redacted before persistence. Never store arbitrary full provider payloads.
 
 ### Transaction and lock order
