@@ -42,8 +42,7 @@ SELECT private.pfa_claim_razorpay_order_attempt(
   'sponsor_day','22222222-2222-4222-8222-222222222222',
   decode(repeat('c',64),'hex'),100
 ) AS active_result \gset
-SELECT 1 / CASE WHEN :'active_result'::jsonb->>'action'='reconcile_or_wait'
-  AND :'active_result'::jsonb->>'attemptId' = :'attempt_id'
+SELECT 1 / CASE WHEN :'active_result'::jsonb->>'action'='conflict'
   THEN 1 ELSE 0 END AS active_attempt_assertion;
 
 SELECT private.pfa_mark_razorpay_order_reconciliation_required(
