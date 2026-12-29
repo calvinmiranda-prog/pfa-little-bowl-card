@@ -49,6 +49,38 @@ begin
  end if;
 end $$;
 
+-- Checkout verification uses the same execute-only API identity and
+-- returns only the stored order/amount/currency/state, not table access.
+do $
+begin
+ if pg_catalog.has_table_privilege('pfa_webhook_api_test',
+      'public.payment_transactions','SELECT') then
+   raise exception 'Checkout API identity unexpectedly has direct payment SELECT';
+ end if;
+ if not pg_catalog.has_function_privilege(
+      'pfa_webhook_api_test',
+      'private.pfa_get_razorpay_checkout_verification(uuid)','EXECUTE') then
+   raise exception 'Checkout API identity lacks verification function EXECUTE';
+ end if;
+end $;
+
+set role pfa_webhook_api_test;
+select private.pfa_get_razorpay_checkout_verification(
+ '94444444-4444-4444-8444-444444444444'
+) as verification_result \\gset
+select 1 / case when :'verification_result'::jsonb->>'found'='true'
+  and :'verification_result'::jsonb->>'orderId'='order_ciCaptured001'
+  and (:'verification_result'::jsonb->>'amountPaise')::bigint=12500
+  and :'verification_result'::jsonb->>'currency'='INR'
+  and :'verification_result'::jsonb->>'status'='pending'
+  then 1 else 0 end as checkout_verification_lookup_assertion;
+select private.pfa_get_razorpay_checkout_verification(
+ '97777777-7777-4777-8777-777777777777'
+) as missing_verification_result \\gset
+select 1 / case when :'missing_verification_result'::jsonb->>'found'='false'
+  then 1 else 0 end as missing_checkout_record_assertion;
+reset role;
+
 set role pfa_webhook_api_test;
 select private.pfa_process_razorpay_captured_payment(
  'evt_ci_capture_001','order_ciCaptured001','pay_ciCaptured001',12500,'INR'
