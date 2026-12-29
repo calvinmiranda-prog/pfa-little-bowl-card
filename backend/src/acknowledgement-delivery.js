@@ -28,7 +28,15 @@ export async function processAcknowledgementOutbox({
   try {
     await client.query("BEGIN");
     await client.query(
-      "UPDATE public.acknowledgement_delivery_outbox SET status='failed', next_attempt_at=now(), updated_at=now(), last_error_code='worker_lease_expired', claimed_at=null WHERE status='sending' AND claimed_at < now() - interval '10 minutes'"
+      "WITH expired AS ( " +
+      "UPDATE public.acknowledgement_delivery_outbox " +
+      "SET status=CASE WHEN attempt_count >= $1 THEN 'manual_review' ELSE 'failed' END, " +
+      "next_attempt_at=now(), updated_at=now(), last_error_code='worker_lease_expired', claimed_at=null " +
+      "WHERE status='sending' AND claimed_at < now() - interval '10 minutes' " +
+      "RETURNING acknowledgement_id, status " +
+      ") UPDATE public.acknowledgements a SET delivery_status='manual' " +
+      "FROM expired e WHERE e.acknowledgement_id=a.id AND e.status='manual_review'",
+      [maxAttempts]
     );
     const rows = await client.query(
       "SELECT o.id AS outbox_id, o.acknowledgement_id, o.channel, o.attempt_count, a.acknowledgement_number, coalesce(r.email,f.email) AS email, coalesce(r.phone,f.phone) AS phone " +
