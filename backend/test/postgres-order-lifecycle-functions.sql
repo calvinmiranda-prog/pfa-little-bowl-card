@@ -53,15 +53,15 @@ SELECT 1 / CASE WHEN :'marked_result'::jsonb->>'action'='marked'
   THEN 1 ELSE 0 END AS mark_reconciliation_assertion;
 
 SELECT private.pfa_attach_razorpay_order(
-  :'attempt_id'::uuid,'order_ci_function_001'
+  :'attempt_id'::uuid,'order_ciFunction001'
 ) AS attached_result \gset
 SELECT 1 / CASE WHEN :'attached_result'::jsonb->>'action'='order_ready'
-  AND :'attached_result'::jsonb->>'orderId'='order_ci_function_001'
+  AND :'attached_result'::jsonb->>'orderId'='order_ciFunction001'
   THEN 1 ELSE 0 END AS attach_order_assertion;
 
 -- Repeated attachment is idempotent.
 SELECT private.pfa_attach_razorpay_order(
-  :'attempt_id'::uuid,'order_ci_function_001'
+  :'attempt_id'::uuid,'order_ciFunction001'
 ) AS attach_replay_result \gset
 SELECT 1 / CASE WHEN :'attach_replay_result'::jsonb->>'action'='order_ready'
   THEN 1 ELSE 0 END AS attach_replay_assertion;
@@ -72,7 +72,7 @@ SELECT 1 / CASE WHEN (
   SELECT count(*)=1 FROM public.payment_order_attempts
    WHERE id=:'attempt_id'::uuid
      AND state='created'
-     AND provider_order_id='order_ci_function_001'
+     AND provider_order_id='order_ciFunction001'
 ) THEN 1 ELSE 0 END AS one_attempt_assertion;
 
 SELECT 1 / CASE WHEN (
