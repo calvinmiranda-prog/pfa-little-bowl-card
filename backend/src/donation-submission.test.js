@@ -30,7 +30,7 @@ const POLICY_RESOLVED = resolveDonationPolicy(POLICY, NOW).policy;
 test("Sponsor-a-Day accepts donor-entered amount and rejects amounts below Razorpay minimum", () => {
   const base = {
     sponsorshipDate: "2027-01-10", amountPaise: 400000, donorName: "Test Donor", phone: "9999999999",
-    dedicationCategory: "birthday", privacyNoticeAccepted: true,
+    dedicationCategory: "birthday", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
   };
   const result = buildSponsorDaySubmission(base, POLICY_RESOLVED);
   assert.equal(result.ok, true);
@@ -42,7 +42,7 @@ test("Sponsor-a-Day accepts donor-entered amount and rejects amounts below Razor
 });
 
 test("Sponsor-a-Day requires configured contact and valid date", () => {
-  const base = { sponsorshipDate: "2027-02-30", amountPaise: 100, donorName: "Test", privacyNoticeAccepted: true, dedicationCategory: "general" };
+  const base = { sponsorshipDate: "2027-02-30", amountPaise: 100, donorName: "Test", privacyNoticeAccepted: true, refundCapability: "A".repeat(43), dedicationCategory: "general" };
   assert.equal(buildSponsorDaySubmission(base, POLICY_RESOLVED).ok, false);
   assert.equal(buildSponsorDaySubmission({ ...base, sponsorshipDate: "2027-02-28" }, POLICY_RESOLVED).ok, false);
 });
@@ -75,7 +75,7 @@ test("unapproved and duplicate consent submissions are rejected", () => {
 
 test("optional consent events retain the approved wording and policy version", () => {
   const result = buildFlexibleDonationSubmission({
-    donorName: "Test", phone: "9999999999", amountPaise: 10000, privacyNoticeAccepted: true,
+    donorName: "Test", phone: "9999999999", amountPaise: 10000, privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
     consents: [{ purpose: "marketing", channel: "whatsapp", consented: false }],
   }, POLICY_RESOLVED);
   assert.equal(result.ok, true);
@@ -93,7 +93,7 @@ test("donor may submit Sponsor-a-Day without phone or email when both are option
   }, NOW).policy;
   const result = buildSponsorDaySubmission({
     sponsorshipDate: "2027-01-10", amountPaise: 100, donorName: "Test Donor",
-    dedicationCategory: "general", privacyNoticeAccepted: true,
+    dedicationCategory: "general", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
   }, noContactPolicy);
   assert.equal(result.ok, true);
   assert.equal(result.request.phone, undefined);
