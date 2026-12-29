@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-const positivePaise = z.number().int().positive().safe();
 const nonBlank = z.string().trim().min(1);
 const isoTimestamp = z.string().datetime({ offset: true });
 
