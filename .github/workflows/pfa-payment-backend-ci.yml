@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql"
       - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
       - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
       - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
@@ -24,6 +25,7 @@ on:
       - "razorpay-backend-prep"
     paths:
       - "backend/**"
+      - "database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql"
       - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
       - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
       - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
@@ -91,6 +93,14 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-bootstrap.sql
       - name: Apply v4 review schema to disposable PostgreSQL
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql
+      - name: Mirror Supabase default-privilege hardening for the CI database owner
+        run: |
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE pfa_test IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated, service_role"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE pfa_test IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated, service_role"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE pfa_test IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated, service_role"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE pfa_test REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC"
+      - name: Assert hardened default privileges
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-default-privileges.sql
       - name: Apply additive order-attempt draft to disposable PostgreSQL
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql
       - name: Apply production permission candidate to disposable PostgreSQL
