@@ -22,7 +22,8 @@ VALUES
    'razorpay', 'order_refund_ci', 'pay_refund_ci', 'evt_refund_ci',
    25000, 'INR', 'verified_paid', 'online', 'gateway_webhook', now());
 
-SET ROLE pfa_payment_runtime;
+-- Owner-side fixture check of the inner transaction. The application runtime
+-- must not receive EXECUTE on this payment-ID entry point.
 SELECT * FROM private.pfa_request_full_refund(
   '33333333-3333-4333-8333-333333333333',
   repeat('a',64)
@@ -32,8 +33,6 @@ SELECT * FROM private.pfa_request_full_refund(
   '33333333-3333-4333-8333-333333333333',
   repeat('a',64)
 ) \gset retry_
-
-RESET ROLE;
 
 DO $$
 DECLARE
@@ -66,8 +65,7 @@ END
 $$;
 
 -- Changed idempotency key cannot create a second request for the same payment.
-SET ROLE pfa_payment_runtime;
-DO $$
+DO $
 BEGIN
   BEGIN
     PERFORM * FROM private.pfa_request_full_refund(
@@ -79,8 +77,6 @@ BEGIN
   END;
 END
 $$;
-RESET ROLE;
-
 SELECT 'PFA refund request transaction tests passed' AS result;
 
 
@@ -92,6 +88,18 @@ VALUES
   ('sponsor_day', '22222222-2222-4222-8222-222222222222', repeat('c',64));
 
 SET ROLE pfa_payment_runtime;
+DO $
+BEGIN
+  IF has_function_privilege(current_user,
+       'private.pfa_request_full_refund(uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Runtime role must not execute the inner payment-ID refund function';
+  END IF;
+  IF NOT has_function_privilege(current_user,
+       'private.pfa_request_full_refund_by_capability(text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Runtime role must execute the donor-capability refund entry point';
+  END IF;
+END
+$;
 SELECT * FROM private.pfa_request_full_refund_by_capability(
   repeat('c',64), repeat('a',64)
 ) \gset public_refund_
