@@ -8,9 +8,7 @@ const contactFieldRules = z.object({
   donorNameRequired: z.literal(true),
   phone: z.enum(["required", "optional", "not_collected"]),
   email: z.enum(["required", "optional", "not_collected"]),
-}).strict().refine((rules) => rules.phone !== "not_collected" || rules.email !== "not_collected", {
-  message: "At least one contact channel must be collected.",
-});
+}).strict();
 
 const consentRule = z.object({
   purpose: z.enum(["receipt", "transactional_update", "reminder", "annual_reminder", "marketing"]),
