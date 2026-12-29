@@ -120,6 +120,10 @@ test("PostgreSQL enforces order-attempt identity, uniqueness and state rules", {
         roleClient.query("SELECT donor_name FROM public.sponsor_day_requests"),
         /permission denied/i,
       );
+      await assert.rejects(
+        roleClient.query("SELECT capability_hash FROM private.pfa_donor_refund_capabilities"),
+        /permission denied/i,
+      );
     } finally {
       await roleClient.query("RESET ROLE");
       roleClient.release();
