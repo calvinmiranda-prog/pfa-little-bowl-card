@@ -12,8 +12,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Must be set to the exact staging page origin before the service can start.
+      # Do not point a staging backend at the live PFA website.
       - key: PUBLIC_SITE_ORIGIN
-        value: https://littlebowl.pfa.sunfleurs.com
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: RAZORPAY_KEY_ID
