@@ -14,6 +14,8 @@ on:
       - "database/PFA_REFUND_LEDGER_FOUNDATION_REVIEW_DRAFT.sql"
       - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
       - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
+      - "database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql"
+      - "backend/test/postgres-refund-submission-claim.sql"
       - "backend/test/postgres-refund-request.sql"
       - "backend/test/postgres-refund-runtime-permissions.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
@@ -31,6 +33,8 @@ on:
       - "database/PFA_REFUND_LEDGER_FOUNDATION_REVIEW_DRAFT.sql"
       - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
       - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
+      - "database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql"
+      - "backend/test/postgres-refund-submission-claim.sql"
       - "backend/test/postgres-refund-request.sql"
       - "backend/test/postgres-refund-runtime-permissions.sql"
       - ".github/workflows/pfa-payment-backend-ci.yml"
@@ -77,6 +81,7 @@ jobs:
       - run: node --check src/public-donation-writer.js
       - run: node --check src/webhook-processor.js
       - run: node --check src/acknowledgement-delivery.js
+      - run: node --check src/refund-submission-worker.js
       - name: Bootstrap disposable PostgreSQL fixture
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-bootstrap.sql
       - name: Apply v4 review schema to disposable PostgreSQL
@@ -111,4 +116,8 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql
       - name: Test restricted refund runtime permissions
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-runtime-permissions.sql
+      - name: Apply atomic refund submission claim function
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql
+      - name: Test atomic refund submission claim
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-submission-claim.sql
       - run: npm test
