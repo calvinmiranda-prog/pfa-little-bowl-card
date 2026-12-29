@@ -105,3 +105,16 @@ test("disabled donation types fail closed", () => {
   const disabled = { ...POLICY_RESOLVED, sponsorDay: { ...POLICY_RESOLVED.sponsorDay, enabled: false } };
   assert.equal(buildSponsorDaySubmission({}, disabled).status, 503);
 });
+
+
+test("donation submissions reject malformed or noncanonical refund capabilities", () => {
+  const valid = {
+    sponsorshipDate: "2027-01-10", amountPaise: 100, donorName: "Test Donor",
+    dedicationCategory: "general", privacyNoticeAccepted: true,
+    refundCapability: Buffer.alloc(32).toString("base64url"),
+  };
+  assert.equal(buildSponsorDaySubmission(valid, POLICY_RESOLVED).ok, true);
+  for (const token of ["A".repeat(42), "A".repeat(42) + "B", "A".repeat(44), "A".repeat(42) + "="]) {
+    assert.equal(buildSponsorDaySubmission({ ...valid, refundCapability: token }, POLICY_RESOLVED).ok, false);
+  }
+});
