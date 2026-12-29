@@ -371,6 +371,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
     });
     const requestSubmission = {
       ok: true,
+      refundCapability: Buffer.alloc(32).toString("base64url"),
       request: {
         sponsorshipDate: "2027-01-10",
         amountPaise: 250000,
@@ -379,7 +380,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
         dedicationCategory: "birthday",
         amountPaise: 250000,
         currency: "INR",
-        privacyNoticeAccepted: true,
+        privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
         policyVersion: "ci-policy-1",
         privacyNoticeVersion: "ci-privacy-1",
         retentionScheduleId: "ci-retention-1",
@@ -422,7 +423,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
         ok: true,
         request: {
           sponsorshipDate: "2027-01-11", donorName: "CI Tamper Attempt",
-          amountPaise: 99, currency: "INR", privacyNoticeAccepted: true,
+          amountPaise: 99, currency: "INR", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
           policyVersion: "ci-policy-1", privacyNoticeVersion: "ci-privacy-1",
           retentionScheduleId: "ci-retention-1",
           retentionEffectiveAt: "2026-12-28T00:00:00.000Z",
@@ -430,6 +431,9 @@ test("public donation writer inserts request, consent and privacy evidence atomi
         consentEvents: [],
       },
     }), /Sponsor-a-Day request does not match active policy/);
+    const storedCapability = await pool.query("SELECT capability_hash FROM private.pfa_donor_refund_capabilities WHERE request_type = 'sponsor_day' AND request_id = $1", [requestId]);
+    assert.equal(storedCapability.rowCount, 1);
+    assert.equal(storedCapability.rows[0].capability_hash, createHash("sha256").update(Buffer.alloc(32)).digest("hex"));
     const stored = await pool.query(
       "SELECT amount_paise, currency, privacy_notice_version, privacy_notice_accepted_at FROM public.sponsor_day_requests WHERE id = $1",
       [requestId],
@@ -454,6 +458,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
     assert.equal(audit.rows[0].after_snapshot.privacy_notice_version, "ci-privacy-1");
   } finally {
     if (requestId) {
+      await pool.query("DELETE FROM private.pfa_donor_refund_capabilities WHERE request_id = $1", [requestId]).catch(() => {});
       await pool.query("DELETE FROM private.pfa_public_donation_request_idempotency WHERE request_id = $1", [requestId]).catch(() => {});
       await pool.query("DELETE FROM public.communication_consents WHERE sponsor_day_request_id = $1", [requestId]).catch(() => {});
       await pool.query("DELETE FROM public.admin_audit_log WHERE entity_id = $1", [requestId]).catch(() => {});
