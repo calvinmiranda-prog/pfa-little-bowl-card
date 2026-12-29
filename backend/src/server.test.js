@@ -347,7 +347,7 @@ test("public donation intake rejects browser-supplied amount and currency", asyn
   await withServer(app, async (base) => {
     const response = await fetch(base + "/api/donations/requests", {
       method: "POST",
-      headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", "Idempotency-Key": "33333333-3333-4333-8333-333333333333" },
       body: JSON.stringify({
         requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
         donorName: "Test Donor", dedicationCategory: "birthday",
