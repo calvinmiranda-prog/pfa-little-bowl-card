@@ -373,6 +373,7 @@ test("public donation writer inserts request, consent and privacy evidence atomi
       ok: true,
       request: {
         sponsorshipDate: "2027-01-10",
+        amountPaise: 250000,
         donorName: "CI Public Intake Donor",
         phone: "9999999999",
         dedicationCategory: "birthday",
