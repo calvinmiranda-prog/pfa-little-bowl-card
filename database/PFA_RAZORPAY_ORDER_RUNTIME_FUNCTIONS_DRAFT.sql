@@ -243,6 +243,12 @@ begin
   if v_attempt.state='reconciliation_required' then
     return pg_catalog.jsonb_build_object('action','unchanged');
   end if;
+  -- A concurrent recovery request may have observed "creating" before the
+  -- provider call completed. Never demote an attached provider order after
+  -- the first request has persisted it; the next same-key replay must reuse it.
+  if v_attempt.state='created' and v_attempt.provider_order_id is not null then
+    return pg_catalog.jsonb_build_object('action','unchanged');
+  end if;
   if v_attempt.state not in ('creating','created') then
     return pg_catalog.jsonb_build_object('action','not_found');
   end if;
