@@ -1,3 +1,13 @@
+async function queryDatabase(pool, sql, params) {
+  if (typeof pool.query === "function") return pool.query(sql, params);
+  if (typeof pool.connect === "function") {
+    const client = await pool.connect();
+    try { return await client.query(sql, params); }
+    finally { client.release(); }
+  }
+  throw new TypeError("A PostgreSQL pool or query client is required.");
+}
+
 /**
  * Restricted database boundary for signed Razorpay refund webhook events.
  * The SQL function must atomically deduplicate the event, validate the
@@ -5,7 +15,7 @@
  * the redacted refund event record.
  */
 export function createRazorpayRefundWebhookDatabaseApi({ pool }) {
-  if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL query client is required.");
+  if (!pool || (typeof pool.query !== "function" && typeof pool.connect !== "function")) throw new TypeError("A PostgreSQL pool or query client is required.");
   return Object.freeze({
     async processRefundEvent({ eventId, eventType, refundId, paymentId, amountPaise, currency, providerStatus, failureCode = null }) {
       if (typeof eventId !== "string" || !eventId || eventId.length > 128
@@ -18,7 +28,7 @@ export function createRazorpayRefundWebhookDatabaseApi({ pool }) {
           || (failureCode !== null && (typeof failureCode !== "string" || failureCode.length > 200))) {
         throw new TypeError("Invalid refund webhook arguments.");
       }
-      const result = await pool.query(
+      const result = await queryDatabase(pool, 
         "SELECT private.pfa_process_razorpay_refund_event($1::text, $2::text, $3::text, $4::text, $5::bigint, $6::text, $7::text, $8::text) AS result",
         [eventId, eventType, refundId, paymentId, amountPaise, currency, providerStatus, failureCode],
       );
