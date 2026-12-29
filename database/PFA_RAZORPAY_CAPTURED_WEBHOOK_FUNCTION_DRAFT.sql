@@ -22,7 +22,7 @@ set search_path = ''
 as $fn$
 declare
   v_initial record;
-  v_payment public.payment_transactions%rowtype;
+  v_payment record;
   v_attempt record;
   v_parent_found boolean := false;
   v_parent_id uuid;
@@ -74,7 +74,10 @@ begin
     return pg_catalog.jsonb_build_object('action','request_missing');
   end if;
 
-  select p.* into v_payment
+  select p.id, p.sponsor_day_request_id, p.flexible_donation_request_id,
+         p.gateway, p.gateway_order_id, p.gateway_payment_id,
+         p.amount_paise, p.currency, p.status, p.payment_method
+    into v_payment
     from public.payment_transactions p
    where p.id = v_initial.id
    for update;
