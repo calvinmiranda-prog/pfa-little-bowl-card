@@ -1,41 +1,75 @@
 \set ON_ERROR_STOP on
 
-SET ROLE pfa_payment_runtime;
+SET ROLE pfa_refund_worker_api;
 SELECT * FROM private.pfa_claim_refund_submission();
+RESET ROLE;
+
+-- The test fixture contains exactly one eligible refund for this payment.
+SELECT id AS refund_id
+  FROM public.payment_refund_requests
+ WHERE payment_transaction_id = '33333333-3333-4333-8333-333333333333'
+ \gset
+
+SET ROLE pfa_refund_worker_api;
+SELECT * FROM private.pfa_record_refund_submission_outcome(
+  :'refund_id'::uuid,
+  '33333333-3333-4333-8333-333333333333'::uuid,
+  'pay_refund_ci',
+  25000,
+  'INR',
+  'provider_response',
+  'rfnd_refund_ci',
+  'pending',
+  NULL
+);
 RESET ROLE;
 
 DO $$
 DECLARE
   v_status text;
-  v_receipt text;
+  v_payment_status text;
   v_refund_id uuid;
-  v_payment_id text;
-  v_amount bigint;
-  v_currency text;
   v_count integer;
 BEGIN
   SELECT id, status INTO v_refund_id, v_status
     FROM public.payment_refund_requests
    WHERE payment_transaction_id = '33333333-3333-4333-8333-333333333333';
-  IF v_status <> 'processing' THEN
-    RAISE EXCEPTION 'Claim did not persist processing state';
+  IF v_status <> 'provider_pending' THEN
+    RAISE EXCEPTION 'Provider response did not persist pending refund state';
   END IF;
-  v_receipt := 'pfa_' || replace(v_refund_id::text, '-', '');
-  IF length(v_receipt) > 40 OR v_receipt !~ '^pfa_[0-9a-f]{32}$' THEN
-    RAISE EXCEPTION 'Provider receipt is not stable or within provider limit';
-  END IF;
-  SELECT gateway_payment_id, amount_paise, currency
-    INTO v_payment_id, v_amount, v_currency
+
+  SELECT status INTO v_payment_status
     FROM public.payment_transactions
    WHERE id = '33333333-3333-4333-8333-333333333333';
-  IF v_payment_id <> 'pay_refund_ci' OR v_currency <> 'INR' OR v_amount <> 25000 THEN
-    RAISE EXCEPTION 'Claim did not preserve exact payment ledger terms';
+  IF v_payment_status = 'refunded' THEN
+    RAISE EXCEPTION 'Submission response must not finalise payment as refunded';
   END IF;
-  SELECT count(*) INTO v_count FROM private.pfa_claim_refund_submission();
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'Processing refund was claimed a second time';
+
+  SELECT count(*) INTO v_count
+    FROM public.payment_refund_events
+   WHERE refund_request_id = v_refund_id
+     AND event_type = 'provider_submitted';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Expected exactly one redacted provider submission event';
+  END IF;
+
+  IF has_table_privilege('pfa_refund_worker_api', 'public.payment_transactions', 'SELECT')
+     OR has_table_privilege('pfa_refund_worker_api', 'public.payment_refund_requests', 'SELECT')
+     OR has_table_privilege('pfa_refund_worker_api', 'public.payment_refund_requests', 'UPDATE')
+     OR has_table_privilege('pfa_refund_worker_api', 'public.payment_refund_events', 'INSERT') THEN
+    RAISE EXCEPTION 'Refund worker API must not have direct ledger table privileges';
+  END IF;
+  IF NOT has_function_privilege('pfa_refund_worker_api',
+       'private.pfa_claim_refund_submission()', 'EXECUTE')
+     OR NOT has_function_privilege('pfa_refund_worker_api',
+       'private.pfa_record_refund_submission_outcome(uuid,uuid,text,bigint,text,text,text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Refund worker API function grants are incomplete';
+  END IF;
+  IF has_function_privilege('pfa_payment_runtime',
+       'private.pfa_claim_refund_submission()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'General payment runtime must not claim refunds';
   END IF;
 END
 $$;
 
-SELECT 'PFA refund submission claim tests passed' AS result;
+SELECT 'PFA isolated refund submission function tests passed' AS result;
