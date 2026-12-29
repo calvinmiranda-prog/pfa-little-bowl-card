@@ -11,9 +11,28 @@ function safeErrorCode(error) {
   return raw.toLowerCase().replace(/[^a-z0-9_.-]/g, "_").slice(0, 80) || "delivery_failed";
 }
 
+const CURRENT_RECIPIENT_SQL =
+  "SELECT CASE WHEN o.channel='email' THEN nullif(btrim(coalesce(r.email,f.email)), '') " +
+  "ELSE nullif(btrim(coalesce(r.phone,f.phone)), '') END AS recipient " +
+  "FROM public.acknowledgement_delivery_outbox o " +
+  "JOIN public.acknowledgements a ON a.id=o.acknowledgement_id " +
+  "JOIN public.payment_transactions p ON p.id=a.payment_transaction_id " +
+  "LEFT JOIN public.sponsor_day_requests r ON r.id=p.sponsor_day_request_id " +
+  "LEFT JOIN public.flexible_donation_requests f ON f.id=p.flexible_donation_request_id " +
+  "LEFT JOIN LATERAL (SELECT c.consented FROM public.communication_consents c " +
+  "WHERE c.purpose='receipt' AND c.channel=o.channel AND " +
+  "((p.sponsor_day_request_id IS NOT NULL AND c.sponsor_day_request_id=p.sponsor_day_request_id) OR " +
+  "(p.flexible_donation_request_id IS NOT NULL AND c.flexible_donation_request_id=p.flexible_donation_request_id)) " +
+  "ORDER BY c.event_at DESC,c.id DESC LIMIT 1) consent ON true " +
+  "WHERE o.id=$1 AND o.claim_token=$2 AND o.status='sending' " +
+  "AND p.status='verified_paid' AND consent.consented IS TRUE " +
+  "AND CASE WHEN o.channel='email' THEN nullif(btrim(coalesce(r.email,f.email)), '') " +
+  "ELSE nullif(btrim(coalesce(r.phone,f.phone)), '') END IS NOT NULL";
+
 /**
  * Bounded outbox worker core. The injected provider adapter must support
- * idempotency keys. Recipient details are never returned in result objects.
+ * idempotency keys. Consent and recipient are re-read immediately before send.
+ * A per-claim token prevents an expired worker from finalising a newer claim.
  */
 export async function processAcknowledgementOutbox({
   pool, deliver, batchSize = 10, maxAttempts = 8, now = () => new Date(),
@@ -31,7 +50,7 @@ export async function processAcknowledgementOutbox({
       "WITH expired AS ( " +
       "UPDATE public.acknowledgement_delivery_outbox " +
       "SET status=CASE WHEN attempt_count >= $1 THEN 'manual_review' ELSE 'failed' END, " +
-      "next_attempt_at=now(), updated_at=now(), last_error_code='worker_lease_expired', claimed_at=null " +
+      "next_attempt_at=now(), updated_at=now(), last_error_code='worker_lease_expired', claimed_at=null, claim_token=null " +
       "WHERE status='sending' AND claimed_at < now() - interval '10 minutes' " +
       "RETURNING acknowledgement_id, status " +
       ") UPDATE public.acknowledgements a SET delivery_status='manual' " +
@@ -55,12 +74,20 @@ export async function processAcknowledgementOutbox({
       "ORDER BY o.created_at,o.id LIMIT $1 FOR UPDATE OF o SKIP LOCKED",
       [batchSize]
     );
-    claimed = rows.rows.map(row => ({ ...row, recipient: row.channel === "email" ? row.email : row.phone }));
-    if (claimed.length) {
-      await client.query(
-        "UPDATE public.acknowledgement_delivery_outbox SET status='sending', attempt_count=attempt_count+1, claimed_at=now(), updated_at=now(), last_error_code=null WHERE id=ANY($1::uuid[])",
-        [claimed.map(row => row.outbox_id)]
+    if (rows.rows.length) {
+      const claimedRows = await client.query(
+        "UPDATE public.acknowledgement_delivery_outbox " +
+        "SET status='sending', attempt_count=attempt_count+1, claimed_at=clock_timestamp(), " +
+        "claim_token=gen_random_uuid(), updated_at=now(), last_error_code=null " +
+        "WHERE id=ANY($1::uuid[]) AND status IN ('queued','failed') " +
+        "RETURNING id, claim_token, attempt_count",
+        [rows.rows.map(row => row.outbox_id)]
       );
+      const claimById = new Map(claimedRows.rows.map(row => [row.id, row]));
+      claimed = rows.rows.flatMap(row => {
+        const claim = claimById.get(row.outbox_id);
+        return claim ? [{ ...row, claimToken: claim.claim_token, attempt_count: claim.attempt_count }] : [];
+      });
     }
     await client.query("COMMIT");
   } catch (error) {
@@ -72,43 +99,70 @@ export async function processAcknowledgementOutbox({
 
   const results = [];
   for (const item of claimed) {
-    const attempt = Number(item.attempt_count) + 1;
+    const attempt = Number(item.attempt_count);
     let deliveryError = null;
+    let recipient = null;
     try {
-      await deliver({
-        channel: item.channel,
-        recipient: item.recipient,
-        acknowledgementNumber: item.acknowledgement_number,
-        idempotencyKey: "pfa-ack-" + item.acknowledgement_id + "-" + item.channel,
-      });
+      const current = await pool.query(CURRENT_RECIPIENT_SQL, [item.outbox_id, item.claimToken]);
+      recipient = current.rows[0]?.recipient ?? null;
+      if (!recipient) {
+        deliveryError = Object.assign(new Error("Current receipt consent or recipient is unavailable."), {
+          code: "consent_or_recipient_unavailable",
+          terminal: true,
+        });
+      } else {
+        await deliver({
+          channel: item.channel,
+          recipient,
+          acknowledgementNumber: item.acknowledgement_number,
+          idempotencyKey: "pfa-ack-" + item.acknowledgement_id + "-" + item.channel,
+        });
+      }
     } catch (error) {
       deliveryError = error;
     }
 
-    // Persist the outbox and acknowledgement state atomically. A database
-    // failure after provider acceptance is allowed to bubble up; lease recovery
-    // retries with the same provider idempotency key.
     const finalizer = await pool.connect();
     try {
       await finalizer.query("BEGIN");
       if (!deliveryError) {
-        await finalizer.query(
-          "UPDATE public.acknowledgement_delivery_outbox SET status='sent', sent_at=now(), updated_at=now(), claimed_at=null, last_error_code=null WHERE id=$1 AND status='sending'",
-          [item.outbox_id]
+        const updated = await finalizer.query(
+          "UPDATE public.acknowledgement_delivery_outbox SET status='sent', sent_at=now(), updated_at=now(), claimed_at=null, claim_token=null, last_error_code=null WHERE id=$1 AND status='sending' AND claim_token=$2",
+          [item.outbox_id, item.claimToken]
         );
-        await finalizer.query("UPDATE public.acknowledgements SET delivery_status='sent' WHERE id=$1", [item.acknowledgement_id]);
+        if (updated.rowCount) {
+          await finalizer.query("UPDATE public.acknowledgements SET delivery_status='sent' WHERE id=$1", [item.acknowledgement_id]);
+          results.push({ outboxId: item.outbox_id, status: "sent" });
+        } else {
+          results.push({ outboxId: item.outbox_id, status: "claim_lost" });
+        }
         await finalizer.query("COMMIT");
-        results.push({ outboxId: item.outbox_id, status: "sent" });
+      } else if (deliveryError.terminal) {
+        const updated = await finalizer.query(
+          "UPDATE public.acknowledgement_delivery_outbox SET status='manual_review', claimed_at=null, claim_token=null, last_error_code=$3, updated_at=now() WHERE id=$1 AND status='sending' AND claim_token=$2",
+          [item.outbox_id, item.claimToken, safeErrorCode(deliveryError)]
+        );
+        if (updated.rowCount) {
+          await finalizer.query("UPDATE public.acknowledgements SET delivery_status='manual' WHERE id=$1", [item.acknowledgement_id]);
+          results.push({ outboxId: item.outbox_id, status: "manual_review" });
+        } else {
+          results.push({ outboxId: item.outbox_id, status: "claim_lost" });
+        }
+        await finalizer.query("COMMIT");
       } else {
         const terminal = attempt >= maxAttempts;
         const retryAt = new Date(now().getTime() + retryDelayMs(attempt));
-        await finalizer.query(
-          "UPDATE public.acknowledgement_delivery_outbox SET status=$2, next_attempt_at=$3, claimed_at=null, last_error_code=$4, updated_at=now() WHERE id=$1 AND status='sending'",
-          [item.outbox_id, terminal ? "manual_review" : "failed", retryAt, safeErrorCode(deliveryError)]
+        const updated = await finalizer.query(
+          "UPDATE public.acknowledgement_delivery_outbox SET status=$3, next_attempt_at=$4, claimed_at=null, claim_token=null, last_error_code=$5, updated_at=now() WHERE id=$1 AND status='sending' AND claim_token=$2",
+          [item.outbox_id, item.claimToken, terminal ? "manual_review" : "failed", retryAt, safeErrorCode(deliveryError)]
         );
-        if (terminal) await finalizer.query("UPDATE public.acknowledgements SET delivery_status='manual' WHERE id=$1", [item.acknowledgement_id]);
+        if (updated.rowCount) {
+          if (terminal) await finalizer.query("UPDATE public.acknowledgements SET delivery_status='manual' WHERE id=$1", [item.acknowledgement_id]);
+          results.push({ outboxId: item.outbox_id, status: terminal ? "manual_review" : "retry_scheduled" });
+        } else {
+          results.push({ outboxId: item.outbox_id, status: "claim_lost" });
+        }
         await finalizer.query("COMMIT");
-        results.push({ outboxId: item.outbox_id, status: terminal ? "manual_review" : "retry_scheduled" });
       }
     } catch (error) {
       await finalizer.query("ROLLBACK").catch(() => {});
