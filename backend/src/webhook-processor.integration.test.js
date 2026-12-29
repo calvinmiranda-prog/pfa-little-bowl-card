@@ -95,6 +95,47 @@ test("Razorpay webhook verifies and completes payment under restricted runtime r
     const duplicate = await processRazorpayWebhook(args);
     assert.deepEqual(duplicate, { status: 200, body: "Duplicate event acknowledged" });
 
+    // A different event carrying the same captured payment is an idempotent replay.
+    const replayEventId = "evt_replay_" + randomUUID().replaceAll("-", "");
+    const replaySignature = createHmac("sha256", secret).update(rawBody).digest("hex");
+    const replay = await processRazorpayWebhook({
+      ...args, eventId: replayEventId, signature: replaySignature,
+    });
+    assert.deepEqual(replay, { status: 200, body: "Payment already verified" });
+
+    // A second captured payment for the same order is a reconciliation incident,
+    // not a duplicate. Preserve both provider IDs and never replace the ledger ID.
+    const conflictingPaymentId = "pay_" + randomUUID().replaceAll("-", "");
+    const conflictingBody = Buffer.from(JSON.stringify({
+      event: "order.paid",
+      payload: {
+        order: { entity: { id: orderId, amount: 125000, currency: "INR" } },
+        payment: { entity: { id: conflictingPaymentId, order_id: orderId, amount: 125000, currency: "INR", status: "captured" } },
+      },
+    }));
+    const conflictingEventId = "evt_conflict_" + randomUUID().replaceAll("-", "");
+    const conflictingSignature = createHmac("sha256", secret).update(conflictingBody).digest("hex");
+    const conflict = await processRazorpayWebhook({
+      ...args, rawBody: conflictingBody, signature: conflictingSignature, eventId: conflictingEventId,
+    });
+    assert.deepEqual(conflict, {
+      status: 200,
+      body: "Conflicting captured payment recorded; manual reconciliation required",
+    });
+    const incident = await admin.query(
+      "SELECT processing_status, payload_redacted FROM public.webhook_events WHERE provider = 'razorpay' AND provider_event_id = $1",
+      [conflictingEventId],
+    );
+    assert.equal(incident.rows[0].processing_status, "rejected");
+    assert.equal(incident.rows[0].payload_redacted.existing_gateway_payment_id, paymentProviderId);
+    assert.equal(incident.rows[0].payload_redacted.conflicting_gateway_payment_id, conflictingPaymentId);
+    const ledgerAfterConflict = await admin.query(
+      "SELECT gateway_payment_id, status FROM public.payment_transactions WHERE id = $1",
+      [paymentId],
+    );
+    assert.equal(ledgerAfterConflict.rows[0].gateway_payment_id, paymentProviderId);
+    assert.equal(ledgerAfterConflict.rows[0].status, "verified_paid");
+
     const missing = await processRazorpayWebhook({
       ...args,
       eventId: "evt_missing_" + randomUUID(),
