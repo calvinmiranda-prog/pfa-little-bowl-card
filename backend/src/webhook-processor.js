@@ -35,7 +35,7 @@ export async function processRazorpayWebhook({ pool, rawBody, signature, eventId
       return { status: 200, body: "Duplicate event acknowledged" };
     }
     const tx = await client.query(
-      "SELECT id, amount_paise, currency, status FROM public.payment_transactions WHERE gateway = 'razorpay' AND gateway_order_id = $1 FOR UPDATE",
+      "SELECT id, amount_paise, currency, status, gateway_payment_id FROM public.payment_transactions WHERE gateway = 'razorpay' AND gateway_order_id = $1 FOR UPDATE",
       [order.id]
     );
     if (tx.rowCount === 0) {
@@ -52,6 +52,25 @@ export async function processRazorpayWebhook({ pool, rawBody, signature, eventId
       return { status: 200, body: "Payment event did not match an open PFA order" };
     }
     if (tx.rows[0].status === "verified_paid") {
+      if (tx.rows[0].gateway_payment_id !== payment.id) {
+        // Preserve both provider payment IDs in the restricted webhook ledger.
+        // The first verified payment remains authoritative; never overwrite it.
+        await client.query(
+          `UPDATE public.webhook_events
+              SET processing_status = 'rejected',
+                  payload_redacted = payload_redacted || $2::jsonb,
+                  processed_at = now()
+            WHERE provider = 'razorpay' AND provider_event_id = $1`,
+          [eventId, JSON.stringify({
+            incident_type: "conflicting_captured_payment_id",
+            existing_gateway_payment_id: tx.rows[0].gateway_payment_id,
+            conflicting_gateway_payment_id: payment.id,
+            reconciliation_required: true,
+          })]
+        );
+        await client.query("COMMIT");
+        return { status: 200, body: "Conflicting captured payment recorded; manual reconciliation required" };
+      }
       await client.query("UPDATE public.webhook_events SET processing_status = 'processed', processed_at = now() WHERE provider = 'razorpay' AND provider_event_id = $1", [eventId]);
       await client.query(
         `UPDATE public.payment_order_attempts
