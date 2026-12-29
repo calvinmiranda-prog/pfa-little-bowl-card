@@ -281,7 +281,7 @@ test("public donation intake is disabled without an active approved policy", asy
   });
 });
 
-test("public donation intake derives sponsor amount from policy and returns no donor data", async () => {
+test("public donation intake accepts donor-entered sponsor amount and returns no donor data", async () => {
   let captured;
   const app = createApp({
     config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
@@ -296,7 +296,7 @@ test("public donation intake derives sponsor amount from policy and returns no d
       method: "POST",
       headers: { Origin: ORIGIN, "Content-Type": "application/json", "Idempotency-Key": "22222222-2222-4222-8222-222222222222" },
       body: JSON.stringify({
-        requestType: "sponsor_day", sponsorshipDate: "2027-01-10",
+        requestType: "sponsor_day", sponsorshipDate: "2027-01-10", amountPaise: 37500,
         donorName: "Test Donor", phone: "9999999999",
         dedicationCategory: "birthday", privacyNoticeAccepted: true,
       }),
@@ -309,7 +309,7 @@ test("public donation intake derives sponsor amount from policy and returns no d
     });
     assert.equal(JSON.stringify(body).includes("Test Donor"), false);
     assert.equal(captured.idempotencyKey, "22222222-2222-4222-8222-222222222222");
-    assert.equal(captured.submission.request.amountPaise, 250000);
+    assert.equal(captured.submission.request.amountPaise, 37500);
     assert.equal(captured.submission.request.policyVersion, "ci-policy-1");
     assert.equal(captured.submission.request.privacyNoticeAccepted, true);
   });
