@@ -179,3 +179,10 @@ No role, grant, RLS policy, migration, secret, deployment, DNS or payment settin
 The preparation branch's `backend/src/server.js` now imports `createOrderHandler` and wires `POST /api/payments/orders` to the idempotent `claimOrderAttempt()` / `createOrRecoverOrder()` path. The route requires an `Idempotency-Key` and passes the server-side `PFA_ONLINE_MINIMUM_AMOUNT_PAISE` configuration. If no minimum is configured, the claim function fails closed before opening a database connection.
 
 The earlier statement in this document that the idempotent handler was not wired is superseded by the corrected finding above. This is only the Git branch state; it does not mean the route is deployed or usable against the current PFA Supabase project. The additive table and production grants/policies are still absent there, and no PFA-approved payment minimum has been supplied.
+
+
+## 2026-12-29 hardening amendments
+- The base v4 review migration now revokes Supabase's observed broad default privileges for future public tables, sequences and functions created by the project `postgres` role, including default function EXECUTE from `PUBLIC`. It also revokes direct access to core donor/payment tables from `service_role`; the payment backend uses the dedicated NOLOGIN runtime group instead.
+- The webhook runtime grant is column-scoped, including only the redacted payload field needed for incident evidence updates. It does not have table-wide SELECT or INSERT.
+- The public refund API can execute only `pfa_request_full_refund_by_capability(text,text)`. The inner payment-ID transaction `pfa_request_full_refund(uuid,text)` is not executable by the runtime role; it is called internally by its SECURITY DEFINER owner after capability resolution.
+- These changes passed disposable PostgreSQL 17 CI and do not alter the live PFA Supabase project.
