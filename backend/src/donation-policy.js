@@ -30,28 +30,17 @@ export const donationPolicySchema = z.object({
   consentRules: z.array(consentRule),
   sponsorDay: z.object({
     enabled: z.boolean(),
-    amountPaise: positivePaise,
     allowedCategories: z.array(z.enum(["memorial", "birthday", "anniversary", "general"])).min(1),
     maxMessageLength: z.number().int().min(0).max(2000),
   }).strict(),
   flexibleDonation: z.object({
     enabled: z.boolean(),
-    minimumPaise: positivePaise,
-    maximumPaise: positivePaise,
-    incrementPaise: positivePaise,
     maxPurposeLength: z.number().int().min(0).max(500),
     maxMessageLength: z.number().int().min(0).max(2000),
   }).strict(),
 }).strict().superRefine((policy, ctx) => {
   if (Date.parse(policy.expiresAt) <= Date.parse(policy.effectiveAt)) {
     ctx.addIssue({ code: "custom", path: ["expiresAt"], message: "Expiry must follow the effective time." });
-  }
-  if (policy.flexibleDonation.maximumPaise < policy.flexibleDonation.minimumPaise) {
-    ctx.addIssue({ code: "custom", path: ["flexibleDonation", "maximumPaise"], message: "Maximum must be at least minimum." });
-  }
-  if ((policy.flexibleDonation.maximumPaise - policy.flexibleDonation.minimumPaise)
-      % policy.flexibleDonation.incrementPaise !== 0) {
-    ctx.addIssue({ code: "custom", path: ["flexibleDonation", "incrementPaise"], message: "Increment must divide the amount range exactly." });
   }
   const keys = policy.consentRules.map((rule) => rule.purpose + ":" + rule.channel);
   if (new Set(keys).size !== keys.length) {
@@ -88,7 +77,7 @@ export function resolveDonationPolicy(rawPolicy, now = new Date()) {
 export function resolveSponsorDayTerms(policy) {
   if (!policy?.sponsorDay?.enabled) return null;
   return {
-    amountPaise: policy.sponsorDay.amountPaise,
+    minimumAmountPaise: 100,
     currency: "INR",
     allowedCategories: [...policy.sponsorDay.allowedCategories],
     maxMessageLength: policy.sponsorDay.maxMessageLength,
@@ -100,9 +89,7 @@ export function resolveSponsorDayTerms(policy) {
 export function resolveFlexibleDonationTerms(policy) {
   if (!policy?.flexibleDonation?.enabled) return null;
   return {
-    minimumPaise: policy.flexibleDonation.minimumPaise,
-    maximumPaise: policy.flexibleDonation.maximumPaise,
-    incrementPaise: policy.flexibleDonation.incrementPaise,
+    minimumAmountPaise: 100,
     currency: "INR",
     maxPurposeLength: policy.flexibleDonation.maxPurposeLength,
     maxMessageLength: policy.flexibleDonation.maxMessageLength,
