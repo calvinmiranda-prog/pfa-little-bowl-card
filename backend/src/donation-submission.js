@@ -64,6 +64,7 @@ export function buildSponsorDaySubmission(input, policy) {
     dedicationCategory: z.enum(policy.sponsorDay.allowedCategories),
     dedicationMessage: z.string().trim().max(policy.sponsorDay.maxMessageLength).optional(),
     privacyNoticeAccepted: z.literal(true),
+    refundCapability: refundCapabilitySchema,
     consents: consentInputSchema.optional(),
   }).strict();
   const parsed = schema.safeParse(input);
@@ -73,6 +74,7 @@ export function buildSponsorDaySubmission(input, policy) {
   const { consents, privacyNoticeAccepted, refundCapability, ...request } = parsed.data;
   return {
     ok: true,
+    refundCapability,
     request: {
       ...request,
       currency: "INR",
@@ -95,6 +97,7 @@ export function buildFlexibleDonationSubmission(input, policy) {
     purpose: z.string().trim().max(policy.flexibleDonation.maxPurposeLength).optional(),
     dedicationMessage: z.string().trim().max(policy.flexibleDonation.maxMessageLength).optional(),
     privacyNoticeAccepted: z.literal(true),
+    refundCapability: refundCapabilitySchema,
     consents: consentInputSchema.optional(),
   }).strict();
   const parsed = schema.safeParse(input);
@@ -106,6 +109,7 @@ export function buildFlexibleDonationSubmission(input, policy) {
   const { consents, privacyNoticeAccepted, refundCapability, ...request } = parsed.data;
   return {
     ok: true,
+    refundCapability,
     request: {
       ...request,
       amountPaise: amount.amountPaise,
