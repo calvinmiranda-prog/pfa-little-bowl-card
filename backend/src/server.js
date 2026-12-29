@@ -1,6 +1,6 @@
 import express from "express";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import pg from "pg";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
@@ -12,6 +12,7 @@ import { resolveDonationPolicy, resolveSponsorDayTerms, resolveFlexibleDonationT
 import { buildSponsorDaySubmission, buildFlexibleDonationSubmission } from "./donation-submission.js";
 import { createPublicDonationRequest } from "./public-donation-writer.js";
 import { createPublicRefundRequest } from "./public-refund-request-writer.js";
+import { hashRefundCapability } from "./refund-capability.js";
 
 const { Pool } = pg;
 
@@ -72,6 +73,13 @@ export function createApp({
   refundRequestWriter = createPublicRefundRequest,
   webhookProcessor = processRazorpayWebhook,
   rateLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }),
+  refundRateLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 5,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(req.ip) + ":" + (hashRefundCapability(req.body?.refundCapability) ?? "invalid"),
+  }),
 } = {}) {
   const app = express();
   app.disable("x-powered-by");
@@ -204,7 +212,7 @@ export function createApp({
     }
   });
 
-  app.post("/api/donations/refund-requests", jsonParser, async (req, res, next) => {
+  app.post("/api/donations/refund-requests", jsonParser, refundRateLimiter, async (req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     const parsed = z.object({ refundCapability: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict().safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Refund request could not be processed." });
