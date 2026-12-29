@@ -98,12 +98,9 @@ begin
         'orderId',v_attempt.provider_order_id,
         'amountPaise',v_attempt.amount_paise,'currency',v_attempt.currency);
     end if;
-    return pg_catalog.jsonb_build_object(
-      'action','reconcile_or_wait','attemptId',v_attempt.id,
-      'requestType',v_attempt.request_type,'requestId',v_attempt.request_id,
-      'paymentTransactionId',v_attempt.payment_transaction_id,
-      'receipt',v_attempt.provider_receipt,'amountPaise',v_attempt.amount_paise,
-      'currency',v_attempt.currency,'state',v_attempt.state);
+    -- A different idempotency key must not silently join an in-flight
+    -- attempt. Return a conflict; only a replay of the original key may wait.
+    return pg_catalog.jsonb_build_object('action','conflict');
   end if;
 
   v_receipt := 'pfa_' || pg_catalog.replace(pg_catalog.gen_random_uuid()::text,'-','');
