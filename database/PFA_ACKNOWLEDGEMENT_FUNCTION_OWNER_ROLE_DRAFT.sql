@@ -79,7 +79,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $ack_guard$
 declare
   payment_status text;
 begin
@@ -92,7 +92,7 @@ begin
   end if;
   return new;
 end;
-$;
+$ack_guard$;
 
 -- Transfer both acknowledgement SECURITY DEFINER triggers to this NOLOGIN,
 -- non-BYPASSRLS role. No UPDATE permission on the payment ledger is needed.
