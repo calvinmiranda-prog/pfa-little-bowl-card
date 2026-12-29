@@ -92,7 +92,7 @@ test("donor may submit Sponsor-a-Day without phone or email when both are option
     consentRules: [],
   }, NOW).policy;
   const result = buildSponsorDaySubmission({
-    sponsorshipDate: "2027-01-10", amountPaise: 100, donorName: "Test Donor", phone: "9999999999",
+    sponsorshipDate: "2027-01-10", amountPaise: 100, donorName: "Test Donor",
     dedicationCategory: "general", privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
   }, noContactPolicy);
   assert.equal(result.ok, true);
@@ -109,7 +109,7 @@ test("disabled donation types fail closed", () => {
 
 test("donation submissions reject malformed or noncanonical refund capabilities", () => {
   const valid = {
-    sponsorshipDate: "2027-01-10", amountPaise: 100, donorName: "Test Donor",
+    sponsorshipDate: "2027-01-10", amountPaise: 100, donorName: "Test Donor", phone: "9999999999",
     dedicationCategory: "general", privacyNoticeAccepted: true,
     refundCapability: Buffer.alloc(32).toString("base64url"),
   };
