@@ -170,7 +170,12 @@ export function createApp({
         requestType,
         status: "pending",
       });
-    } catch (error) { next(error); }
+    } catch (error) {
+      if (error.code === "22023") {
+        return res.status(409).json({ error: "This donation request key was already used with different details. Please review the form and submit again." });
+      }
+      next(error);
+    }
   });
 
   app.post("/api/payments/orders", jsonParser, (req, res, next) => handleOrder(req, res, next));
