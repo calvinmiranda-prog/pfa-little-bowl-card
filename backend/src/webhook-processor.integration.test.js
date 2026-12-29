@@ -56,7 +56,7 @@ test("Razorpay webhook verifies and completes payment under restricted runtime r
 
     // A valid webhook arriving before its order mapping exists must be
     // retryable: return 503 and roll back the dedupe row.
-    const earlyOrderId = "order_early_" + randomUUID().replaceAll("-", "");
+    const earlyOrderId = "order_early" + randomUUID().replaceAll("-", "");
     // Replace both occurrences so order.entity.id and payment.entity.order_id
     // still agree, keeping the test webhook cryptographically and structurally valid.
     const earlyBody = Buffer.from(rawBody.toString().replaceAll(orderId, earlyOrderId));
