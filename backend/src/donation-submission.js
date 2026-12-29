@@ -7,7 +7,7 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
 });
 const consentInputSchema = z.array(z.object({
   purpose: z.string().min(1),
-  channel: z.enum(["email", "whatsapp"]),
+  channel: z.enum(["email", "whatsapp", "sms"]),
   consented: z.boolean(),
 }).strict()).max(10);
 
