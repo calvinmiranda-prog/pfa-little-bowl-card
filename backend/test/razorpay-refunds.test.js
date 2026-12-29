@@ -94,7 +94,7 @@ test("does not expose provider response details in thrown errors", async () => {
       error: { code: "BAD_REQUEST_ERROR", description: "Sensitive provider detail" },
     }, false, 400),
   });
-  assert.throws(() => provider.createRefund("pay_123abc", {
+  await assert.rejects(provider.createRefund("pay_123abc", {
     amountPaise: 100, receipt: "pfa_refund_1", idempotencyKey: "pfa_refund_key_1",
   }), (error) => {
     assert.equal(error.message, "Razorpay API request failed.");
