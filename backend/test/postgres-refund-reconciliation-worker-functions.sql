@@ -40,7 +40,7 @@ begin
    raise exception 'Reconciliation worker function grants are incomplete';
  end if;
  if has_function_privilege('pfa_payment_runtime',
-   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,text)','EXECUTE')
+   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)','EXECUTE')
    or has_function_privilege('pfa_refund_worker_api',
    'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,text)','EXECUTE') then
    raise exception 'Other runtime roles must not finalise reconciliation';
