@@ -34,9 +34,9 @@ begin
    raise exception 'Reconciliation worker API has direct ledger table privileges';
  end if;
  if not has_function_privilege('pfa_refund_reconcile_worker_api',
-   'private.pfa_list_refunds_for_reconciliation(integer)','EXECUTE')
+   'private.pfa_claim_refunds_for_reconciliation(integer)','EXECUTE')
    or not has_function_privilege('pfa_refund_reconcile_worker_api',
-   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,text)','EXECUTE') then
+   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)','EXECUTE') then
    raise exception 'Reconciliation worker function grants are incomplete';
  end if;
  if has_function_privilege('pfa_payment_runtime',
@@ -48,11 +48,19 @@ begin
 end $$;
 
 set role pfa_refund_reconcile_worker_api;
-select * from private.pfa_list_refunds_for_reconciliation(10);
+create temporary table ci_reconcile_claim as
+select * from private.pfa_claim_refunds_for_reconciliation(10);
+do $
+begin
+ if (select count(*) from ci_reconcile_claim) <> 1
+    or (select claim_token from ci_reconcile_claim) is null then
+   raise exception 'Reconciliation claim did not return one fenced candidate';
+ end if;
+end $;
 select private.pfa_record_refund_reconciliation(
  'b3333333-3333-4333-8333-333333333333',
  'b2222222-2222-4222-8222-222222222222',
- 'pay_ciReconcile',12500,'INR','rfnd_ciReconcile','processed',null
+ 'pay_ciReconcile',12500,'INR','rfnd_ciReconcile','processed',(select claim_token from ci_reconcile_claim),null
 ) as final_status \gset
 reset role;
 
@@ -72,5 +80,13 @@ begin
    raise exception 'Reconciliation did not append exactly one provider success event';
  end if;
 end $$;
+
+-- A second claim cannot acquire the still-leased row after finalisation.
+do $
+begin
+ if exists(select 1 from private.pfa_claim_refunds_for_reconciliation(10)) then
+   raise exception 'Completed reconciliation was unexpectedly reclaimed';
+ end if;
+end $;
 
 select 'Isolated refund reconciliation function tests passed' as result;
