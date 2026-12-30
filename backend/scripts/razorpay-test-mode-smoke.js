@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { createRazorpayProvider } from "../src/razorpay-provider.js";
 
-const keyId = process.env.RAZORPAY_TEST_KEY_ID;
-const keySecret = process.env.RAZORPAY_TEST_KEY_SECRET;
+// Trim surrounding whitespace/newlines introduced when copying credentials.
+// Credential values are never logged.
+const keyId = process.env.RAZORPAY_TEST_KEY_ID?.trim();
+const keySecret = process.env.RAZORPAY_TEST_KEY_SECRET?.trim();
 
 if (typeof keyId !== "string" || !keyId.startsWith("rzp_test_")
     || typeof keySecret !== "string" || keySecret.length < 8) {
