@@ -110,3 +110,16 @@ Do not substitute a developer-selected default for PFA approval. In particular, 
 ## 8. Release gate
 
 No production role, grant, RLS policy, migration, secret, Render service, Razorpay credential, website checkout or DNS change is authorised by this design document. First produce and test the exact role/policy migration in CI; then request PFA's written policy decisions and separate staging acceptance.
+
+
+## 9. Supabase-specific privilege verification addendum (2026-12-30)
+
+The current Supabase Postgres Roles and Securing your API documentation confirms two additional checks that must be explicit in the staging acceptance evidence:
+
+1. **Recursive role-membership closure:** inspect every direct and indirect membership of each LOGIN role, including grant options and inheritance/set options supported by the deployed PostgreSQL version. Reject any path to `postgres`, `service_role`, `supabase_admin`, `pg_read_all_data`, `pg_write_all_data`, or another privileged role. Verify the effective role after connection, not only the attributes declared on the LOGIN role. The application logins must not be members of migration-owner or worker-owner roles.
+2. **Default ACL and PUBLIC function execution:** inspect `pg_default_acl` for objects created by the actual migration owner and inspect effective privileges on every created function. PostgreSQL grants function EXECUTE to `PUBLIC` by default unless explicitly revoked; a schema-level revoke alone does not remove that default. Every SECURITY DEFINER function must explicitly revoke EXECUTE from PUBLIC, anon, authenticated, service_role and unrelated runtime roles, then grant only its dedicated API/worker role. Also inspect table, sequence and schema defaults; do not assume that disabling automatic Data API exposure removes all SQL privileges.
+3. **Data API boundary:** confirm the public and private schemas exposed by the Data API. Payment tables and private worker functions must not be exposed as public endpoints. Keep anon/authenticated without base-table privileges; separately verify the effective grants rather than relying on RLS alone.
+4. **Connection mode:** validate the actual Render connection using the selected Supabase direct or session-pooler endpoint. The worker's transaction/claim semantics require session-safe behavior; do not use transaction-pooler mode until prepared statements, session state and transaction semantics have been explicitly tested. Require TLS certificate verification and document pool size/timeouts.
+5. **Evidence query set:** capture read-only results for role attributes, recursive membership closure, schema/table/column/function/sequence privileges, default ACLs, RLS policies, function owners/configuration, and exposed schemas. Redact role passwords, connection strings and secrets from all evidence.
+
+These checks are a design addendum only. No live PFA Supabase settings, roles, grants, policies, migrations, credentials or Render services were changed by this review.
