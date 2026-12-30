@@ -110,7 +110,11 @@ SELECT grantee.rolname, table_schema, table_name, column_name,
 SELECT n.nspname AS schema_name, p.proname, owner.rolname AS function_owner,
        p.prosecdef AS security_definer,
        p.proconfig,
-       has_function_privilege('public', p.oid, 'EXECUTE') AS public_can_execute,
+       EXISTS (
+         SELECT 1
+           FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+          WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+       ) AS public_can_execute,
        pg_get_function_identity_arguments(p.oid) AS identity_arguments
   FROM pg_proc p
   JOIN pg_namespace n ON n.oid = p.pronamespace
