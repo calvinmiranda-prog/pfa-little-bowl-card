@@ -7,6 +7,7 @@ const candidate = {
   payment_transaction_id: "11111111-1111-4111-8111-111111111111",
   amount_paise: 25000, currency: "INR", refund_status: "manual_review",
   provider_refund_id: null, provider_payment_id: "pay_test123",
+  claim_token: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
 };
 const providerRefund = {
   id: "rfnd_test123", payment_id: "pay_test123", amount: 25000,
@@ -21,7 +22,7 @@ function fixture({ selected = [candidate], persistedStatus = "succeeded" } = {})
     async query(sql, values = []) {
       const q = String(sql).replace(/\\s+/g, " ").trim();
       calls.push({ q, values });
-      if (q.includes("pfa_list_refunds_for_reconciliation")) {
+      if (q.includes("pfa_claim_refunds_for_reconciliation")) {
         return { rowCount: selected.length, rows: selected };
       }
       if (q.includes("pfa_record_refund_reconciliation")) {
@@ -49,7 +50,7 @@ test("reconciles exact provider match through the function-only API", async () =
     refundRequestId: candidate.refund_request_id, status: "succeeded", providerRefundId: "rfnd_test123",
   });
   assert.equal(calls.length, 2);
-  assert.match(calls[0].q, /pfa_list_refunds_for_reconciliation/);
+  assert.match(calls[0].q, /pfa_claim_refunds_for_reconciliation/);
   assert.match(calls[1].q, /pfa_record_refund_reconciliation/);
 });
 
