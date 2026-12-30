@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { createRazorpayProvider } from "../src/razorpay-provider.js";
 
 // Trim surrounding whitespace/newlines introduced when copying credentials.
@@ -33,21 +34,33 @@ if (!created?.id || created.receipt !== receipt
   throw new Error("Razorpay Test Mode did not return the expected created order.");
 }
 
-// Deliberately recover by receipt rather than relying on the create response,
-// exercising the same provider lookup used after an uncertain create outcome.
-const recovered = await provider.getOrdersByReceipt(receipt);
-if (recovered.incomplete === true) {
-  throw new Error("Razorpay order lookup was incomplete; recovery cannot be proven.");
+// Razorpay's order-list index may briefly lag the create response. Retry the
+// receipt lookup for a bounded period; never treat an empty early page as proof
+// that the order was not created.
+let recoveredOrder = null;
+for (let attempt = 0; attempt < 8; attempt += 1) {
+  const recovered = await provider.getOrdersByReceipt(receipt);
+  if (recovered.incomplete === true) {
+    throw new Error("Razorpay order lookup was incomplete; recovery cannot be proven.");
+  }
+  const matches = recovered.items.filter(order =>
+    order?.receipt === receipt
+    && order?.amount === 100
+    && order?.currency === "INR"
+    && order?.notes?.pfa_environment === "ci_test"
+    && order?.notes?.pfa_smoke_run_id === runId
+  );
+  if (matches.length === 1 && matches[0].id === created.id) {
+    recoveredOrder = matches[0];
+    break;
+  }
+  if (matches.length > 1 || matches.some(order => order.id !== created.id)) {
+    throw new Error("Razorpay receipt lookup returned ambiguous test orders.");
+  }
+  if (attempt < 7) await delay(1_000);
 }
-const matches = recovered.items.filter(order =>
-  order?.receipt === receipt
-  && order?.amount === 100
-  && order?.currency === "INR"
-  && order?.notes?.pfa_environment === "ci_test"
-  && order?.notes?.pfa_smoke_run_id === runId
-);
-if (matches.length !== 1 || matches[0].id !== created.id) {
-  throw new Error("Razorpay receipt lookup did not recover exactly the created test order.");
+if (!recoveredOrder) {
+  throw new Error("Razorpay receipt lookup did not recover the created test order after bounded retries.");
 }
 
 console.log(JSON.stringify({
