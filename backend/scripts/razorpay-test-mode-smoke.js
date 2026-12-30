@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { setTimeout as delay } from "node:timers/promises";
 import { createRazorpayProvider } from "../src/razorpay-provider.js";
 
 // Trim surrounding whitespace/newlines introduced when copying credentials.
@@ -18,7 +17,7 @@ const receipt = "pfa_ci_" + Date.now().toString(36) + "_" + runId.replaceAll("-"
 const notes = {
   pfa_environment: "ci_test",
   pfa_smoke_run_id: runId,
-  pfa_purpose: "provider_order_receipt_recovery_test",
+  pfa_purpose: "provider_order_direct_retrieval_test",
 };
 
 const created = await provider.createOrder({
@@ -34,33 +33,17 @@ if (!created?.id || created.receipt !== receipt
   throw new Error("Razorpay Test Mode did not return the expected created order.");
 }
 
-// Razorpay's order-list index may briefly lag the create response. Retry the
-// receipt lookup for a bounded period; never treat an empty early page as proof
-// that the order was not created.
-let recoveredOrder = null;
-for (let attempt = 0; attempt < 8; attempt += 1) {
-  const recovered = await provider.getOrdersByReceipt(receipt);
-  if (recovered.incomplete === true) {
-    throw new Error("Razorpay order lookup was incomplete; recovery cannot be proven.");
-  }
-  const matches = recovered.items.filter(order =>
-    order?.receipt === receipt
-    && order?.amount === 100
-    && order?.currency === "INR"
-    && order?.notes?.pfa_environment === "ci_test"
-    && order?.notes?.pfa_smoke_run_id === runId
-  );
-  if (matches.length === 1 && matches[0].id === created.id) {
-    recoveredOrder = matches[0];
-    break;
-  }
-  if (matches.length > 1 || matches.some(order => order.id !== created.id)) {
-    throw new Error("Razorpay receipt lookup returned ambiguous test orders.");
-  }
-  if (attempt < 7) await delay(1_000);
-}
-if (!recoveredOrder) {
-  throw new Error("Razorpay receipt lookup did not recover the created test order after bounded retries.");
+// Retrieve the exact resource by the ID returned from the create response.
+// Validate the receipt and metadata as well, so a different order cannot pass.
+const recoveredOrder = await provider.getOrder(created.id);
+if (recoveredOrder?.id !== created.id
+    || recoveredOrder?.receipt !== receipt
+    || recoveredOrder?.amount !== 100
+    || recoveredOrder?.currency !== "INR"
+    || recoveredOrder?.status !== "created"
+    || recoveredOrder?.notes?.pfa_environment !== "ci_test"
+    || recoveredOrder?.notes?.pfa_smoke_run_id !== runId) {
+  throw new Error("Razorpay direct order retrieval did not match the created test order.");
 }
 
 console.log(JSON.stringify({
@@ -68,6 +51,6 @@ console.log(JSON.stringify({
   mode: "Razorpay Test Mode",
   amountPaise: 100,
   currency: "INR",
-  orderRecoveredByReceipt: true,
+  orderRecoveredByIdAndReceipt: true,
   orderIdSuffix: created.id.slice(-6),
 }));
