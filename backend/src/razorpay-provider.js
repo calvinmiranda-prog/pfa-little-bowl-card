@@ -37,6 +37,12 @@ export function createRazorpayProvider({ keyId, keySecret, fetchImpl = fetch }) 
     createOrder(payload) {
       return request("/orders", { method: "POST", body: payload });
     },
+    getOrder(orderId) {
+      if (typeof orderId !== "string" || !/^order_[A-Za-z0-9]+$/.test(orderId)) {
+        throw new TypeError("Invalid Razorpay order ID.");
+      }
+      return request("/orders/" + encodeURIComponent(orderId));
+    },
     async getOrdersByReceipt(receipt) {
       if (typeof receipt !== "string" || receipt.length < 1 || receipt.length > 40) {
         throw new TypeError("Invalid Razorpay receipt.");
