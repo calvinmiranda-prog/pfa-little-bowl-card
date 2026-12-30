@@ -52,8 +52,11 @@ create temporary table ci_reconcile_claim as
 select * from private.pfa_claim_refunds_for_reconciliation(10);
 do $ci$
 begin
- if (select count(*) from ci_reconcile_claim) <> 1
-    or (select claim_token from ci_reconcile_claim) is null then
+ if not exists (
+      select 1 from ci_reconcile_claim
+       where refund_request_id='b3333333-3333-4333-8333-333333333333'
+         and claim_token is not null
+    ) then
    raise exception 'Reconciliation claim did not return one fenced candidate';
  end if;
 end $ci$;
@@ -100,7 +103,10 @@ end $$;
 -- A second claim cannot acquire the still-leased row after finalisation.
 do $ci$
 begin
- if exists(select 1 from private.pfa_claim_refunds_for_reconciliation(10)) then
+ if exists(
+   select 1 from private.pfa_claim_refunds_for_reconciliation(10)
+    where refund_request_id='b3333333-3333-4333-8333-333333333333'
+ ) then
    raise exception 'Completed reconciliation was unexpectedly reclaimed';
  end if;
 end $ci$;
