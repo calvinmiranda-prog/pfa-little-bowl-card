@@ -167,31 +167,18 @@ as $$
     join public.payment_transactions p on p.id=a.payment_transaction_id
     left join public.sponsor_day_requests s on s.id=p.sponsor_day_request_id
     left join public.flexible_donation_requests f on f.id=p.flexible_donation_request_id
+    join lateral (
+      select c.consented
+        from public.communication_consents c
+       where c.purpose='receipt' and c.channel=o.channel
+         and ((p.sponsor_day_request_id is not null and c.sponsor_day_request_id=p.sponsor_day_request_id)
+           or (p.flexible_donation_request_id is not null and c.flexible_donation_request_id=p.flexible_donation_request_id))
+       order by c.event_at desc,c.id desc
+       limit 1
+    ) latest_consent on latest_consent.consented is true
    where o.id=p_outbox_id and o.claim_token=p_claim_token
      and o.status='sending' and p.status='verified_paid'
-     and (
-       (o.channel='email' and exists (
-         select 1 from public.communication_consents c
-          where c.purpose='receipt' and c.channel='email' and c.consented is true
-            and ((p.sponsor_day_request_id is not null and c.sponsor_day_request_id=p.sponsor_day_request_id)
-              or (p.flexible_donation_request_id is not null and c.flexible_donation_request_id=p.flexible_donation_request_id))
-            and c.event_at = (select max(c2.event_at) from public.communication_consents c2
-              where c2.purpose='receipt' and c2.channel='email'
-                and ((p.sponsor_day_request_id is not null and c2.sponsor_day_request_id=p.sponsor_day_request_id)
-                  or (p.flexible_donation_request_id is not null and c2.flexible_donation_request_id=p.flexible_donation_request_id)))
-       ))
-       or
-       (o.channel='whatsapp' and exists (
-         select 1 from public.communication_consents c
-          where c.purpose='receipt' and c.channel='whatsapp' and c.consented is true
-            and ((p.sponsor_day_request_id is not null and c.sponsor_day_request_id=p.sponsor_day_request_id)
-              or (p.flexible_donation_request_id is not null and c.flexible_donation_request_id=p.flexible_donation_request_id))
-            and c.event_at = (select max(c2.event_at) from public.communication_consents c2
-              where c2.purpose='receipt' and c2.channel='whatsapp'
-                and ((p.sponsor_day_request_id is not null and c2.sponsor_day_request_id=p.sponsor_day_request_id)
-                  or (p.flexible_donation_request_id is not null and c2.flexible_donation_request_id=p.flexible_donation_request_id)))
-       ))
-     )
+     and o.channel in ('email','whatsapp')
      and case when o.channel='email'
               then nullif(btrim(coalesce(s.email,f.email)), '') is not null
               else nullif(btrim(coalesce(s.phone,f.phone)), '') is not null end;
