@@ -40,20 +40,27 @@ BEGIN
   IF has_database_privilege('pfa_payment_api',current_database(),'CREATE') THEN
     RAISE EXCEPTION 'pfa_payment_api unexpectedly has database CREATE'; END IF;
 
-  -- No direct access to any PFA public base table or sequence.
+  -- No direct access to any PFA public base table.
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_class c
     JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-    WHERE n.nspname='public' AND c.relkind IN ('r','p','S')
+    WHERE n.nspname='public' AND c.relkind IN ('r','p')
       AND (has_table_privilege('pfa_payment_api',c.oid,'SELECT')
         OR has_table_privilege('pfa_payment_api',c.oid,'INSERT')
         OR has_table_privilege('pfa_payment_api',c.oid,'UPDATE')
         OR has_table_privilege('pfa_payment_api',c.oid,'DELETE')
-        OR has_table_privilege('pfa_payment_api',c.oid,'TRUNCATE')
-        OR has_sequence_privilege('pfa_payment_api',c.oid,'USAGE')
+        OR has_table_privilege('pfa_payment_api',c.oid,'TRUNCATE'))
+  ) THEN RAISE EXCEPTION 'pfa_payment_api has direct public table privileges'; END IF;
+
+  -- Sequence ACL checks must only be evaluated for actual sequences.
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relkind='S'
+      AND (has_sequence_privilege('pfa_payment_api',c.oid,'USAGE')
         OR has_sequence_privilege('pfa_payment_api',c.oid,'SELECT')
         OR has_sequence_privilege('pfa_payment_api',c.oid,'UPDATE'))
-  ) THEN RAISE EXCEPTION 'pfa_payment_api has direct public table/sequence privileges'; END IF;
+  ) THEN RAISE EXCEPTION 'pfa_payment_api has direct public sequence privileges'; END IF;
 
   -- Exact EXECUTE allowlist: no other private function may be callable.
   FOR v_function IN
