@@ -177,7 +177,9 @@ as $$
        limit 1
     ) latest_consent on latest_consent.consented is true
    where o.id=p_outbox_id and o.claim_token=p_claim_token
-     and o.status='sending' and p.status='verified_paid'
+     and o.status='sending'
+     and o.claimed_at >= clock_timestamp() - interval '10 minutes'
+     and p.status='verified_paid'
      and o.channel in ('email','whatsapp')
      and case when o.channel='email'
               then nullif(btrim(coalesce(s.email,f.email)), '') is not null
@@ -211,6 +213,7 @@ begin
     into v_ack_id,v_attempt
     from public.acknowledgement_delivery_outbox o
    where o.id=p_outbox_id and o.claim_token=p_claim_token and o.status='sending'
+     and o.claimed_at >= clock_timestamp() - interval '10 minutes'
    for update;
   if not found then return 'claim_lost'; end if;
 
