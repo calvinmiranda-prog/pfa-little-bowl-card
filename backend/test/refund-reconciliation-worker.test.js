@@ -28,6 +28,9 @@ function fixture({ selected = [candidate], persistedStatus = "succeeded" } = {})
       if (q.includes("pfa_record_refund_reconciliation")) {
         return { rowCount: 1, rows: [{ status: persistedStatus }] };
       }
+      if (q.includes("pfa_defer_refund_reconciliation")) {
+        return { rowCount: 1, rows: [{ deferred: true }] };
+      }
       throw new Error("Unexpected direct SQL or unknown function: " + q);
     },
   };
@@ -65,7 +68,9 @@ test("missing provider refund is untouched and never resubmitted", async () => {
   });
   const result = await worker();
   assert.equal(result.results[0].status, "not_found_no_resubmission");
-  assert.equal(calls.length, 1);
+  assert.equal(result.results[0].status, "not_found_deferred_no_resubmission");
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].q, /pfa_defer_refund_reconciliation/);
 });
 
 test("existing provider refund ID is looked up directly and recorded via function", async () => {
@@ -94,8 +99,9 @@ test("provider mismatch is not written to the PFA ledger", async () => {
     },
   });
   const result = await worker();
-  assert.equal(result.results[0].status, "provider_match_mismatch_manual_review");
-  assert.equal(calls.length, 1);
+  assert.equal(result.results[0].status, "provider_match_mismatch_deferred_manual_review");
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].q, /pfa_defer_refund_reconciliation/);
 });
 
 test("incomplete provider listing is not treated as no match or finalised", async () => {
@@ -108,8 +114,9 @@ test("incomplete provider listing is not treated as no match or finalised", asyn
     },
   });
   const result = await worker();
-  assert.equal(result.results[0].status, "provider_collection_incomplete_manual_review");
-  assert.equal(calls.length, 1);
+  assert.equal(result.results[0].status, "provider_collection_incomplete_deferred");
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].q, /pfa_defer_refund_reconciliation/);
 });
 
 test("worker rejects malformed database result and invalid batch size", async () => {
