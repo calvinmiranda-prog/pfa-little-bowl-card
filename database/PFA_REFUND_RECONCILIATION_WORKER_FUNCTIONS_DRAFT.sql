@@ -26,7 +26,7 @@ grant select (id) on public.flexible_donation_requests
 grant update (id) on public.flexible_donation_requests
   to pfa_refund_reconcile_function_owner;
 grant select (id, payment_transaction_id, amount_paise, currency,
-              refund_method, status, provider_refund_id, requested_at)
+              refund_method, status, provider_refund_id, requested_at, completed_at)
   on public.payment_refund_requests to pfa_refund_reconcile_function_owner;
 grant update (id, status, provider_refund_id, provider_status,
               provider_failure_code, completed_at, completion_evidence_ref, updated_at)
