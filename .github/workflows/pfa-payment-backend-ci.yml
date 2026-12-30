@@ -11,6 +11,8 @@ on:
       - "backend/test/postgres-order-lifecycle-functions.sql"
       - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
       - "database/PFA_STAGING_ROLE_EVIDENCE_READ_ONLY.sql"
+      - "database/PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql"
+      - "backend/test/postgres-payment-api-function-only-role.sql"
       - "backend/test/postgres-runtime-role-membership.sql"
       - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
       - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
@@ -201,3 +203,7 @@ jobs:
       - run: npm test
       - name: Run read-only staging permission evidence queries against disposable PostgreSQL
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_STAGING_ROLE_EVIDENCE_READ_ONLY.sql
+      - name: Apply function-only public payment API role candidate
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql
+      - name: Assert exact public payment API function allowlist and no direct table access
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-payment-api-function-only-role.sql
