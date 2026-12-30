@@ -15,6 +15,8 @@ grant usage on schema private to pfa_refund_reconcile_worker_api;
 grant select (id, sponsor_day_request_id, flexible_donation_request_id,
               gateway, gateway_payment_id, amount_paise, currency, status)
   on public.payment_transactions to pfa_refund_reconcile_function_owner;
+grant select (id, sponsor_day_request_id, status, payment_method)
+  on public.payment_transactions to pfa_refund_reconcile_function_owner;
 grant update (id, status) on public.payment_transactions
   to pfa_refund_reconcile_function_owner;
 grant select (id, amount_paise, currency) on public.sponsor_day_requests
