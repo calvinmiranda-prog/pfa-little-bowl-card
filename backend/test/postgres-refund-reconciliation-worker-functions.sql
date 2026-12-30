@@ -63,7 +63,7 @@ end $ci$;
 select private.pfa_record_refund_reconciliation(
  'b3333333-3333-4333-8333-333333333333',
  'b2222222-2222-4222-8222-222222222222',
- 'pay_ciReconcile',12500,'INR','rfnd_ciReconcile','processed',(select claim_token from ci_reconcile_claim),null
+ 'pay_ciReconcile',12500,'INR','rfnd_ciReconcile','processed',(select claim_token from ci_reconcile_claim where refund_request_id='b3333333-3333-4333-8333-333333333333'),null
 ) as final_status \gset
 reset role;
 
