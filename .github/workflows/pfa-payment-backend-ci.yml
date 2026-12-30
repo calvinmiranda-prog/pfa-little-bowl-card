@@ -10,6 +10,7 @@ on:
       - "database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql"
       - "backend/test/postgres-order-lifecycle-functions.sql"
       - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
+      - "database/PFA_STAGING_ROLE_EVIDENCE_READ_ONLY.sql"
       - "backend/test/postgres-runtime-role-membership.sql"
       - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
       - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
