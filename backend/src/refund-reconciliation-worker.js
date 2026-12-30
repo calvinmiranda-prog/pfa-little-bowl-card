@@ -14,7 +14,7 @@ export function createRefundReconciliationWorker({ pool, provider }) {
       throw new TypeError("Refund reconciliation batch size is invalid.");
     }
     const selected = await pool.query(
-      "SELECT * FROM private.pfa_list_refunds_for_reconciliation($1::integer)",
+      "SELECT * FROM private.pfa_claim_refunds_for_reconciliation($1::integer)",
       [limit],
     );
     const candidates = selected.rows ?? [];
@@ -70,11 +70,11 @@ export function createRefundReconciliationWorker({ pool, provider }) {
         && /^[A-Za-z0-9_.-]{1,64}$/.test(refund.error_code) ? refund.error_code : null;
       const persisted = await pool.query(
         `SELECT private.pfa_record_refund_reconciliation(
-           $1::uuid,$2::uuid,$3::text,$4::bigint,$5::text,$6::text,$7::text,$8::text
+           $1::uuid,$2::uuid,$3::text,$4::bigint,$5::text,$6::text,$7::text,$8::uuid,$9::text
          ) AS status`,
         [candidate.refund_request_id, candidate.payment_transaction_id,
          candidate.provider_payment_id, candidate.amount_paise, candidate.currency,
-         refund.id, refund.status, safeFailureCode],
+         refund.id, refund.status, candidate.claim_token, safeFailureCode],
       );
       const status = persisted.rows?.[0]?.status;
       if (persisted.rowCount !== 1 || !status) {
