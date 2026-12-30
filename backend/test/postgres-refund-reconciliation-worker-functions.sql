@@ -74,6 +74,8 @@ begin
 end $$;
 
 set role pfa_refund_reconcile_worker_api;
+create temporary table ci_reconcile_claim as
+select * from private.pfa_claim_refunds_for_reconciliation(10);
 do $ci$
 begin
  if not exists (
@@ -128,7 +130,7 @@ end $$;
 set role pfa_refund_reconcile_worker_api;
 select private.pfa_defer_refund_reconciliation(
  'b6666666-6666-4666-8666-666666666666',
- (select claim_token from ci_reconcile_defer_claim
+ (select claim_token from ci_reconcile_claim
    where refund_request_id='b6666666-6666-4666-8666-666666666666'),
  900,'not_found'
 ) as deferred_result \gset
