@@ -67,7 +67,6 @@ test("missing provider refund is untouched and never resubmitted", async () => {
     },
   });
   const result = await worker();
-  assert.equal(result.results[0].status, "not_found_no_resubmission");
   assert.equal(result.results[0].status, "not_found_deferred_no_resubmission");
   assert.equal(calls.length, 2);
   assert.match(calls[1].q, /pfa_defer_refund_reconciliation/);
