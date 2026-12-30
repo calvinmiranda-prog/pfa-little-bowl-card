@@ -23,6 +23,8 @@ on:
       - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
       - "database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql"
       - "database/PFA_REFUND_SUBMISSION_WORKER_FUNCTIONS_DRAFT.sql"
+      - "database/PFA_REFUND_RECONCILIATION_WORKER_FUNCTIONS_DRAFT.sql"
+      - "backend/test/postgres-refund-reconciliation-worker-functions.sql"
       - "database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql"
       - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
       - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
@@ -166,6 +168,10 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_SUBMISSION_WORKER_FUNCTIONS_DRAFT.sql
       - name: Test isolated refund worker claim and outcome functions
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-submission-claim.sql
+      - name: Apply isolated refund reconciliation worker functions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_RECONCILIATION_WORKER_FUNCTIONS_DRAFT.sql
+      - name: Test isolated refund reconciliation worker permissions and ledger updates
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-reconciliation-worker-functions.sql
       - name: Apply isolated webhook function-owner permission draft
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql
       - name: Apply isolated acknowledgement function-owner permission draft
