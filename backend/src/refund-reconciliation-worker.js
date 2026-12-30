@@ -20,6 +20,16 @@ export function createRefundReconciliationWorker({ pool, provider }) {
     const candidates = selected.rows ?? [];
     const results = [];
 
+    async function defer(candidate, seconds, reason) {
+      const result = await pool.query(
+        "SELECT private.pfa_defer_refund_reconciliation($1::uuid,$2::uuid,$3::integer,$4::text) AS deferred",
+        [candidate.refund_request_id, candidate.claim_token, seconds, reason],
+      );
+      if (result.rowCount !== 1 || result.rows?.[0]?.deferred !== true) {
+        throw new Error("Refund reconciliation deferral was not recorded.");
+      }
+    }
+
     for (const candidate of candidates) {
       if (!candidate || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.refund_request_id ?? "")
           || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.payment_transaction_id ?? "")
@@ -41,7 +51,8 @@ export function createRefundReconciliationWorker({ pool, provider }) {
           throw new Error("Razorpay refund collection response is invalid.");
         }
         if (collection.incomplete) {
-          results.push({ refundRequestId: candidate.refund_request_id, status: "provider_collection_incomplete_manual_review" });
+          await defer(candidate, 900, "provider_collection_incomplete");
+          results.push({ refundRequestId: candidate.refund_request_id, status: "provider_collection_incomplete_deferred" });
           continue;
         }
         const receipt = "pfa_" + candidate.refund_request_id.replaceAll("-", "");
@@ -49,11 +60,13 @@ export function createRefundReconciliationWorker({ pool, provider }) {
       }
 
       if (matches.length === 0) {
-        results.push({ refundRequestId: candidate.refund_request_id, status: "not_found_no_resubmission" });
+        await defer(candidate, 900, "provider_refund_not_found");
+        results.push({ refundRequestId: candidate.refund_request_id, status: "not_found_deferred_no_resubmission" });
         continue;
       }
       if (matches.length !== 1) {
-        results.push({ refundRequestId: candidate.refund_request_id, status: "multiple_provider_matches_manual_review" });
+        await defer(candidate, 3600, "multiple_provider_matches");
+        results.push({ refundRequestId: candidate.refund_request_id, status: "multiple_provider_matches_deferred_manual_review" });
         continue;
       }
       const refund = matches[0];
@@ -62,7 +75,8 @@ export function createRefundReconciliationWorker({ pool, provider }) {
           || refund.currency !== candidate.currency
           || !["pending", "processed", "failed"].includes(refund.status)
           || !/^rfnd_[A-Za-z0-9]+$/.test(refund.id ?? "")) {
-        results.push({ refundRequestId: candidate.refund_request_id, status: "provider_match_mismatch_manual_review" });
+        await defer(candidate, 3600, "provider_match_mismatch");
+        results.push({ refundRequestId: candidate.refund_request_id, status: "provider_match_mismatch_deferred_manual_review" });
         continue;
       }
 
