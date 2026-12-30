@@ -294,14 +294,20 @@ alter function private.pfa_claim_refunds_for_reconciliation(integer)
   owner to pfa_refund_reconcile_function_owner;
 alter function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)
   owner to pfa_refund_reconcile_function_owner;
+alter function private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)
+  owner to pfa_refund_reconcile_function_owner;
 
 revoke all on function private.pfa_claim_refunds_for_reconciliation(integer)
   from public, anon, authenticated, service_role, pfa_payment_runtime, pfa_refund_worker_api;
 revoke all on function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)
   from public, anon, authenticated, service_role, pfa_payment_runtime, pfa_refund_worker_api;
+revoke all on function private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)
+  from public, anon, authenticated, service_role, pfa_payment_runtime, pfa_refund_worker_api;
 grant execute on function private.pfa_claim_refunds_for_reconciliation(integer)
   to pfa_refund_reconcile_worker_api;
 grant execute on function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)
+  to pfa_refund_reconcile_worker_api;
+grant execute on function private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)
   to pfa_refund_reconcile_worker_api;
 
 commit;
