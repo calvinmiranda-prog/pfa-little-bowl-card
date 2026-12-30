@@ -293,7 +293,8 @@ commit;
     raise exception 'Invalid refund reconciliation deferral';
   end if;
   update public.payment_refund_requests
-     set reconciliation_claimed_at = clock_timestamp() + make_interval(secs => p_retry_after_seconds),
+     set reconciliation_claimed_at = clock_timestamp() - interval '15 minutes'
+           + make_interval(secs => p_retry_after_seconds),
          reconciliation_claim_token = null, updated_at = clock_timestamp()
    where id = p_refund_request_id and reconciliation_claim_token = p_claim_token
      and reconciliation_claimed_at >= clock_timestamp() - interval '15 minutes'
