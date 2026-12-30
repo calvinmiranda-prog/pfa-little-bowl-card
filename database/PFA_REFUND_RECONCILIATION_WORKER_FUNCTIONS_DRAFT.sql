@@ -19,7 +19,11 @@ grant update (status) on public.payment_transactions
   to pfa_refund_reconcile_function_owner;
 grant select (id) on public.sponsor_day_requests
   to pfa_refund_reconcile_function_owner;
+grant update (id) on public.sponsor_day_requests
+  to pfa_refund_reconcile_function_owner;
 grant select (id) on public.flexible_donation_requests
+  to pfa_refund_reconcile_function_owner;
+grant update (id) on public.flexible_donation_requests
   to pfa_refund_reconcile_function_owner;
 grant select (id, payment_transaction_id, amount_paise, currency,
               refund_method, status, provider_refund_id, requested_at)
@@ -36,9 +40,15 @@ create policy pfa_refund_reconcile_payment_select on public.payment_transactions
 drop policy if exists pfa_refund_reconcile_payment_update on public.payment_transactions;
 create policy pfa_refund_reconcile_payment_update on public.payment_transactions
   for update to pfa_refund_reconcile_function_owner using (true) with check (true);
+drop policy if exists pfa_refund_reconcile_sponsor_update on public.sponsor_day_requests;
+create policy pfa_refund_reconcile_sponsor_update on public.sponsor_day_requests
+  for update to pfa_refund_reconcile_function_owner using (true) with check (true);
 drop policy if exists pfa_refund_reconcile_sponsor_select on public.sponsor_day_requests;
 create policy pfa_refund_reconcile_sponsor_select on public.sponsor_day_requests
   for select to pfa_refund_reconcile_function_owner using (true);
+drop policy if exists pfa_refund_reconcile_flexible_update on public.flexible_donation_requests;
+create policy pfa_refund_reconcile_flexible_update on public.flexible_donation_requests
+  for update to pfa_refund_reconcile_function_owner using (true) with check (true);
 drop policy if exists pfa_refund_reconcile_flexible_select on public.flexible_donation_requests;
 create policy pfa_refund_reconcile_flexible_select on public.flexible_donation_requests
   for select to pfa_refund_reconcile_function_owner using (true);
