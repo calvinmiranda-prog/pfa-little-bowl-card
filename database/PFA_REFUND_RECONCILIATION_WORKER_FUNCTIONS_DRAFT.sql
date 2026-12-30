@@ -114,7 +114,7 @@ begin
      or p_amount_paise is null or p_amount_paise <= 0
      or p_currency is distinct from 'INR'
      or p_provider_refund_id is null or p_provider_refund_id !~ '^rfnd_[A-Za-z0-9]+$'
-     or p_provider_status not in ('pending','processed','failed')
+     or p_provider_status is null or p_provider_status not in ('pending','processed','failed')
      or (p_failure_code is not null and p_failure_code !~ '^[A-Za-z0-9_.-]{1,64}$') then
     raise exception 'Invalid refund reconciliation evidence';
   end if;
