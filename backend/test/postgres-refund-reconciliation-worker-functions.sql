@@ -64,6 +64,22 @@ select private.pfa_record_refund_reconciliation(
 ) as final_status \gset
 reset role;
 
+-- An expired worker token must not be able to finalise after a newer claim.
+do $
+begin
+  begin
+    perform private.pfa_record_refund_reconciliation(
+      'b3333333-3333-4333-8333-333333333333',
+      'b2222222-2222-4222-8222-222222222222',
+      'pay_ciReconcile',12500,'INR','rfnd_ciReconcile','processed',
+      gen_random_uuid(),null
+    );
+    raise exception 'Stale claim token was accepted';
+  exception when others then
+    if sqlerrm = 'Stale claim token was accepted' then raise; end if;
+  end;
+end $;
+
 select 1 / case when :'final_status'='succeeded' then 1 else 0 end as final_status_assertion;
 
 do $$
