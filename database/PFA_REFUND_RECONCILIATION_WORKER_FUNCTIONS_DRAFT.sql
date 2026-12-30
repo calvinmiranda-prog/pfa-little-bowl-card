@@ -21,7 +21,7 @@ grant update (id, status) on public.payment_transactions
   to pfa_refund_reconcile_function_owner;
 grant select (id, amount_paise, currency) on public.sponsor_day_requests
   to pfa_refund_reconcile_function_owner;
-grant update (id) on public.sponsor_day_requests
+grant update (id, payment_status) on public.sponsor_day_requests
   to pfa_refund_reconcile_function_owner;
 grant select (id) on public.flexible_donation_requests
   to pfa_refund_reconcile_function_owner;
