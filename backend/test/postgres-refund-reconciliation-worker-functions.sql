@@ -42,7 +42,7 @@ begin
  if has_function_privilege('pfa_payment_runtime',
    'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)','EXECUTE')
    or has_function_privilege('pfa_refund_worker_api',
-   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,text)','EXECUTE') then
+   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)','EXECUTE') then
    raise exception 'Other runtime roles must not finalise reconciliation';
  end if;
 end $$;
@@ -50,13 +50,13 @@ end $$;
 set role pfa_refund_reconcile_worker_api;
 create temporary table ci_reconcile_claim as
 select * from private.pfa_claim_refunds_for_reconciliation(10);
-do $
+do $ci$
 begin
  if (select count(*) from ci_reconcile_claim) <> 1
     or (select claim_token from ci_reconcile_claim) is null then
    raise exception 'Reconciliation claim did not return one fenced candidate';
  end if;
-end $;
+end $ci$;
 select private.pfa_record_refund_reconciliation(
  'b3333333-3333-4333-8333-333333333333',
  'b2222222-2222-4222-8222-222222222222',
@@ -65,7 +65,7 @@ select private.pfa_record_refund_reconciliation(
 reset role;
 
 -- An expired worker token must not be able to finalise after a newer claim.
-do $
+do $ci$
 begin
   begin
     perform private.pfa_record_refund_reconciliation(
@@ -78,7 +78,7 @@ begin
   exception when others then
     if sqlerrm = 'Stale claim token was accepted' then raise; end if;
   end;
-end $;
+end $ci$;
 
 select 1 / case when :'final_status'='succeeded' then 1 else 0 end as final_status_assertion;
 
@@ -98,11 +98,11 @@ begin
 end $$;
 
 -- A second claim cannot acquire the still-leased row after finalisation.
-do $
+do $ci$
 begin
  if exists(select 1 from private.pfa_claim_refunds_for_reconciliation(10)) then
    raise exception 'Completed reconciliation was unexpectedly reclaimed';
  end if;
-end $;
+end $ci$;
 
 select 'Isolated refund reconciliation function tests passed' as result;
