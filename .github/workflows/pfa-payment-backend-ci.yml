@@ -199,3 +199,5 @@ jobs:
       - name: Test Razorpay refund webhook through execute-only API role
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-webhook-function.sql
       - run: npm test
+      - name: Run read-only staging permission evidence queries against disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_STAGING_ROLE_EVIDENCE_READ_ONLY.sql
