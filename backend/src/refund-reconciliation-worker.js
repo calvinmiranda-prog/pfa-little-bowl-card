@@ -21,6 +21,13 @@ export function createRefundReconciliationWorker({ pool, provider }) {
     const results = [];
 
     for (const candidate of candidates) {
+      if (!candidate || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.refund_request_id ?? "")
+          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.payment_transaction_id ?? "")
+          || !/^pay_[A-Za-z0-9]+$/.test(candidate.provider_payment_id ?? "")
+          || !Number.isSafeInteger(Number(candidate.amount_paise))
+          || Number(candidate.amount_paise) <= 0 || candidate.currency !== "INR") {
+        throw new Error("Refund reconciliation candidate is invalid.");
+      }
       let matches;
       if (candidate.provider_refund_id) {
         const found = await provider.getRefund(
