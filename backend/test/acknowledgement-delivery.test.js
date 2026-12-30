@@ -41,7 +41,7 @@ test("worker uses only function API and sends current consent-checked context", 
 });
 
 test("worker suppresses delivery when function returns no current consent/recipient", async () => {
-  const pool = makePool({ claimed: [item] });
+  const pool = makePool({ claimed: [item], finalStatus: "manual_review" });
   let delivered = false;
   const result = await processAcknowledgementOutbox({ pool, deliver: async () => { delivered = true; } });
   assert.equal(delivered, false);
@@ -77,5 +77,5 @@ test("worker validates dependencies and batch limits", async () => {
   await assert.rejects(processAcknowledgementOutbox({ pool: {}, deliver: async () => {} }), /function adapter/);
   const pool = makePool();
   await assert.rejects(processAcknowledgementOutbox({ pool, deliver: async () => {}, batchSize: 101 }), /batch size/);
-  await assert.rejects(processAcknowledgementOutbox({ pool, deliver: async () => {}, maxAttempts: 21 }), /maximum attempts/);
+  await assert.rejects(processAcknowledgementOutbox({ pool, deliver: async () => {}, maxAttempts: 9 }), /maximum attempts/);
 });
