@@ -2,123 +2,80 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { processAcknowledgementOutbox } from "../src/acknowledgement-delivery.js";
 
-function makePool(rows, { currentRecipient, finaliseRowCount = 1 } = {}) {
+function makePool({ claimed = [], contexts = {}, finalStatus = "sent" } = {}) {
   const calls = [];
-  let claimIndex = 0;
-  const client = {
-    async query(sql, params) {
-      const query = String(sql);
-      calls.push({ sql: query, params });
-      if (query.startsWith("SELECT o.id AS outbox_id")) return { rows, rowCount: rows.length };
-      if (query.includes("RETURNING id, claim_token, attempt_count")) {
-        return {
-          rows: params[0].map(id => {
-            const row = rows.find(item => item.outbox_id === id);
-            claimIndex += 1;
-            return { id, claim_token: "claim-token-" + claimIndex, attempt_count: Number(row.attempt_count) + 1 };
-          }),
-          rowCount: params[0].length,
-        };
-      }
-      if (query.startsWith("UPDATE public.acknowledgement_delivery_outbox")) {
-        return { rows: [], rowCount: finaliseRowCount };
-      }
-      return { rows: [], rowCount: 1 };
-    },
-    release() { calls.push({ release: true }); },
-  };
   return {
     calls,
-    async connect() { return client; },
-    async query(sql, params) {
-      const query = String(sql);
-      calls.push({ sql: query, params });
-      if (query.startsWith("SELECT CASE WHEN o.channel")) {
-        return currentRecipient === null
-          ? { rows: [], rowCount: 0 }
-          : { rows: [{ recipient: currentRecipient ?? rows[0]?.[rows[0]?.channel === "email" ? "email" : "phone"] }], rowCount: 1 };
+    async query(sql, params = []) {
+      const q = String(sql);
+      calls.push({ q, params });
+      if (q.includes("pfa_claim_acknowledgement_batch")) return { rows: claimed, rowCount: claimed.length };
+      if (q.includes("pfa_get_acknowledgement_send_context")) {
+        return { rows: contexts[params[0]] ? [contexts[params[0]]] : [], rowCount: contexts[params[0]] ? 1 : 0 };
       }
-      return { rows: [], rowCount: 1 };
+      if (q.includes("pfa_finalize_acknowledgement_delivery")) return { rows: [{ status: finalStatus }], rowCount: 1 };
+      throw new Error("Unexpected direct SQL or unknown database call: " + q);
     },
   };
 }
 
-test("worker rechecks current consent and recipient immediately before delivery and uses claim token", async () => {
-  const pool = makePool([{
-    outbox_id: "outbox-1", acknowledgement_id: "ack-1", channel: "email",
-    attempt_count: 0, acknowledgement_number: "PFA-LB-2026-00000001",
-    email: "donor@example.invalid", phone: null,
-  }], { currentRecipient: "updated@example.invalid" });
+const item = {
+  outbox_id: "outbox-1", acknowledgement_id: "ack-1",
+  acknowledgement_number: "PFA-LB-2026-00000001", channel: "email",
+  attempt_count: 1, claim_token: "11111111-1111-4111-8111-111111111111",
+};
+
+test("worker uses only function API and sends current consent-checked context", async () => {
+  const pool = makePool({ claimed: [item], contexts: { "outbox-1": { recipient: "updated@example.invalid", acknowledgement_number: item.acknowledgement_number } } });
   const sent = [];
-  const result = await processAcknowledgementOutbox({
-    pool,
-    deliver: async input => { sent.push(input); },
-  });
+  const result = await processAcknowledgementOutbox({ pool, deliver: async input => sent.push(input) });
   assert.equal(result.claimed, 1);
   assert.deepEqual(result.results, [{ outboxId: "outbox-1", status: "sent" }]);
   assert.equal(sent[0].recipient, "updated@example.invalid");
   assert.equal(sent[0].idempotencyKey, "pfa-ack-ack-1-email");
   assert.equal(JSON.stringify(result).includes("updated@example.invalid"), false);
-  const recheck = pool.calls.find(call => String(call.sql).startsWith("SELECT CASE WHEN o.channel"));
-  assert.ok(recheck, "current consent/recipient query must run immediately before delivery");
-  assert.deepEqual(recheck.params, ["outbox-1", "claim-token-1"]);
-  const finalise = pool.calls.find(call => String(call.sql).includes("SET status='sent'"));
-  assert.ok(String(finalise.sql).includes("claim_token=$2"), "finalisation must be fenced by claim token");
-  assert.equal(finalise.params[1], "claim-token-1");
-  assert.ok(pool.calls.some(call => String(call.sql).includes("SKIP LOCKED")));
-  assert.ok(pool.calls.some(call => String(call.sql).includes("attempt_count >= $1")
-    && call.params?.[0] === 8 && String(call.sql).includes("status='manual_review'")));
+  assert.equal(pool.calls.length, 3);
+  assert.match(pool.calls[0].q, /pfa_claim_acknowledgement_batch/);
+  assert.match(pool.calls[1].q, /pfa_get_acknowledgement_send_context/);
+  assert.match(pool.calls[2].q, /pfa_finalize_acknowledgement_delivery/);
 });
 
-test("worker suppresses delivery when latest consent or recipient is unavailable", async () => {
-  const pool = makePool([{
-    outbox_id: "outbox-revoked", acknowledgement_id: "ack-revoked", channel: "email",
-    attempt_count: 0, acknowledgement_number: "PFA-LB-2026-00000003",
-    email: "donor@example.invalid", phone: null,
-  }], { currentRecipient: null });
+test("worker suppresses delivery when function returns no current consent/recipient", async () => {
+  const pool = makePool({ claimed: [item] });
   let delivered = false;
-  const result = await processAcknowledgementOutbox({
-    pool,
-    deliver: async () => { delivered = true; },
-  });
+  const result = await processAcknowledgementOutbox({ pool, deliver: async () => { delivered = true; } });
   assert.equal(delivered, false);
-  assert.deepEqual(result.results, [{ outboxId: "outbox-revoked", status: "manual_review" }]);
-  assert.ok(pool.calls.some(call => call.params?.includes("consent_or_recipient_unavailable")));
+  assert.deepEqual(result.results, [{ outboxId: "outbox-1", status: "manual_review" }]);
+  assert.equal(pool.calls[2].params[2], "suppressed");
 });
 
-test("delivery failure schedules bounded retry without exposing provider error text", async () => {
-  const pool = makePool([{
-    outbox_id: "outbox-2", acknowledgement_id: "ack-2", channel: "whatsapp",
-    attempt_count: 2, acknowledgement_number: "PFA-LB-2026-00000002",
-    email: null, phone: "+910000000000",
-  }], { currentRecipient: "+919999999999" });
+test("delivery failure schedules bounded retry through finalisation function", async () => {
+  const pool = makePool({
+    claimed: [item],
+    contexts: { "outbox-1": { recipient: "+919999999999", acknowledgement_number: item.acknowledgement_number } },
+    finalStatus: "failed",
+  });
   const result = await processAcknowledgementOutbox({
     pool,
     deliver: async () => { const error = new Error("private provider payload"); error.code = "TEMP_UNAVAILABLE"; throw error; },
     now: () => new Date("2026-12-29T00:00:00Z"),
   });
-  assert.deepEqual(result.results, [{ outboxId: "outbox-2", status: "retry_scheduled" }]);
-  const update = pool.calls.find(call => String(call.sql).includes("SET status=$3"));
-  assert.equal(update.params[2], "failed");
-  assert.equal(update.params[4], "temp_unavailable");
+  assert.deepEqual(result.results, [{ outboxId: "outbox-1", status: "retry_scheduled" }]);
+  assert.equal(pool.calls[2].params[2], "retry");
+  assert.equal(pool.calls[2].params[3], "temp_unavailable");
   assert.equal(JSON.stringify(result).includes("private provider payload"), false);
 });
 
-test("worker does not finalise a claim that has been taken over by another worker", async () => {
-  const pool = makePool([{
-    outbox_id: "outbox-stale", acknowledgement_id: "ack-stale", channel: "email",
-    attempt_count: 0, acknowledgement_number: "PFA-LB-2026-00000004",
-    email: "donor@example.invalid", phone: null,
-  }], { currentRecipient: "donor@example.invalid", finaliseRowCount: 0 });
+test("worker reports a lost claim without direct finalisation SQL", async () => {
+  const pool = makePool({ claimed: [item], contexts: { "outbox-1": { recipient: "x@example.invalid", acknowledgement_number: item.acknowledgement_number } }, finalStatus: "claim_lost" });
   const result = await processAcknowledgementOutbox({ pool, deliver: async () => {} });
-  assert.deepEqual(result.results, [{ outboxId: "outbox-stale", status: "claim_lost" }]);
-  assert.equal(pool.calls.some(call => String(call.sql).includes("UPDATE public.acknowledgements SET delivery_status='sent'")), false);
+  assert.deepEqual(result.results, [{ outboxId: "outbox-1", status: "claim_lost" }]);
+  assert.ok(pool.calls.every(call => call.q.includes("private.pfa_")));
 });
 
-test("worker refuses to run without a delivery adapter", async () => {
-  const pool = makePool([]);
-  await assert.rejects(
-    processAcknowledgementOutbox({ pool }),
-    /delivery adapter is required/
-  );
+test("worker validates dependencies and batch limits", async () => {
+  await assert.rejects(processAcknowledgementOutbox({ pool: {}, deliver: async () => {} }), /function adapter/);
+  const pool = makePool();
+  await assert.rejects(processAcknowledgementOutbox({ pool, deliver: async () => {}, batchSize: 101 }), /batch size/);
+  await assert.rejects(processAcknowledgementOutbox({ pool, deliver: async () => {}, maxAttempts: 21 }), /maximum attempts/);
 });
