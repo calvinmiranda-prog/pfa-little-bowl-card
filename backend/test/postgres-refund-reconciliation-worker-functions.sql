@@ -22,7 +22,10 @@ insert into public.payment_refund_requests
   status,provider_idempotency_key)
 values ('b3333333-3333-4333-8333-333333333333',
         'b2222222-2222-4222-8222-222222222222',repeat('b',64),
-        12500,'INR','gateway','manual_review','pfa_reconcile_ci_001');
+        12500,'INR','gateway','manual_review','pfa_reconcile_ci_001'),
+       ('b4444444-4444-4444-8444-444444444444',
+        'b2222222-2222-4222-8222-222222222222',repeat('c',64),
+        12500,'INR','gateway','manual_review','pfa_reconcile_ci_002');
 
 do $$
 begin
@@ -36,13 +39,19 @@ begin
  if not has_function_privilege('pfa_refund_reconcile_worker_api',
    'private.pfa_claim_refunds_for_reconciliation(integer)','EXECUTE')
    or not has_function_privilege('pfa_refund_reconcile_worker_api',
-   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)','EXECUTE') then
+   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)','EXECUTE')
+   or not has_function_privilege('pfa_refund_reconcile_worker_api',
+   'private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)','EXECUTE') then
    raise exception 'Reconciliation worker function grants are incomplete';
  end if;
  if has_function_privilege('pfa_payment_runtime',
    'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)','EXECUTE')
    or has_function_privilege('pfa_refund_worker_api',
-   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)','EXECUTE') then
+   'private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)','EXECUTE')
+   or has_function_privilege('pfa_payment_runtime',
+   'private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)','EXECUTE')
+   or has_function_privilege('pfa_refund_worker_api',
+   'private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)','EXECUTE') then
    raise exception 'Other runtime roles must not finalise reconciliation';
  end if;
 end $$;
@@ -99,6 +108,29 @@ begin
    raise exception 'Reconciliation did not append exactly one provider success event';
  end if;
 end $$;
+
+-- The worker can defer a still-fenced unresolved refund without direct table access.
+set role pfa_refund_reconcile_worker_api;
+create temporary table ci_reconcile_defer_claim as
+select * from private.pfa_claim_refunds_for_reconciliation(10);
+select private.pfa_defer_refund_reconciliation(
+ 'b4444444-4444-4444-8444-444444444444',
+ (select claim_token from ci_reconcile_defer_claim
+   where refund_request_id='b4444444-4444-4444-8444-444444444444'),
+ 900,'not_found'
+) as deferred_result \gset
+reset role;
+select 1 / case when :'deferred_result'='t' then 1 else 0 end as deferred_assertion;
+do $ci$
+begin
+ if (select reconciliation_claim_token from public.payment_refund_requests
+      where id='b4444444-4444-4444-8444-444444444444') is not null
+    or (select reconciliation_claimed_at from public.payment_refund_requests
+      where id='b4444444-4444-4444-8444-444444444444')
+       < clock_timestamp() - interval '15 minutes' + interval '14 minutes 59 seconds' then
+   raise exception 'Deferral did not release the claim with the requested retry delay';
+ end if;
+end $ci$;
 
 -- A second claim cannot acquire the still-leased row after finalisation.
 do $ci$
