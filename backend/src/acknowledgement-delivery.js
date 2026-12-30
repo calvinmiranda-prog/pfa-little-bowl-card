@@ -22,7 +22,7 @@ export async function processAcknowledgementOutbox({
   if (!pool || typeof pool.query !== "function") throw new TypeError("A database function adapter is required.");
   if (typeof deliver !== "function") throw new TypeError("A delivery adapter is required.");
   if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 100) throw new RangeError("Invalid batch size.");
-  if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20) throw new RangeError("Invalid maximum attempts.");
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 8) throw new RangeError("Invalid maximum attempts.");
 
   const claim = await pool.query(
     "SELECT * FROM private.pfa_claim_acknowledgement_batch($1::integer,$2::integer)",
