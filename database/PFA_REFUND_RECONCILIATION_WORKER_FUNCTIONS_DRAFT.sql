@@ -272,7 +272,8 @@ begin
      or p_retry_after_seconds is null or p_retry_after_seconds < 60
      or p_retry_after_seconds > 86400
      or p_reason_code is null or length(p_reason_code) > 64
-     or p_reason_code !~ '^[a-z0-9_]+ 'Invalid refund reconciliation deferral';
+     or p_reason_code !~ '^[a-z0-9_]+$' then
+    raise exception 'Invalid refund reconciliation deferral';
   end if;
   update public.payment_refund_requests
      set reconciliation_claimed_at = clock_timestamp() - interval '15 minutes'
