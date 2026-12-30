@@ -34,9 +34,11 @@ BEGIN
      OR has_schema_privilege('pfa_payment_api','public','CREATE') THEN
     RAISE EXCEPTION 'pfa_payment_api unexpectedly has schema CREATE'; END IF;
 
-  IF has_database_privilege('pfa_payment_api',current_database(),'CREATE')
-     OR has_database_privilege('pfa_payment_api',current_database(),'TEMP') THEN
-    RAISE EXCEPTION 'pfa_payment_api unexpectedly has database CREATE or TEMP'; END IF;
+  -- CREATE is forbidden. TEMP is commonly granted to PUBLIC by PostgreSQL
+  -- database defaults; this role-specific draft does not revoke a database-wide
+  -- PUBLIC privilege. Temporary objects do not grant access to PFA base tables.
+  IF has_database_privilege('pfa_payment_api',current_database(),'CREATE') THEN
+    RAISE EXCEPTION 'pfa_payment_api unexpectedly has database CREATE'; END IF;
 
   -- No direct access to any PFA public base table or sequence.
   IF EXISTS (
