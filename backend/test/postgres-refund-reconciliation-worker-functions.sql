@@ -22,12 +22,16 @@ insert into public.sponsor_day_requests
 values ('b4444444-4444-4444-8444-444444444444',date '2027-03-02',
         'CI Deferred Donor','general',12500,'INR');
 
+insert into public.webhook_events
+ (provider,provider_event_id,event_type,signature_valid,processing_status,payload_redacted,processed_at)
+values ('razorpay','evt_ci_reconcile_deferred','order.paid',true,'processed','{}'::jsonb,now());
+
 insert into public.payment_transactions
  (id,sponsor_day_request_id,gateway,gateway_order_id,gateway_payment_id,gateway_event_id,
   amount_paise,currency,status,payment_method,verification_source,verified_at)
 values ('b5555555-5555-4555-8555-555555555555',
         'b4444444-4444-4444-8444-444444444444',
-        'razorpay','order_ciDeferred','pay_ciDeferred','evt_ci_reconcile_capture',
+        'razorpay','order_ciDeferred','pay_ciDeferred','evt_ci_reconcile_deferred',
         12500,'INR','verified_paid','online','gateway_webhook',now());
 
 insert into public.payment_refund_requests
