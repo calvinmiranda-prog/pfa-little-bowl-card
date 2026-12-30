@@ -74,8 +74,6 @@ begin
 end $$;
 
 set role pfa_refund_reconcile_worker_api;
-create temporary table ci_reconcile_claim as
-select * from private.pfa_claim_refunds_for_reconciliation(10);
 do $ci$
 begin
  if not exists (
@@ -128,8 +126,6 @@ end $$;
 
 -- The worker can defer a still-fenced unresolved refund without direct table access.
 set role pfa_refund_reconcile_worker_api;
-create temporary table ci_reconcile_defer_claim as
-select * from private.pfa_claim_refunds_for_reconciliation(10);
 select private.pfa_defer_refund_reconciliation(
  'b6666666-6666-4666-8666-666666666666',
  (select claim_token from ci_reconcile_defer_claim
