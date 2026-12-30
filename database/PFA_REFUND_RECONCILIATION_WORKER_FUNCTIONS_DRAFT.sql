@@ -27,12 +27,20 @@ grant select (id) on public.flexible_donation_requests
   to pfa_refund_reconcile_function_owner;
 grant update (id) on public.flexible_donation_requests
   to pfa_refund_reconcile_function_owner;
+-- Durable lease and fencing token prevent concurrent reconciliation workers
+-- from processing the same refund and reject stale provider responses.
+alter table public.payment_refund_requests
+  add column if not exists reconciliation_claimed_at timestamptz,
+  add column if not exists reconciliation_claim_token uuid;
+
 grant select (id, payment_transaction_id, amount_paise, currency,
               refund_method, status, provider_refund_id, requested_at,
-              completed_at, completion_evidence_ref)
+              completed_at, completion_evidence_ref,
+              reconciliation_claimed_at, reconciliation_claim_token)
   on public.payment_refund_requests to pfa_refund_reconcile_function_owner;
 grant update (id, status, provider_refund_id, provider_status,
-              provider_failure_code, completed_at, completion_evidence_ref, updated_at)
+              provider_failure_code, completed_at, completion_evidence_ref, updated_at,
+              reconciliation_claimed_at, reconciliation_claim_token)
   on public.payment_refund_requests to pfa_refund_reconcile_function_owner;
 grant insert on public.payment_refund_events
   to pfa_refund_reconcile_function_owner;
@@ -65,7 +73,7 @@ drop policy if exists pfa_refund_reconcile_event_insert on public.payment_refund
 create policy pfa_refund_reconcile_event_insert on public.payment_refund_events
   for insert to pfa_refund_reconcile_function_owner with check (true);
 
-create or replace function private.pfa_list_refunds_for_reconciliation(p_batch_size integer)
+create or replace function private.pfa_claim_refunds_for_reconciliation(p_batch_size integer)
 returns table (
   refund_request_id uuid,
   payment_transaction_id uuid,
@@ -73,7 +81,8 @@ returns table (
   currency text,
   refund_status text,
   provider_refund_id text,
-  provider_payment_id text
+  provider_payment_id text,
+  claim_token uuid
 )
 language plpgsql
 security definer
@@ -85,16 +94,34 @@ begin
   end if;
 
   return query
-    select r.id, r.payment_transaction_id, r.amount_paise, r.currency,
-           r.status, r.provider_refund_id, p.gateway_payment_id
+  with eligible as (
+    select r.id
       from public.payment_refund_requests r
       join public.payment_transactions p on p.id = r.payment_transaction_id
      where r.refund_method = 'gateway'
        and r.status in ('provider_pending','manual_review')
        and p.gateway = 'razorpay'
        and p.gateway_payment_id is not null
+       and (r.reconciliation_claimed_at is null
+         or r.reconciliation_claimed_at < clock_timestamp() - interval '15 minutes')
      order by r.requested_at, r.id
-     limit p_batch_size;
+     limit p_batch_size
+     for update of r skip locked
+  ), claimed as (
+    update public.payment_refund_requests r
+       set reconciliation_claimed_at = clock_timestamp(),
+           reconciliation_claim_token = gen_random_uuid(),
+           updated_at = clock_timestamp()
+      from eligible e
+     where r.id = e.id
+    returning r.id, r.payment_transaction_id, r.amount_paise, r.currency,
+              r.status, r.provider_refund_id, r.reconciliation_claim_token
+  )
+  select c.id, c.payment_transaction_id, c.amount_paise, c.currency,
+         c.status, c.provider_refund_id, p.gateway_payment_id,
+         c.reconciliation_claim_token
+    from claimed c
+    join public.payment_transactions p on p.id = c.payment_transaction_id;
 end;
 $$;
 
@@ -106,6 +133,7 @@ create or replace function private.pfa_record_refund_reconciliation(
   p_currency text,
   p_provider_refund_id text,
   p_provider_status text,
+  p_claim_token uuid,
   p_failure_code text
 )
 returns text
@@ -127,6 +155,7 @@ begin
      or p_amount_paise is null or p_amount_paise <= 0
      or p_currency is distinct from 'INR'
      or p_provider_refund_id is null or p_provider_refund_id !~ '^rfnd_[A-Za-z0-9]+$'
+     or p_claim_token is null
      or p_provider_status is null or p_provider_status not in ('pending','processed','failed')
      or (p_failure_code is not null and p_failure_code !~ '^[A-Za-z0-9_.-]{1,64}$') then
     raise exception 'Invalid refund reconciliation evidence';
@@ -172,6 +201,8 @@ begin
     from public.payment_refund_requests r
    where r.id = p_refund_request_id
      and r.payment_transaction_id = p_payment_transaction_id
+     and r.reconciliation_claim_token = p_claim_token
+     and r.reconciliation_claimed_at >= clock_timestamp() - interval '15 minutes'
    for update;
   if not found or v_refund.refund_method <> 'gateway'
      or v_refund.status not in ('provider_pending','manual_review')
@@ -200,6 +231,8 @@ begin
          completed_at = case when v_next_status = 'succeeded' then now() else completed_at end,
          completion_evidence_ref = case when v_next_status = 'succeeded'
            then 'razorpay_reconciliation:' || p_provider_refund_id else completion_evidence_ref end,
+         reconciliation_claimed_at = null,
+         reconciliation_claim_token = null,
          updated_at = now()
    where id = p_refund_request_id;
 
@@ -225,18 +258,18 @@ begin
 end;
 $$;
 
-alter function private.pfa_list_refunds_for_reconciliation(integer)
+alter function private.pfa_claim_refunds_for_reconciliation(integer)
   owner to pfa_refund_reconcile_function_owner;
-alter function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,text)
+alter function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)
   owner to pfa_refund_reconcile_function_owner;
 
-revoke all on function private.pfa_list_refunds_for_reconciliation(integer)
+revoke all on function private.pfa_claim_refunds_for_reconciliation(integer)
   from public, anon, authenticated, service_role, pfa_payment_runtime, pfa_refund_worker_api;
-revoke all on function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,text)
+revoke all on function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)
   from public, anon, authenticated, service_role, pfa_payment_runtime, pfa_refund_worker_api;
-grant execute on function private.pfa_list_refunds_for_reconciliation(integer)
+grant execute on function private.pfa_claim_refunds_for_reconciliation(integer)
   to pfa_refund_reconcile_worker_api;
-grant execute on function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,text)
+grant execute on function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)
   to pfa_refund_reconcile_worker_api;
 
 commit;
