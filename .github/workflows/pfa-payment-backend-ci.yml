@@ -10,6 +10,7 @@ on:
       - "database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql"
       - "backend/test/postgres-order-lifecycle-functions.sql"
       - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
+      - "backend/test/postgres-runtime-role-membership.sql"
       - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
       - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
       - "database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql"
@@ -132,6 +133,8 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql
       - name: Apply production permission candidate to disposable PostgreSQL
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql
+      - name: Assert payment runtime role attributes and membership boundary
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-runtime-role-membership.sql
       - name: Apply atomic Razorpay order lifecycle functions to disposable PostgreSQL
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql
       - name: Test atomic Razorpay order lifecycle functions
