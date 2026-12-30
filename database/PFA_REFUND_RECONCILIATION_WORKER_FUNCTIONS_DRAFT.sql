@@ -31,19 +31,16 @@ grant update (id) on public.flexible_donation_requests
 -- from processing the same refund and reject stale provider responses.
 alter table public.payment_refund_requests
   add column if not exists reconciliation_claimed_at timestamptz,
-  add column if not exists reconciliation_claim_token uuid,
-  add column if not exists reconciliation_next_attempt_at timestamptz;
+  add column if not exists reconciliation_claim_token uuid;
 
 grant select (id, payment_transaction_id, amount_paise, currency,
               refund_method, status, provider_refund_id, requested_at,
               completed_at, completion_evidence_ref,
-              reconciliation_claimed_at, reconciliation_claim_token,
-              reconciliation_next_attempt_at)
+              reconciliation_claimed_at, reconciliation_claim_token)
   on public.payment_refund_requests to pfa_refund_reconcile_function_owner;
 grant update (id, status, provider_refund_id, provider_status,
               provider_failure_code, completed_at, completion_evidence_ref, updated_at,
-              reconciliation_claimed_at, reconciliation_claim_token,
-              reconciliation_next_attempt_at)
+              reconciliation_claimed_at, reconciliation_claim_token)
   on public.payment_refund_requests to pfa_refund_reconcile_function_owner;
 grant insert on public.payment_refund_events
   to pfa_refund_reconcile_function_owner;
@@ -107,8 +104,6 @@ begin
        and p.gateway_payment_id is not null
        and (r.reconciliation_claimed_at is null
          or r.reconciliation_claimed_at < clock_timestamp() - interval '15 minutes')
-       and (r.reconciliation_next_attempt_at is null
-         or r.reconciliation_next_attempt_at <= clock_timestamp())
      order by r.requested_at, r.id
      limit p_batch_size
      for update of r skip locked
@@ -262,66 +257,6 @@ begin
   return v_next_status;
 end;
 $$;
-
--- Persist a bounded retry delay for provider lookups that are incomplete,
--- ambiguous, mismatched, or not yet visible. The fencing token prevents a
--- stale worker from changing the retry schedule after its lease has expired.
-create or replace function private.pfa_defer_refund_reconciliation(
-  p_refund_request_id uuid,
-  p_claim_token uuid,
-  p_retry_after_seconds integer,
-  p_reason_code text
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $
-declare
-  v_updated integer;
-begin
-  if p_refund_request_id is null or p_claim_token is null
-     or p_retry_after_seconds is null or p_retry_after_seconds < 60
-     or p_retry_after_seconds > 86400
-     or p_reason_code is null or p_reason_code !~ '^[a-z0-9_.-]{1,64}  owner to pfa_refund_reconcile_function_owner;
-alter function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)
-  owner to pfa_refund_reconcile_function_owner;
-alter function private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)
-  owner to pfa_refund_reconcile_function_owner;
-
-revoke all on function private.pfa_claim_refunds_for_reconciliation(integer)
-  from public, anon, authenticated, service_role, pfa_payment_runtime, pfa_refund_worker_api;
-revoke all on function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)
-  from public, anon, authenticated, service_role, pfa_payment_runtime, pfa_refund_worker_api;
-revoke all on function private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)
-  from public, anon, authenticated, service_role, pfa_payment_runtime, pfa_refund_worker_api;
-grant execute on function private.pfa_claim_refunds_for_reconciliation(integer)
-  to pfa_refund_reconcile_worker_api;
-grant execute on function private.pfa_record_refund_reconciliation(uuid,uuid,text,bigint,text,text,text,uuid,text)
-  to pfa_refund_reconcile_worker_api;
-grant execute on function private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)
-  to pfa_refund_reconcile_worker_api;
-
-commit;
- then
-    raise exception 'Invalid refund reconciliation deferral';
-  end if;
-
-  update public.payment_refund_requests
-     set reconciliation_claimed_at = null,
-         reconciliation_claim_token = null,
-         reconciliation_next_attempt_at = clock_timestamp()
-           + make_interval(secs => p_retry_after_seconds),
-         updated_at = clock_timestamp()
-   where id = p_refund_request_id
-     and reconciliation_claim_token = p_claim_token
-     and reconciliation_claimed_at >= clock_timestamp() - interval '15 minutes'
-     and refund_method = 'gateway'
-     and status in ('provider_pending','manual_review');
-  get diagnostics v_updated = row_count;
-  return v_updated = 1;
-end;
-$;
 
 alter function private.pfa_claim_refunds_for_reconciliation(integer)
   owner to pfa_refund_reconcile_function_owner;
