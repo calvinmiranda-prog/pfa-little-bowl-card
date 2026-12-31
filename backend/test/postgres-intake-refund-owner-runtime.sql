@@ -36,7 +36,7 @@ DECLARE
 BEGIN
   SELECT * INTO v_result
     FROM private.pfa_request_full_refund_by_capability(
-      repeat('e',64), repeat('f',64)
+      repeat('e',64), repeat('a',64)
     );
   IF v_result.refund_status <> 'requested'
      OR v_result.refund_amount_paise <> 25000
@@ -51,7 +51,7 @@ DO $$
 BEGIN
   BEGIN
     PERFORM * FROM private.pfa_request_full_refund_by_capability(
-      repeat('d',64), repeat('f',64)
+      repeat('d',64), repeat('a',64)
     );
     RAISE EXCEPTION 'Unknown capability unexpectedly succeeded';
   EXCEPTION WHEN SQLSTATE 'PFA01' THEN
