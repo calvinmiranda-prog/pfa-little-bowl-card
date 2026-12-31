@@ -24,6 +24,9 @@ create role pfa_order_function_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
 
 grant usage on schema public, private to pfa_order_function_owner;
+-- PostgreSQL requires the new owner to have CREATE on the containing schema
+-- at ownership-transfer time. Revoke it immediately after the ALTER OWNERs.
+grant create on schema private to pfa_order_function_owner;
 
 -- Parent request financial lookup and payment summary maintained by the
 -- existing AFTER payment trigger. No donor identity/contact columns.
@@ -137,6 +140,8 @@ alter function private.pfa_attach_razorpay_order(uuid,text)
   owner to pfa_order_function_owner;
 alter function private.pfa_mark_razorpay_order_reconciliation_required(uuid,text)
   owner to pfa_order_function_owner;
+
+revoke create on schema private from pfa_order_function_owner;
 
 revoke all on function private.pfa_claim_razorpay_order_attempt(text,uuid,bytea,bigint)
   from public, anon, authenticated, pfa_payment_runtime;
