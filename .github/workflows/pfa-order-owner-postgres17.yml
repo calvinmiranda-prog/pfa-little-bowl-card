@@ -7,7 +7,7 @@ on:
       - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
       - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
       - "database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql"
-      - "database/PFA_ORDER_FUNCTION_OWNER_CANDIDATE_DRAFT.sql"
+      - "database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql"
       - "database/ci/pfa-order-owner-assertions.sql"
       - "database/ci/pfa-postgres17-fixture.sql"
       - ".github/workflows/pfa-order-owner-postgres17.yml"
@@ -19,7 +19,7 @@ on:
       - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
       - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
       - "database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql"
-      - "database/PFA_ORDER_FUNCTION_OWNER_CANDIDATE_DRAFT.sql"
+      - "database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql"
       - "database/ci/pfa-order-owner-assertions.sql"
       - "database/ci/pfa-postgres17-fixture.sql"
       - ".github/workflows/pfa-order-owner-postgres17.yml"
@@ -72,6 +72,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "create role pfa_payment_api nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls"
           psql -v ON_ERROR_STOP=1 -c "grant usage on schema private to pfa_payment_api"
       - name: Apply dedicated order-function owner candidate
-        run: psql -v ON_ERROR_STOP=1 -f database/PFA_ORDER_FUNCTION_OWNER_CANDIDATE_DRAFT.sql
+        run: psql -v ON_ERROR_STOP=1 -f database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql
       - name: Assert order-function owner and API boundaries
         run: psql -v ON_ERROR_STOP=1 -f database/ci/pfa-order-owner-assertions.sql
