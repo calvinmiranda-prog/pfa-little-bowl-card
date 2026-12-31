@@ -70,11 +70,11 @@ begin
 
   -- PII columns must remain inaccessible.
   if has_column_privilege('pfa_order_function_owner','public.sponsor_day_requests','donor_name','select')
-     or has_column_privilege('pfa_order_function_owner','public.sponsor_day_requests','donor_phone','select')
-     or has_column_privilege('pfa_order_function_owner','public.sponsor_day_requests','donor_email','select')
+     or has_column_privilege('pfa_order_function_owner','public.sponsor_day_requests','phone','select')
+     or has_column_privilege('pfa_order_function_owner','public.sponsor_day_requests','email','select')
      or has_column_privilege('pfa_order_function_owner','public.flexible_donation_requests','donor_name','select')
-     or has_column_privilege('pfa_order_function_owner','public.flexible_donation_requests','donor_phone','select')
-     or has_column_privilege('pfa_order_function_owner','public.flexible_donation_requests','donor_email','select') then
+     or has_column_privilege('pfa_order_function_owner','public.flexible_donation_requests','phone','select')
+     or has_column_privilege('pfa_order_function_owner','public.flexible_donation_requests','email','select') then
     raise exception 'Order owner has donor PII column access';
   end if;
 
