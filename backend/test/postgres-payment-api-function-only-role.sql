@@ -4,18 +4,25 @@ DO $test$
 DECLARE
   v_role oid;
   v_function record;
-  v_allowed text[] := ARRAY[
-    'private.pfa_create_public_donation_request(jsonb)',
-    'private.pfa_request_full_refund_by_capability(text,text)',
-    'private.pfa_claim_razorpay_order_attempt(text,uuid,bytea,bigint)',
-    'private.pfa_attach_razorpay_order(uuid,text)',
-    'private.pfa_mark_razorpay_order_reconciliation_required(uuid,text)',
-    'private.pfa_get_razorpay_checkout_verification(uuid)',
-    'private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)',
-    'private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)'
-  ];
+  -- Compare function OIDs, not pg_get_function_identity_arguments text:
+  -- PostgreSQL may include argument names in that display string.
+  v_allowed oid[];
   v_qualified text;
 BEGIN
+  v_allowed := ARRAY[
+    to_regprocedure('private.pfa_create_public_donation_request(jsonb)')::oid,
+    to_regprocedure('private.pfa_request_full_refund_by_capability(text,text)')::oid,
+    to_regprocedure('private.pfa_claim_razorpay_order_attempt(text,uuid,bytea,bigint)')::oid,
+    to_regprocedure('private.pfa_attach_razorpay_order(uuid,text)')::oid,
+    to_regprocedure('private.pfa_mark_razorpay_order_reconciliation_required(uuid,text)')::oid,
+    to_regprocedure('private.pfa_get_razorpay_checkout_verification(uuid)')::oid,
+    to_regprocedure('private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)')::oid,
+    to_regprocedure('private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)')::oid
+  ];
+  IF array_position(v_allowed, NULL) IS NOT NULL THEN
+    RAISE EXCEPTION 'One or more expected payment API functions are missing';
+  END IF;
+
   SELECT oid INTO v_role FROM pg_catalog.pg_roles WHERE rolname='pfa_payment_api';
   IF v_role IS NULL THEN RAISE EXCEPTION 'pfa_payment_api role is missing'; END IF;
 
@@ -72,7 +79,7 @@ BEGIN
   LOOP
     v_qualified := v_function.nspname||'.'||v_function.proname||'('||v_function.args||')';
     IF has_function_privilege('pfa_payment_api',v_function.oid,'EXECUTE')
-       AND NOT (v_qualified = ANY(v_allowed)) THEN
+       AND NOT (v_function.oid = ANY(v_allowed)) THEN
       RAISE EXCEPTION 'pfa_payment_api can execute non-allowlisted function %',v_qualified;
     END IF;
   END LOOP;
