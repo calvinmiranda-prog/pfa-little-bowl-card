@@ -1,9 +1,12 @@
 -- PFA Little Bowl — dedicated order-function owner candidate
 -- REVIEW DRAFT ONLY. Do not apply to staging or production.
+-- This candidate is exercised by the disposable PostgreSQL 17 CI workflow;
+-- CI success is not approval for staging/production installation.
 -- Prerequisites: core v4, payment_order_attempts schema, and all trigger
 -- functions installed. This file changes the three order RPCs from invoker
--- rights to a dedicated NOLOGIN owner. It is not yet part of the CI bundle.
---
+-- rights to a dedicated NOLOGIN owner. It is included in CI and the staging
+-- runbook, but remains a candidate pending explicit staging security review.
+-- 
 -- IMPORTANT: the owner requires cross-request non-PII access because the
 -- public API has no donor auth identity. Donor name/phone/email, consent,
 -- acknowledgement and audit tables are intentionally excluded. This does
