@@ -13,7 +13,7 @@ test("public refund writer sends only SHA-256 capability and idempotency hashes 
     idempotencyKey: key,
   });
   assert.deepEqual(result, { ok: true, createdNow: true });
-  assert.equal(query[0], "SELECT * FROM private.pfa_request_full_refund_by_capability($1::text, $2::text)");
+  assert.equal(query[0], "SELECT created_now FROM private.pfa_request_full_refund_by_capability($1::text, $2::text)");
   assert.deepEqual(query[1], [
     createHash("sha256").update(Buffer.alloc(32, 9)).digest("hex"),
     createHash("sha256").update(key, "utf8").digest("hex"),
