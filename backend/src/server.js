@@ -130,7 +130,12 @@ export function createApp({
     try {
       await pool.query("SELECT 1");
       return res.json({ ok: true, ready: true });
-    } catch {
+    } catch (error) {
+      // Log only a non-sensitive PostgreSQL error code/name for staging diagnosis.
+      console.error("database_readiness_failed", {
+        name: error?.name ?? "Error",
+        code: typeof error?.code === "string" ? error.code : "unknown",
+      });
       return res.status(503).json({ ok: false, ready: false });
     }
   });
