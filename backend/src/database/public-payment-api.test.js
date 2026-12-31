@@ -21,8 +21,8 @@ test("public adapter exposes only fixed donation and refund database functions",
     idempotencyHash: "b".repeat(64),
   });
   assert.equal(refund.rows[0].created_now, true);
-  assert.match(calls[0].sql, /^SELECT private\\.pfa_create_public_donation_request/);
-  assert.match(calls[1].sql, /^SELECT created_now FROM private\\.pfa_request_full_refund_by_capability/);
+  assert.match(calls[0].sql, /^SELECT private\.pfa_create_public_donation_request/);
+  assert.match(calls[1].sql, /^SELECT created_now FROM private\.pfa_request_full_refund_by_capability/);
 });
 
 test("public adapter rejects malformed refund hashes before database access", async () => {
