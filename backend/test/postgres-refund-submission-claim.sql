@@ -69,6 +69,9 @@ BEGIN
        'private.pfa_claim_refund_submission()', 'EXECUTE') THEN
     RAISE EXCEPTION 'General payment runtime must not claim refunds';
   END IF;
+  IF pg_has_role('pfa_refund_worker_api', 'pfa_refund_worker_function_owner', 'MEMBER') THEN
+    RAISE EXCEPTION 'Refund submission API must not inherit function-owner privileges';
+  END IF;
 END
 $$;
 
