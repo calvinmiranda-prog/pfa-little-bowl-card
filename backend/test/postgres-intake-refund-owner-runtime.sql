@@ -1,7 +1,33 @@
 \set ON_ERROR_STOP on
 
--- The preceding refund request test seeds a verified payment, an existing
--- full-refund request and the matching hashed donor capability.
+-- Seed a fresh verified payment and bearer capability after earlier tests' cleanup.
+INSERT INTO public.sponsor_day_requests
+  (id, sponsorship_date, donor_name, dedication_category, amount_paise, currency)
+VALUES
+  ('66666666-6666-4666-8666-666666666666', DATE '2027-03-01',
+   'CI Owner Runtime Donor', 'general', 25000, 'INR');
+
+INSERT INTO public.webhook_events
+  (provider, provider_event_id, event_type, signature_valid, processing_status, payload_redacted)
+VALUES
+  ('razorpay', 'evt_owner_runtime_ci', 'order.paid', true, 'processed',
+   '{"order_id":"order_owner_runtime_ci","payment_id":"pay_owner_runtime_ci","amount":25000,"currency":"INR"}');
+
+INSERT INTO public.payment_transactions
+  (id, sponsor_day_request_id, gateway, gateway_order_id, gateway_payment_id,
+   gateway_event_id, amount_paise, currency, status, payment_method,
+   verification_source, verified_at)
+VALUES
+  ('77777777-7777-4777-8777-777777777777',
+   '66666666-6666-4666-8666-666666666666',
+   'razorpay', 'order_owner_runtime_ci', 'pay_owner_runtime_ci', 'evt_owner_runtime_ci',
+   25000, 'INR', 'verified_paid', 'online', 'gateway_webhook', now());
+
+INSERT INTO private.pfa_donor_refund_capabilities
+  (request_type, request_id, capability_hash)
+VALUES
+  ('sponsor_day', '66666666-6666-4666-8666-666666666666', repeat('e',64));
+
 SET ROLE pfa_payment_api;
 
 DO $$
@@ -10,11 +36,11 @@ DECLARE
 BEGIN
   SELECT * INTO v_result
     FROM private.pfa_request_full_refund_by_capability(
-      repeat('c',64), repeat('a',64)
+      repeat('e',64), repeat('f',64)
     );
   IF v_result.refund_status <> 'requested'
      OR v_result.refund_amount_paise <> 25000
-     OR v_result.created_now THEN
+     OR NOT v_result.created_now THEN
     RAISE EXCEPTION 'API capability refund replay returned unexpected result: %',row_to_json(v_result);
   END IF;
 END
@@ -25,7 +51,7 @@ DO $$
 BEGIN
   BEGIN
     PERFORM * FROM private.pfa_request_full_refund_by_capability(
-      repeat('d',64), repeat('a',64)
+      repeat('d',64), repeat('f',64)
     );
     RAISE EXCEPTION 'Unknown capability unexpectedly succeeded';
   EXCEPTION WHEN SQLSTATE 'PFA01' THEN
