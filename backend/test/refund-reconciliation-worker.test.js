@@ -103,6 +103,24 @@ test("provider mismatch is not written to the PFA ledger", async () => {
   assert.match(calls[1].q, /pfa_defer_refund_reconciliation/);
 });
 
+
+test("specific refund lookup must return the exact requested refund ID", async () => {
+  const row = { ...candidate, provider_refund_id: "rfnd_expected123" };
+  const { pool, calls } = fixture({ selected: [row] });
+  const worker = createRefundReconciliationWorker({
+    pool,
+    provider: {
+      async getRefunds() { throw new Error("unexpected collection lookup"); },
+      async getRefund() { return providerRefund; },
+    },
+  });
+  const result = await worker();
+  assert.equal(result.results[0].status, "provider_match_mismatch_deferred_manual_review");
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].q, /pfa_defer_refund_reconciliation/);
+  assert.doesNotMatch(calls.map(call => call.q).join(" "), /pfa_record_refund_reconciliation/);
+});
+
 test("incomplete provider listing is not treated as no match or finalised", async () => {
   const { pool, calls } = fixture();
   const worker = createRefundReconciliationWorker({
