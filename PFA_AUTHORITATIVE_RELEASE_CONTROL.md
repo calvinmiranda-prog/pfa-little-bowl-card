@@ -1,0 +1,154 @@
+# PFA Little Bowl — authoritative release control and document precedence
+
+**Status: controlling review document for PR #1 and the isolated Razorpay preparation branch.**
+**This is documentation only. It is not a PFA policy approval, executable migration, deployment approval, or payment activation.**
+**Reviewed against:** `razorpay-backend-prep`, PR #1, and the recorded Render staging configuration as of 31 December 2026.
+
+This document resolves precedence between older notes. It does not silently amend historical audit evidence: dated findings remain historical evidence, while the current state and release gates below control decisions.
+
+## 1. Non-negotiable operating boundary
+
+- Preserve the existing PFA public poster/Sponsor-a-Day experience and SBI UPI route. Do not change the SBI UPI payee or payment flow as part of Razorpay preparation.
+- Keep Razorpay checkout dormant until all staging, provider, policy, privacy, operational and release gates are independently satisfied.
+- Keep PR #1 draft and unmerged until the release evidence is complete and reviewed.
+- No production migration, production credential change, live payment, refund, donor message, DNS cutover or public payment activation is authorised by this document.
+- Staging work must use fictional/test data and a dedicated PFA staging project. Never use the existing live PFA donations database as a test target.
+
+## 2. Authoritative PFA business decisions already recorded
+
+These decisions supersede older documents that describe them as undecided:
+
+1. **Primary purpose:** promote/sponsor a day's meal through Sponsor-a-Day.
+2. **Donation amount:** donor-entered amount; PFA imposes no minimum, maximum or increment. Razorpay's ₹1 online transaction floor is a provider technical constraint, not a PFA donation minimum.
+3. **Date/capacity:** any sponsorship date; no per-day sponsorship cap.
+4. **Contact:** donor name is required by the current implementation; phone and email are optional.
+5. **Use of donor information:** donation processing, donation records and necessary administration only; no unsolicited marketing.
+6. **Communications:** WhatsApp, SMS and email are optional and require separate explicit consent where applicable. Declining optional communications must not block a donation. Consent capture does not mean a delivery provider is operational.
+7. **Refunds:** anyone requesting a refund is to be refunded without being asked for a reason. The donor request must not require a reason. Gateway refunds require provider submission and confirmation; offline SBI UPI/bank/cash refunds require a separate controlled manual workflow and evidence.
+
+Do not invent a retention period, tax-deductibility claim, refund completion time, provider fee policy, privacy contact or final donor-facing legal wording. These require PFA confirmation.
+
+## 3. Document precedence and supersession
+
+Use the following precedence when documents disagree:
+
+1. This release-control document for release status, document precedence and gates.
+2. The latest dated source-derived audit for the technical component it covers.
+3. The current branch source and SQL draft contents for what is implemented in code.
+4. Older design drafts and historical audit snapshots, which must be labelled superseded where later evidence contradicts them.
+
+Specific stale statements to treat as historical, not current truth:
+
+- Earlier claims that no donor refund-request route exists are superseded by the later branch implementation described in `PFA_REFUND_AND_PAYMENT_FINALISATION_AUDIT.md`.
+- Earlier claims that acknowledgement issuance/outbox logic does not exist are superseded by later acknowledgement/outbox implementation notes in `PFA_RECONCILIATION_AND_ACKNOWLEDGEMENT_AUDIT.md`.
+- Earlier claims that the HTTP order route is not wired to idempotency are superseded by the later source correction in `PFA_BACKEND_SCHEMA_COMPATIBILITY_AUDIT.md` and the current `backend/src/server.js`.
+- Earlier fixed Sponsor-a-Day amount and PFA-set flexible-donation bounds are superseded by the confirmed donor-entered amount policy and current validators.
+- Older notes that the package lockfile is absent are superseded by the later lockfile-completed entry and the committed `backend/package-lock.json`. Do not re-open this gate unless the manifest or lockfile changes.
+- CI success on disposable PostgreSQL is evidence only for the exact tested commit and fixtures. It never proves live Supabase installation, Render database readiness, Razorpay Test Mode success, worker deployment or public readiness.
+
+Do not delete historical documents merely to hide contradictions. Add a dated supersession note to them when they are next edited.
+
+## 4. Current implementation versus operational status
+
+| Capability | Branch evidence | Operational status |
+|---|---|---|
+| Donor request intake and policy validation | HTTP route and SQL function drafts exist | Disabled until approved policy snapshot/privacy/consent configuration is installed |
+| Idempotent order creation/recovery | Handler and supporting modules are wired in the preparation branch | Requires installed schema/functions, verified runtime identity, live staging DB connectivity and Razorpay Test Mode evidence |
+| Checkout verification | Server-side verification path exists | Browser callback is not proof of payment; only a verified provider event finalises payment |
+| Captured-payment webhook | Raw-body HMAC and database function path are drafted/tested | Requires deployed endpoint, configured webhook secret, installed SQL and provider Test Mode validation |
+| Donor refund request | Capability-based route and database function drafts exist | Does not itself submit or complete a refund |
+| Gateway refund worker/reconciliation | Worker code and SQL drafts exist | Not operational until provider adapter/credentials, worker logins, deployment/scheduling and provider evidence are verified |
+| Offline refund | Policy obligation recorded | Manual PFA-controlled workflow and evidence still required |
+| Acknowledgement issuance/outbox | SQL draft and worker core exist | No configured email/WhatsApp provider adapter or deployed worker; do not claim messages are sent |
+| Staff reconciliation/incident review | Draft workflow and permission matrix exist | Requires approved staff roles, authenticated UI/API and operational alerting |
+| Donor receipt retrieval/resend | Not established as complete | Remains a release gate |
+
+## 5. Database architecture — blocking decision
+
+The current drafts describe incompatible caller models:
+
+- `pfa_payment_runtime`: SECURITY INVOKER order functions with direct, column-scoped table privileges and RLS.
+- `pfa_payment_api`: function-only API group with no direct table privileges.
+- Webhook drafts also reference `pfa_webhook_api_test`, while another draft grants webhook functions to `pfa_payment_api`.
+- Public intake and refund capability drafts contain legacy grants to `pfa_payment_runtime`.
+- Several SECURITY DEFINER function families require explicit dedicated NOLOGIN owners and verified nested call/trigger privileges.
+
+An EXECUTE grant does not confer the underlying table privileges required by SECURITY INVOKER functions. Therefore the current role drafts must not be concatenated or installed as-is.
+
+**Required resolution before staging DDL:**
+
+1. Produce one function/statement inventory from current Node adapters, worker modules and all SQL function bodies.
+2. Choose a single coherent order/API boundary: either retain a deliberately restricted invoker role with exact grants and row-scoped RLS, or convert the relevant function family to SECURITY DEFINER with dedicated least-privilege NOLOGIN owners. Do not mix the two models accidentally.
+3. Choose the production webhook caller identity; remove test-only grants from the final candidate.
+4. Align every API/worker function grant, revoke and LOGIN membership with one canonical role model.
+5. Assign every SECURITY DEFINER function an explicit least-privilege owner; fix empty search_path, schema-qualified references, nested function/trigger privileges and return shapes.
+6. Verify role attributes and recursive memberships; no application login may inherit postgres, service_role, authenticator, migration-owner or function-owner privileges.
+7. Verify no application login has direct donor/payment/refund table access unless explicitly required by the selected invoker design.
+8. Keep separate worker identities for refund submission, refund reconciliation and acknowledgement delivery.
+9. Validate default ACLs, PUBLIC EXECUTE revocations, Data API exposed schemas, RLS, sequences, triggers and all function call graphs in a clean disposable PostgreSQL 17 database.
+10. Produce one ordered, idempotent migration package and matching read-only evidence queries. Only then request explicit staging migration approval.
+
+The existing `database/PFA_STAGING_INSTALLATION_ORDER.md` is a planning draft, not permission to run its 22 files. Its order must be revised after the role/function architecture is resolved. Do not apply the current list.
+
+## 6. Render and Supabase staging gate
+
+The historical documentation includes snapshots from before the Render service existed. Use live service state and dated deployment records for current operational status, not old README statements.
+
+Known staging facts from the current operational review:
+
+- Render service: `pfa-little-bowl-payments-staging-2ul3.onrender.com`.
+- Render's configured health check has been observed as `/health`, while the repository Blueprint specifies `/ready`. Reconcile this mismatch deliberately; do not switch the live health check until database readiness is proven.
+- `/health` is process liveness only. `/ready` must prove runtime configuration and a successful PostgreSQL `SELECT 1`.
+- Previous readiness logs showed `SELF_SIGNED_CERT_IN_CHAIN`. The backend enforces certificate verification; do not disable TLS validation to make the check pass.
+- The backend must use the exact Supabase Session Pooler host and username copied from the Supabase Connect dialog, with the intended session-mode port. Never infer the pooler hostname from the region.
+- The deployed runtime must not connect as `postgres` or `service_role`; a restricted, reviewed LOGIN identity and membership closure are required.
+- A healthy Supabase project with no PFA application tables is not evidence that the migration has been installed.
+
+Required proof: successful `/ready` response, matching Render deploy commit, verified TLS, correct Session Pooler endpoint, approved restricted runtime identity, and read-only Supabase role/grant/policy/function-owner evidence. Do not expose passwords or full connection strings in screenshots, chat or logs.
+
+## 7. Razorpay Test Mode gate
+
+The previous Test Mode smoke attempt reached Razorpay but returned HTTP 401 BAD_REQUEST_ERROR; no order was created. The immediate credential task is to verify that the GitHub Actions `RAZORPAY_TEST_KEY_ID` and `RAZORPAY_TEST_KEY_SECRET` are a matching pair from the same Test Mode key generation. Never paste either secret into chat.
+
+After the smoke test succeeds, separately validate with fictional data:
+
+- order creation and retrieval;
+- receipt-based recovery after an uncertain provider response;
+- webhook signature verification and duplicate delivery;
+- amount/currency mismatch and terminal-state rejection;
+- early webhook retry;
+- full refund request, provider submission and provider-confirmed reconciliation;
+- timeout/unknown outcomes without duplicate order or refund;
+- worker lease expiry and stale-claim fencing.
+
+A successful ₹1 order-create/retrieve smoke test does not prove captured payment, refund or end-to-end readiness.
+
+## 8. Privacy, staff and acknowledgement gates
+
+Before enabling public intake, PFA must approve the final donor-facing privacy notice, consent wording/version, retention schedule, effective dates, privacy contact, receipt wording and any statutory/tax statements. Keep optional contact and channel-consent rules intact.
+
+Before staff operations, approve the application permission matrix, first Owner provisioning/recovery, role-specific access, audit requirements and incident escalation. Supabase project membership must not be treated as a PFA application role.
+
+Before electronic acknowledgements, configure and test a real provider adapter, delivery credentials, worker login, scheduling, retry/recovery and send-time consent checks. No delivery should occur merely because an outbox row exists.
+
+## 9. Release decision and exit criteria
+
+**Current decision: NOT READY for public Razorpay payment activation.**
+
+Staging may proceed only after the database architecture and migration package are reconciled and separately approved. Production/public release requires all of the following:
+
+- coherent, reviewed migration and role model;
+- successful staging migration and read-only privilege evidence;
+- verified Render `/ready` and current deploy commit;
+- successful Razorpay Test Mode order, webhook, refund and reconciliation evidence;
+- approved donor-facing privacy/consent/retention and receipt wording;
+- operational refund, staff reconciliation, incident alerting and acknowledgement-delivery procedures;
+- explicit PFA release approval and a separately reviewed production cutover/rollback plan.
+
+Until then, keep public Razorpay intake disabled, preserve SBI UPI and the Sponsor-a-Day experience, and keep PR #1 draft/unmerged.
+
+## 10. Review record
+
+This file consolidates document precedence and release gates only. It does not claim that any SQL has been applied, any provider call has succeeded, any refund has been made, any acknowledgement has been delivered, or any production setting has changed.
+
+When a later implementation or policy decision changes one of these facts, update this document and the affected component audit in the same documentation change, with the exact commit and evidence reference.
