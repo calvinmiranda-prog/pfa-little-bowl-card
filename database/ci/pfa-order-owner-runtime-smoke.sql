@@ -1,6 +1,5 @@
 -- End-to-end order RPC smoke test under the function-only API role.
 -- Runs only against the disposable PostgreSQL 17 CI database.
-\\set ON_ERROR_STOP on
 begin;
 
 insert into public.sponsor_day_requests
