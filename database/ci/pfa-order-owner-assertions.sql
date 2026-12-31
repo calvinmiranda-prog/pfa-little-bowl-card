@@ -49,11 +49,13 @@ begin
     raise exception 'API role has direct payment/request table privileges';
   end if;
 
-  if not has_table_privilege('pfa_order_function_owner','public.payment_transactions','select')
-     or not has_table_privilege('pfa_order_function_owner','public.payment_transactions','insert')
-     or not has_table_privilege('pfa_order_function_owner','public.payment_order_attempts','select')
-     or not has_table_privilege('pfa_order_function_owner','public.payment_order_attempts','insert') then
-    raise exception 'Order function owner lacks required table privileges';
+  -- The candidate intentionally grants column-level privileges, not
+  -- table-level privileges. Assert the exact columns used by the RPCs.
+  if not has_column_privilege('pfa_order_function_owner','public.payment_transactions','id','select')
+     or not has_column_privilege('pfa_order_function_owner','public.payment_transactions','gateway','insert')
+     or not has_column_privilege('pfa_order_function_owner','public.payment_order_attempts','id','select')
+     or not has_column_privilege('pfa_order_function_owner','public.payment_order_attempts','provider_receipt','insert') then
+    raise exception 'Order function owner lacks required column privileges';
   end if;
 
   -- Explicitly deny sensitive data and destructive privileges.
