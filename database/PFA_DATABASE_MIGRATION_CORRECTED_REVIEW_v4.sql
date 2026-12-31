@@ -1,5 +1,5 @@
 -- PFA Little Bowl platform — CORRECTED REVIEW DRAFT v4
--- STATUS: REVIEW DRAFT — PostgreSQL 17 CI harness added; successful run not yet verified. NOT executed on PFA staging or production.
+-- STATUS: REVIEW DRAFT — core migration passed disposable PostgreSQL 17 CI run #11 (2026-12-31); NOT executed on PFA staging or production. NOT executed on PFA staging or production.
 -- This is a separate proposed replacement for PFA_DATABASE_MIGRATION_DRAFT.sql.
 -- The original GitHub file is untouched.
 -- Intended only for a NEW, dedicated PFA Supabase project after PFA approval.
@@ -9,7 +9,7 @@
 -- 1. Confirm the dedicated PFA project, region, project owner and backup plan.
 -- 2. Approve staff roles, donor-data access, retention rules and consent wording.
 -- 3. Confirm gateway/provider and offline-payment verification procedures.
--- 4. Confirm sponsorship capacity/date rules, donation limits and receipt wording.
+-- 4. Confirm sponsorship capacity/date rules, PFA-approved receipt wording and gateway technical constraints (no PFA donation minimum/maximum).
 -- 5. Review this SQL with the implementer and test in a disposable staging project.
 --
 -- SECURITY DESIGN:
