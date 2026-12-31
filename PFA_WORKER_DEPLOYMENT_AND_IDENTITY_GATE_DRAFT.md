@@ -57,14 +57,15 @@ Use separate Background Worker services, not the public web service:
 1. **PFA refund worker** — command `npm run refund-worker`; dedicated worker database credentials and Razorpay Test Mode credentials; no public HTTP port.
 2. **PFA acknowledgement worker** — command `npm run acknowledgement-worker`; dedicated acknowledgement database credentials plus the selected provider adapter and its provider-specific secrets; no public HTTP port.
 
-Both services must have auto-deploy disabled until reviewed. Do not point either at the live PFA database. Do not start either service while the identity, provider, and staging evidence gates below remain open.
+Both services must have auto-deploy disabled until reviewed. The refund worker requires both `REFUND_SUBMISSION_DATABASE_URL` and `REFUND_RECONCILIATION_DATABASE_URL`; never set a shared `DATABASE_URL` as a substitute. Do not point either pool at the live PFA database. Do not start either service while the identity, provider, and staging evidence gates below remain open.
 
 ## Required pre-deployment evidence
 
+- [x] Refund worker code uses separate submission and reconciliation pools; startup tests cover pool separation and fail-closed configuration.
 - [ ] Separate PostgreSQL LOGIN identities exist for each worker capability and are members only of their intended NOLOGIN API group(s).
 - [ ] Runtime identities have no direct table/sequence privileges and no membership in function-owner roles.
-- [ ] PostgreSQL 17 tests prove each identity can execute its allowlist and cannot execute other worker, webhook, public-intake, or staff functions.
-- [ ] The refund worker is wired to separate submission and reconciliation pools, or an approved alternative has passed explicit role-membership tests.
+- [ ] PostgreSQL 17 tests prove each LOGIN can execute its allowlist and cannot execute other worker, webhook, public-intake, or staff functions.
+- [ ] Staging database URLs are configured separately in Render and validated without exposing their values.
 - [ ] Acknowledgement provider and channel are approved; adapter implements provider idempotency and safe error handling.
 - [ ] Worker configuration/startup tests prove missing credentials, invalid provider module, and invalid configuration fail closed without opening a pool or polling.
 - [ ] Render Background Worker definitions and environment variable names are reviewed; secrets are entered directly in Render and never copied into GitHub or chat.
