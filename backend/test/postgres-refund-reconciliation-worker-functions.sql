@@ -68,8 +68,24 @@ begin
    or has_function_privilege('pfa_payment_runtime',
    'private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)','EXECUTE')
    or has_function_privilege('pfa_refund_worker_api',
-   'private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)','EXECUTE') then
-   raise exception 'Other runtime roles must not finalise reconciliation';
+   'private.pfa_defer_refund_reconciliation(uuid,uuid,integer,text)','EXECUTE')
+   or has_function_privilege('pfa_refund_worker_api',
+   'private.pfa_claim_refunds_for_reconciliation(integer)','EXECUTE') then
+   raise exception 'Other runtime roles must not execute reconciliation functions';
+ end if;
+ if has_function_privilege('pfa_refund_reconcile_worker_api',
+   'private.pfa_claim_refund_submission()','EXECUTE')
+   or has_function_privilege('pfa_refund_reconcile_worker_api',
+   'private.pfa_record_refund_submission_outcome(uuid,uuid,text,bigint,text,text,text,text,text)','EXECUTE') then
+   raise exception 'Reconciliation API must not execute refund submission functions';
+ end if;
+ if pg_has_role('pfa_refund_worker_api','pfa_refund_reconcile_worker_api','MEMBER')
+   or pg_has_role('pfa_refund_reconcile_worker_api','pfa_refund_worker_api','MEMBER')
+   or pg_has_role('pfa_refund_worker_api','pfa_refund_worker_function_owner','MEMBER')
+   or pg_has_role('pfa_refund_reconcile_worker_api','pfa_refund_reconcile_function_owner','MEMBER')
+   or pg_has_role('pfa_refund_worker_api','pfa_refund_reconcile_function_owner','MEMBER')
+   or pg_has_role('pfa_refund_reconcile_worker_api','pfa_refund_worker_function_owner','MEMBER') then
+   raise exception 'Refund worker API roles must not inherit each other or either function-owner role';
  end if;
 end $$;
 
