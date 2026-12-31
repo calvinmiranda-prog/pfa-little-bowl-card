@@ -19,6 +19,7 @@ on:
       - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
       - "database/PFA_PUBLIC_INTAKE_REFUND_FUNCTION_OWNERS_DRAFT.sql"
       - "backend/test/postgres-intake-refund-function-owners.sql"
+      - "backend/test/postgres-intake-refund-owner-runtime.sql"
       - "database/PFA_PUBLIC_INTAKE_REFUND_FUNCTION_OWNERS_DRAFT.sql"
       - "backend/test/postgres-intake-refund-function-owners.sql"
       - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
@@ -219,3 +220,5 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_PUBLIC_INTAKE_REFUND_FUNCTION_OWNERS_DRAFT.sql
       - name: Assert intake/refund ownership and API boundaries
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-intake-refund-function-owners.sql
+      - name: Execute donor refund capability through function-only API role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-intake-refund-owner-runtime.sql
