@@ -30,11 +30,13 @@ declare
 begin
   if p_event_id is null or pg_catalog.btrim(p_event_id) = ''
      or pg_catalog.length(p_event_id) > 128
+     or p_event_type is null
      or p_event_type not in ('refund.created','refund.processed','refund.failed')
      or p_refund_id is null or p_refund_id !~ '^rfnd_[A-Za-z0-9]+$'
      or p_payment_id is null or p_payment_id !~ '^pay_[A-Za-z0-9]+$'
      or p_amount_paise is null or p_amount_paise <= 0
      or p_currency is distinct from 'INR'
+     or p_provider_status is null
      or p_provider_status not in ('pending','processed','failed')
      or (p_event_type='refund.created' and p_provider_status <> 'pending')
      or (p_event_type='refund.processed' and p_provider_status <> 'processed')
