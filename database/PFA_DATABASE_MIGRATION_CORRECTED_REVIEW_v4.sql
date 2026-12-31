@@ -254,6 +254,19 @@ create index if not exists reminders_due_idx
 create index if not exists webhook_processing_idx
   on public.webhook_events(processing_status, received_at);
 
+-- Dedicated non-login owner for the SECURITY DEFINER role predicates.
+-- It can read only the three admin-profile columns needed by those predicates.
+create role pfa_role_predicate_owner
+  nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant usage on schema public, private, auth to pfa_role_predicate_owner;
+grant execute on function auth.uid() to pfa_role_predicate_owner;
+grant select (user_id, role, is_active)
+  on public.admin_profiles to pfa_role_predicate_owner;
+drop policy if exists pfa_role_predicate_owner_select on public.admin_profiles;
+create policy pfa_role_predicate_owner_select
+  on public.admin_profiles for select
+  to pfa_role_predicate_owner using (true);
+
 -- ---------------------------------------------------------------------------
 -- Private role predicates. SECURITY DEFINER is used only so the function can
 -- read admin_profiles despite its RLS. The function owner must be a trusted,
@@ -285,6 +298,10 @@ as $$
   select coalesce(private.pfa_current_role() = any(allowed_roles), false)
 $$;
 
+alter function private.pfa_current_role()
+  owner to pfa_role_predicate_owner;
+alter function private.pfa_has_any_role(text[])
+  owner to pfa_role_predicate_owner;
 revoke all on function private.pfa_current_role() from public, anon, service_role;
 revoke all on function private.pfa_has_any_role(text[]) from public, anon, service_role;
 grant execute on function private.pfa_current_role() to authenticated;
