@@ -62,9 +62,10 @@ test("stop waits for an active cycle and prevents the next submission", async ()
   assert.equal(scheduled, false);
 });
 
-test("refund worker environment needs only database and Razorpay credentials", () => {
+test("refund worker environment requires separate submission and reconciliation databases", () => {
   const parsed = refundWorkerEnvironmentSchema.safeParse({
-    DATABASE_URL: "postgres://user:pass@example.test/db",
+    REFUND_SUBMISSION_DATABASE_URL: "postgres://submission:pass@example.test/submission",
+    REFUND_RECONCILIATION_DATABASE_URL: "postgres://reconcile:pass@example.test/reconcile",
     RAZORPAY_KEY_ID: "rzp_test_key",
     RAZORPAY_KEY_SECRET: "secret",
   });
