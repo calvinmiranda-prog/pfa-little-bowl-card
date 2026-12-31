@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
-    "refund-worker": "node src/refund-worker.js"
+    "refund-worker": "node src/refund-worker.js",
+    "acknowledgement-worker": "node src/acknowledgement-worker.js"
   },
   "dependencies": {
     "express": "5.2.1",
