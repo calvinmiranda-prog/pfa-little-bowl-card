@@ -145,6 +145,8 @@ jobs:
       - run: node --check src/database/razorpay-webhook-api.js
       - run: node --check src/database/razorpay-refund-webhook-api.js
       - run: node --check src/acknowledgement-delivery.js
+      - run: node --check src/acknowledgement-worker-runner.js
+      - run: node --check src/acknowledgement-worker.js
       - run: node --check src/refund-submission-worker.js
       - run: node --check src/refund-reconciliation-worker.js
       - run: node --check src/refund-worker-runner.js
