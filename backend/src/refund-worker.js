@@ -10,36 +10,69 @@ import { createRefundWorkerRunner } from "./refund-worker-runner.js";
 const { Pool } = pg;
 
 export const refundWorkerEnvironmentSchema = z.object({
-  DATABASE_URL: z.string().min(1),
-  RAZORPAY_KEY_ID: z.string().min(1),
+  // Each URL must authenticate as a dedicated LOGIN member of exactly one
+  // matching NOLOGIN worker API group. The public API DATABASE_URL is not used.
+  REFUND_SUBMISSION_DATABASE_URL: z.string().min(1),
+  REFUND_RECONCILIATION_DATABASE_URL: z.string().min(1),
+  RAZORPAY_KEY_ID: z.string().regex(/^rzp_test_[A-Za-z0-9]+$/),
   RAZORPAY_KEY_SECRET: z.string().min(1),
   REFUND_WORKER_INTERVAL_MS: z.coerce.number().int().min(1_000).max(300_000).default(15_000),
   REFUND_RECONCILIATION_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export function buildRefundWorkerRuntime({ env = process.env, fetchImpl = fetch, logger = console } = {}) {
+export function buildRefundWorkerRuntime({
+  env = process.env,
+  fetchImpl = fetch,
+  logger = console,
+  poolFactory = options => new Pool(options),
+  providerFactory = createRazorpayProvider,
+} = {}) {
   const parsed = refundWorkerEnvironmentSchema.safeParse(env);
   if (!parsed.success) {
-    return { config: null, runner: null, pool: null };
+    return { config: null, runner: null, submissionPool: null, reconciliationPool: null };
   }
   const config = parsed.data;
-  const pool = new Pool({
-    connectionString: config.DATABASE_URL,
-    ssl: {
-      ca: readFileSync(fileURLToPath(new URL("../certs/prod-ca-2021.crt", import.meta.url)), "utf8"),
-      rejectUnauthorized: true,
-    },
-    max: 3,
+  const tls = {
+    ca: readFileSync(fileURLToPath(new URL("../certs/prod-ca-2021.crt", import.meta.url)), "utf8"),
+    rejectUnauthorized: true,
+  };
+  const poolOptions = {
+    ssl: tls,
+    max: 2,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 5_000,
-  });
-  const provider = createRazorpayProvider({
+  };
+  let submissionPool;
+  let reconciliationPool;
+  try {
+    submissionPool = poolFactory({
+      ...poolOptions,
+      connectionString: config.REFUND_SUBMISSION_DATABASE_URL,
+      application_name: "pfa_refund_submission_worker",
+    });
+    reconciliationPool = poolFactory({
+      ...poolOptions,
+      connectionString: config.REFUND_RECONCILIATION_DATABASE_URL,
+      application_name: "pfa_refund_reconciliation_worker",
+    });
+    if (!submissionPool || typeof submissionPool.query !== "function"
+        || !reconciliationPool || typeof reconciliationPool.query !== "function"
+        || submissionPool === reconciliationPool) {
+      throw new TypeError("Separate refund worker database pools are required.");
+    }
+  } catch (error) {
+    // If the second pool fails during construction, close the first one.
+    if (submissionPool) void submissionPool.end?.();
+    throw error;
+  }
+
+  const provider = providerFactory({
     keyId: config.RAZORPAY_KEY_ID,
     keySecret: config.RAZORPAY_KEY_SECRET,
     fetchImpl,
   });
-  const submitNextRefund = createRefundSubmissionWorker({ pool, provider });
-  const reconcileRefunds = createRefundReconciliationWorker({ pool, provider });
+  const submitNextRefund = createRefundSubmissionWorker({ pool: submissionPool, provider });
+  const reconcileRefunds = createRefundReconciliationWorker({ pool: reconciliationPool, provider });
   const runner = createRefundWorkerRunner({
     submitNextRefund,
     reconcileRefunds,
@@ -47,7 +80,7 @@ export function buildRefundWorkerRuntime({ env = process.env, fetchImpl = fetch,
     batchSize: config.REFUND_RECONCILIATION_BATCH_SIZE,
     logger,
   });
-  return { config, pool, runner };
+  return { config, submissionPool, reconciliationPool, runner };
 }
 
 const isDirectExecution = process.argv[1]
@@ -64,7 +97,10 @@ if (isDirectExecution) {
       if (stopping) return;
       stopping = true;
       await runtime.runner.stop();
-      await runtime.pool.end();
+      await Promise.all([
+        runtime.submissionPool.end(),
+        runtime.reconciliationPool.end(),
+      ]);
     };
     process.once("SIGTERM", () => { void shutdown().then(() => process.exit(0)); });
     process.once("SIGINT", () => { void shutdown().then(() => process.exit(0)); });
