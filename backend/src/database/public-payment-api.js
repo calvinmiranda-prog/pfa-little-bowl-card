@@ -31,8 +31,10 @@ export function createPublicPaymentDatabaseApi({ pool }) {
           || typeof idempotencyHash !== "string" || !/^[0-9a-f]{64}$/.test(idempotencyHash)) {
         throw new TypeError("Hashed refund capability and idempotency key are required.");
       }
+      // Select only the one result field consumed by the public route. Never
+      // use SELECT * against a SECURITY DEFINER function returning ledger data.
       return pool.query(
-        "SELECT * FROM private.pfa_request_full_refund_by_capability($1::text, $2::text)",
+        "SELECT created_now FROM private.pfa_request_full_refund_by_capability($1::text, $2::text)",
         [capabilityHash, idempotencyHash],
       );
     },
