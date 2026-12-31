@@ -36,7 +36,7 @@ DECLARE
 BEGIN
   SELECT * INTO v_result
     FROM private.pfa_request_full_refund_by_capability(
-      repeat('e',64), repeat('a',64)
+      repeat('e',64), (md5(gen_random_uuid()::text) || md5(gen_random_uuid()::text))
     );
   IF v_result.refund_status <> 'requested'
      OR v_result.refund_amount_paise <> 25000
