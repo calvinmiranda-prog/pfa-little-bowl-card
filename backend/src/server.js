@@ -2,6 +2,8 @@ import express from "express";
 import helmet from "helmet";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import pg from "pg";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { verifyCheckoutSignature, isAllowedBrowserOrigin } from "./security.js";
@@ -309,7 +311,10 @@ export function buildRuntime({ env = process.env, fetchImpl = fetch } = {}) {
   const config = parsed.data;
   const pool = new Pool({
     connectionString: config.DATABASE_URL,
-    ssl: { rejectUnauthorized: true },
+    ssl: {
+      ca: readFileSync(fileURLToPath(new URL("../certs/prod-ca-2021.crt", import.meta.url)), "utf8"),
+      rejectUnauthorized: true,
+    },
     max: 5,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 5_000,
