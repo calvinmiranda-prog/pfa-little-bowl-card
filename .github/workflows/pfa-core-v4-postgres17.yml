@@ -46,7 +46,7 @@ jobs:
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-client-17
+          sudo apt-get install -y postgresql-client
       - name: Create minimal Supabase auth and role fixtures
         run: psql -v ON_ERROR_STOP=1 -f database/ci/pfa-postgres17-fixture.sql
       - name: Apply core v4 migration from an empty database
