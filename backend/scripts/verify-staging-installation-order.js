@@ -9,7 +9,7 @@ assert.ok(section, 'Runbook ordered SQL section is missing');
 
 const documented = [...section.matchAll(/^\s*\d+\. \x60(database\/[^\x60]+\.sql)\x60\s*$/gm)]
   .map((match) => match[1]);
-const executed = [...workflow.matchAll(/\bpsql\s+"\$TEST_DATABASE_URL"[^\n]*?\s-f\s+\.\.\/(database\/(?!ci\/)[^\s]+\.sql)/g)]
+const executed = [...workflow.matchAll(/\bpsql\s+"\$TEST_DATABASE_URL"[^\n]*?\s-f\s+\.\.\/(database\/(?!ci\/|PFA_STAGING_ROLE_EVIDENCE_READ_ONLY\.sql)[^\s]+\.sql)/g)]
   .map((match) => match[1]);
 
 assert.ok(documented.length > 0, 'Runbook contains no numbered migration files');
