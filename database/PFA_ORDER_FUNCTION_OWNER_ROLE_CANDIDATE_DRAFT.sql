@@ -162,8 +162,8 @@ grant execute on function private.pfa_mark_razorpay_order_reconciliation_require
 
 commit;
 
--- Mandatory disposable PostgreSQL 17 gates before inclusion in an ordered
--- migration:
+-- Disposable PostgreSQL 17 gates currently exercised by CI; retain and
+-- rerun these gates for any change to this candidate:
 -- 1. Verify owner attributes and zero memberships in either direction with
 --    pfa_payment_api, pfa_payment_runtime, pfa_webhook_function_owner.
 -- 2. Verify no donor PII, consent, acknowledgement, audit, DELETE/TRUNCATE,
