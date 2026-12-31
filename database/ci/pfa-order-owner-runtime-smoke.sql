@@ -20,7 +20,7 @@ begin
   v_claim := private.pfa_claim_razorpay_order_attempt(
     'sponsor_day',
     '81818181-8181-4181-8181-818181818181'::uuid,
-    decode(repeat('ab',32),'hex'),
+    decode(md5('pfa-order-owner-runtime-smoke-1') || md5('pfa-order-owner-runtime-smoke-2'),'hex'),
     100
   );
   if v_claim->>'action' <> 'claimed' then
@@ -37,7 +37,7 @@ begin
   v_replay := private.pfa_claim_razorpay_order_attempt(
     'sponsor_day',
     '81818181-8181-4181-8181-818181818181'::uuid,
-    decode(repeat('ab',32),'hex'),
+    decode(md5('pfa-order-owner-runtime-smoke-1') || md5('pfa-order-owner-runtime-smoke-2'),'hex'),
     100
   );
   if v_replay->>'action' <> 'reuse_order'
