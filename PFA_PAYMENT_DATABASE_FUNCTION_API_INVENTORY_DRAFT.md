@@ -70,3 +70,27 @@ Before any staging DDL:
 ## 6. Release boundary
 
 CI success on disposable PostgreSQL is useful evidence for the tested code and SQL fixtures only. It is not evidence that Supabase staging is configured, that Render uses restricted credentials, or that live payments are safe. Keep PR #1 draft/unmerged and keep public payment intake disabled until staging acceptance and PFA approval are complete. Preserve the existing SBI UPI route and Sponsor a Day public experience.
+
+## 7. Additional source-level reconciliation findings (31 Dec 2026)
+
+The following issues were confirmed by reading the complete committed role/function drafts. They must be resolved before producing an executable ordered migration.
+
+1. **Payment API role-name mismatch.** `PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql` creates/grants `pfa_payment_api`, while `PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql` grants `pfa_request_full_refund_by_capability(text,text)` to `pfa_payment_runtime`. These are distinct roles. A LOGIN inheriting only `pfa_payment_api` would not receive the refund capability EXECUTE grant. The final design must choose one canonical API group role and make every function grant/revoke and login membership consistent; do not silently grant both.
+
+2. **Refund-webhook role mismatch.** The refund-webhook function draft grants EXECUTE to `pfa_webhook_api_test`, whereas the payment API role draft grants the same function to `pfa_payment_api`. The intended runtime identity for signed webhooks must be made explicit. If webhooks share the payment API login, remove the test-only grant path from the final staging package; otherwise define and provision a separate webhook login and grant only that function set. The current inventory's broad phrase “payment HTTP API login” is not sufficient to resolve this.
+
+3. **Reconciliation worker draft description is stale.** Its header says the worker can execute “two fixed functions”, but the file defines and grants three: claim, defer and record. The Node inventory correctly lists all three. Update the draft comment and ensure all three signatures are present in the final allowlist.
+
+4. **Function-owner and worker grants are not yet a deployable role package.** The worker drafts create NOLOGIN API group roles but do not create their separate LOGIN principals or memberships. The payment API role draft likewise creates only a NOLOGIN group. Login provisioning and membership closure must be a separately controlled staging operation; no credentials belong in Git.
+
+5. **Base-schema dependency and role creation order are unresolved.** The worker drafts grant privileges on tables and columns and create RLS policies before the complete base schema is proven installed. Reconciliation must establish table/column/sequence existence and exact schema ownership first, then create roles, grant owner privileges, create/alter functions, transfer ownership, revoke default execution and finally grant API execution. Avoid running the drafts as an arbitrary concatenated batch.
+
+6. **SECURITY DEFINER owner review remains incomplete.** The owner drafts use explicit column grants and RLS policies, but the effective function call graph, trigger execution, sequence/default privileges, and all referenced objects have not yet been proven together against the final schema. The `USING (true)` policies are scoped to dedicated NOLOGIN function-owner roles, not worker API logins; nevertheless they require an explicit least-privilege review and must not be copied to runtime roles.
+
+7. **Refund reconciliation migration adds durable claim columns.** `PFA_REFUND_RECONCILIATION_WORKER_FUNCTIONS_DRAFT.sql` adds `reconciliation_claimed_at` and `reconciliation_claim_token` to `payment_refund_requests`. This is a schema change, not merely a role/function grant. Confirm compatibility with the base table definition, indexes, retention and worker retry semantics before staging.
+
+8. **Acknowledgement delivery is a separate release dependency.** The delivery worker role is distinct from `pfa_acknowledgement_function_owner`, which owns the acknowledgement issuance/guard trigger. The final migration must preserve that separation and validate both function-owner paths. The worker's three functions are not permission to send messages unless the external delivery provider, consent checks and worker runtime are configured and tested.
+
+9. **Do not treat the refund capability wrapper as standalone.** It calls `pfa_request_full_refund(uuid,text)` as a SECURITY DEFINER function. The inner function's owner, required table/sequence privileges, fixed search path, and execution grant path must be verified as part of the call graph. The donor-facing role should receive only the capability wrapper, not the inner payment-ID function.
+
+These are static source findings. No staging SQL was executed, no Supabase objects or roles were changed, and no payment or refund was initiated.
