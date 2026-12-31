@@ -74,14 +74,10 @@ grant select (id) on public.flexible_donation_requests
   to pfa_refund_transaction_function_owner;
 grant update (id) on public.flexible_donation_requests
   to pfa_refund_transaction_function_owner;
-grant select (id, sponsor_day_request_id, flexible_donation_request_id,
-  gateway, gateway_order_id, gateway_payment_id, gateway_event_id,
-  amount_paise, currency, status, payment_method, verification_source,
-  verified_by, verified_at, verification_reference, reference_note)
-  on public.payment_transactions to pfa_refund_transaction_function_owner;
-grant select (id, payment_transaction_id, request_key_hash, amount_paise,
-  currency, refund_method, status, provider_idempotency_key)
-  on public.payment_refund_requests to pfa_refund_transaction_function_owner;
+grant select on public.payment_transactions
+  to pfa_refund_transaction_function_owner;
+grant select on public.payment_refund_requests
+  to pfa_refund_transaction_function_owner;
 grant insert (payment_transaction_id, request_key_hash, amount_paise, currency,
   refund_method, status, provider_idempotency_key)
   on public.payment_refund_requests to pfa_refund_transaction_function_owner;
