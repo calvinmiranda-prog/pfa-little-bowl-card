@@ -1,5 +1,5 @@
 -- PFA Little Bowl platform — CORRECTED REVIEW DRAFT v4
--- STATUS: REVIEW DRAFT — validated in disposable PostgreSQL 17 CI; NOT executed on the live PFA project or approved for production.
+-- STATUS: REVIEW DRAFT — PostgreSQL 17 CI harness added; successful run not yet verified. NOT executed on PFA staging or production.
 -- This is a separate proposed replacement for PFA_DATABASE_MIGRATION_DRAFT.sql.
 -- The original GitHub file is untouched.
 -- Intended only for a NEW, dedicated PFA Supabase project after PFA approval.
@@ -24,8 +24,9 @@
 -- * Acknowledgements cannot be inserted unless payment is verified.
 -- * Consent and audit records are append-only for ordinary application workflows.
 --
--- STATIC REVIEW ONLY: no database connection, SQL parser, migration or RLS tests
--- were run while preparing this file. Treat all TODOs as release blockers.
+-- CI SCOPE: the new PostgreSQL 17 workflow validates this core migration only.
+-- It does not validate the later Razorpay order, webhook, refund or worker
+-- migrations. Treat all TODOs and downstream integration gates as release blockers.
 
 begin;
 
