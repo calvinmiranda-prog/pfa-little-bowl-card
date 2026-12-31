@@ -26,16 +26,40 @@ begin
   ] loop
     if has_table_privilege('anon', 'public.' || t, 'select')
        or has_table_privilege('anon', 'public.' || t, 'insert')
+       or has_table_privilege('anon', 'public.' || t, 'update')
+       or has_table_privilege('anon', 'public.' || t, 'delete')
+       or has_table_privilege('anon', 'public.' || t, 'truncate')
        or has_table_privilege('authenticated', 'public.' || t, 'select')
        or has_table_privilege('authenticated', 'public.' || t, 'insert')
+       or has_table_privilege('authenticated', 'public.' || t, 'update')
+       or has_table_privilege('authenticated', 'public.' || t, 'delete')
+       or has_table_privilege('authenticated', 'public.' || t, 'truncate')
        or has_table_privilege('service_role', 'public.' || t, 'select')
-       or has_table_privilege('service_role', 'public.' || t, 'insert') then
+       or has_table_privilege('service_role', 'public.' || t, 'insert')
+       or has_table_privilege('service_role', 'public.' || t, 'update')
+       or has_table_privilege('service_role', 'public.' || t, 'delete')
+       or has_table_privilege('service_role', 'public.' || t, 'truncate') then
       raise exception 'Unexpected direct API table privilege on public.%', t;
     end if;
   end loop;
 
   if not has_table_privilege('authenticated', 'public.admin_profiles', 'select') then
     raise exception 'Authenticated admin profile read is missing';
+  end if;
+  if has_table_privilege('anon', 'public.admin_profiles', 'select')
+     or has_table_privilege('service_role', 'public.admin_profiles', 'select') then
+    raise exception 'Unexpected anon/service_role admin profile read privilege';
+  end if;
+
+  if has_function_privilege('anon', 'private.pfa_current_role()', 'execute')
+     or has_function_privilege('service_role', 'private.pfa_current_role()', 'execute')
+     or has_function_privilege('anon', 'private.pfa_has_any_role(text[])', 'execute')
+     or has_function_privilege('service_role', 'private.pfa_has_any_role(text[])', 'execute') then
+    raise exception 'Unexpected role-predicate execution privilege';
+  end if;
+  if not has_function_privilege('authenticated', 'private.pfa_current_role()', 'execute')
+     or not has_function_privilege('authenticated', 'private.pfa_has_any_role(text[])', 'execute') then
+    raise exception 'Authenticated role-predicate execution grant is missing';
   end if;
 
   select pg_get_userbyid(p.proowner)
