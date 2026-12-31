@@ -114,6 +114,10 @@ create policy pfa_refund_tx_audit_insert on public.admin_audit_log
 -- Donor capability wrapper: capability lookup and parent/payment eligibility.
 grant select (request_type, request_id, capability_hash)
   on private.pfa_donor_refund_capabilities to pfa_refund_capability_function_owner;
+-- SELECT ... FOR SHARE also requires UPDATE privilege on a column; grant only
+-- the non-sensitive surrogate id, which the function never changes.
+grant update (id) on private.pfa_donor_refund_capabilities
+  to pfa_refund_capability_function_owner;
 grant select (id) on public.sponsor_day_requests
   to pfa_refund_capability_function_owner;
 grant update (id) on public.sponsor_day_requests
