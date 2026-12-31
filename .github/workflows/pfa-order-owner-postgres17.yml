@@ -1,0 +1,77 @@
+name: PFA Razorpay order-owner PostgreSQL 17 validation
+
+on:
+  pull_request:
+    paths:
+      - "database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql"
+      - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
+      - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
+      - "database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql"
+      - "database/PFA_ORDER_FUNCTION_OWNER_CANDIDATE_DRAFT.sql"
+      - "database/ci/pfa-order-owner-assertions.sql"
+      - "database/ci/pfa-postgres17-fixture.sql"
+      - ".github/workflows/pfa-order-owner-postgres17.yml"
+  push:
+    branches:
+      - razorpay-backend-prep
+    paths:
+      - "database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql"
+      - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
+      - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
+      - "database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql"
+      - "database/PFA_ORDER_FUNCTION_OWNER_CANDIDATE_DRAFT.sql"
+      - "database/ci/pfa-order-owner-assertions.sql"
+      - "database/ci/pfa-postgres17-fixture.sql"
+      - ".github/workflows/pfa-order-owner-postgres17.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  order-owner:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pfa_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pfa_ci_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pfa_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: pfa_ci
+      PGUSER: postgres
+      PGPASSWORD: pfa_ci_only_password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create disposable Supabase auth and role fixtures
+        run: psql -v ON_ERROR_STOP=1 -f database/ci/pfa-postgres17-fixture.sql
+      - name: Apply core v4 schema
+        run: psql -v ON_ERROR_STOP=1 -f database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql
+      - name: Add order idempotency schema
+        run: psql -v ON_ERROR_STOP=1 -f database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql
+      - name: Add restricted payment runtime role
+        run: psql -v ON_ERROR_STOP=1 -f database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql
+      - name: Install order lifecycle functions
+        run: psql -v ON_ERROR_STOP=1 -f database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql
+      - name: Create isolated API role fixture
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "create role pfa_payment_api nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls"
+          psql -v ON_ERROR_STOP=1 -c "grant usage on schema private to pfa_payment_api"
+      - name: Apply dedicated order-function owner candidate
+        run: psql -v ON_ERROR_STOP=1 -f database/PFA_ORDER_FUNCTION_OWNER_CANDIDATE_DRAFT.sql
+      - name: Assert order-function owner and API boundaries
+        run: psql -v ON_ERROR_STOP=1 -f database/ci/pfa-order-owner-assertions.sql
