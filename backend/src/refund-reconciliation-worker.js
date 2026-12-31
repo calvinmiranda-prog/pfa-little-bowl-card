@@ -74,7 +74,9 @@ export function createRefundReconciliationWorker({ pool, provider }) {
           || Number(refund.amount) !== Number(candidate.amount_paise)
           || refund.currency !== candidate.currency
           || !["pending", "processed", "failed"].includes(refund.status)
-          || !/^rfnd_[A-Za-z0-9]+$/.test(refund.id ?? "")) {
+          || !/^rfnd_[A-Za-z0-9]+$/.test(refund.id ?? "")
+          || (candidate.provider_refund_id != null
+            && refund.id !== candidate.provider_refund_id)) {
         await defer(candidate, 3600, "provider_match_mismatch");
         results.push({ refundRequestId: candidate.refund_request_id, status: "provider_match_mismatch_deferred_manual_review" });
         continue;
