@@ -128,6 +128,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify staging runbook matches PostgreSQL migration execution order
+        run: node scripts/verify-staging-installation-order.js
       - run: node --check src/server.js
       - run: node --check src/security.js
       - run: node --check src/idempotency.js
