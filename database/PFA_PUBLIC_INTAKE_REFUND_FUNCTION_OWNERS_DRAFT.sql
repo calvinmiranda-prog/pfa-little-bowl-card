@@ -92,9 +92,17 @@ create policy pfa_refund_tx_payment_select on public.payment_transactions
 drop policy if exists pfa_refund_tx_payment_lock on public.payment_transactions;
 create policy pfa_refund_tx_payment_lock on public.payment_transactions
   for update to pfa_refund_transaction_function_owner using (true) with check (true);
+-- SELECT policies are required as well as UPDATE policies for
+-- SELECT ... FOR UPDATE to see and lock the parent request rows.
+drop policy if exists pfa_refund_tx_sponsor_select on public.sponsor_day_requests;
+create policy pfa_refund_tx_sponsor_select on public.sponsor_day_requests
+  for select to pfa_refund_transaction_function_owner using (true);
 drop policy if exists pfa_refund_tx_sponsor_lock on public.sponsor_day_requests;
 create policy pfa_refund_tx_sponsor_lock on public.sponsor_day_requests
   for update to pfa_refund_transaction_function_owner using (true) with check (true);
+drop policy if exists pfa_refund_tx_donation_select on public.flexible_donation_requests;
+create policy pfa_refund_tx_donation_select on public.flexible_donation_requests
+  for select to pfa_refund_transaction_function_owner using (true);
 drop policy if exists pfa_refund_tx_donation_lock on public.flexible_donation_requests;
 create policy pfa_refund_tx_donation_lock on public.flexible_donation_requests
   for update to pfa_refund_transaction_function_owner using (true) with check (true);
@@ -134,11 +142,18 @@ grant execute on function private.pfa_request_full_refund(uuid,text)
 drop policy if exists pfa_refund_capability_select on private.pfa_donor_refund_capabilities;
 create policy pfa_refund_capability_select on private.pfa_donor_refund_capabilities
   for select to pfa_refund_capability_function_owner using (true);
+-- The wrapper's parent SELECT ... FOR UPDATE needs SELECT visibility
+-- and UPDATE permission/policy to acquire the row lock.
+drop policy if exists pfa_refund_capability_sponsor_select on public.sponsor_day_requests;
+create policy pfa_refund_capability_sponsor_select on public.sponsor_day_requests
+  for select to pfa_refund_capability_function_owner using (true);
 drop policy if exists pfa_refund_capability_sponsor_lock on public.sponsor_day_requests;
 create policy pfa_refund_capability_sponsor_lock on public.sponsor_day_requests
   for update to pfa_refund_capability_function_owner using (true) with check (true);
-drop policy if exists pfa_refund_capability_donation_lock on public.flexible_donation_requests;
-create policy pfa_refund_capability_donation_lock on public.flexible_donation_requests
+drop policy if exists pfa_refund_capability_donation_select on public.flexible_donation_requests;
+create policy pfa_refund_capability_donation_select on public.flexible_donation_requests
+  for select to pfa_refund_capability_function_owner using (true);
+drop policy if exists pfa_refund_capability_donation_lock on public.flexible_donation_requests
   for update to pfa_refund_capability_function_owner using (true) with check (true);
 drop policy if exists pfa_refund_capability_payment_select on public.payment_transactions;
 create policy pfa_refund_capability_payment_select on public.payment_transactions
