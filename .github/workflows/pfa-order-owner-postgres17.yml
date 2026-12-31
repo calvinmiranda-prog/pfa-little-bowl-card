@@ -9,6 +9,7 @@ on:
       - "database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql"
       - "database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql"
       - "database/ci/pfa-order-owner-assertions.sql"
+      - "database/ci/pfa-order-owner-runtime-smoke.sql"
       - "database/ci/pfa-postgres17-fixture.sql"
       - ".github/workflows/pfa-order-owner-postgres17.yml"
   push:
@@ -75,3 +76,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql
       - name: Assert order-function owner and API boundaries
         run: psql -v ON_ERROR_STOP=1 -f database/ci/pfa-order-owner-assertions.sql
+      - name: Exercise claim, attach and idempotent replay as API role
+        run: psql -v ON_ERROR_STOP=1 -f database/ci/pfa-order-owner-runtime-smoke.sql
