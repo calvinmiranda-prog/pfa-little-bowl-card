@@ -153,7 +153,8 @@ create policy pfa_refund_capability_sponsor_lock on public.sponsor_day_requests
 drop policy if exists pfa_refund_capability_donation_select on public.flexible_donation_requests;
 create policy pfa_refund_capability_donation_select on public.flexible_donation_requests
   for select to pfa_refund_capability_function_owner using (true);
-drop policy if exists pfa_refund_capability_donation_lock on public.flexible_donation_requests
+drop policy if exists pfa_refund_capability_donation_lock on public.flexible_donation_requests;
+create policy pfa_refund_capability_donation_lock on public.flexible_donation_requests
   for update to pfa_refund_capability_function_owner using (true) with check (true);
 drop policy if exists pfa_refund_capability_payment_select on public.payment_transactions;
 create policy pfa_refund_capability_payment_select on public.payment_transactions
