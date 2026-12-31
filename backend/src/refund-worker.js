@@ -1,5 +1,6 @@
 import pg from "pg";
-import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { z } from "zod";
 import { createRazorpayProvider } from "./razorpay-provider.js";
 import { createRefundSubmissionWorker } from "./refund-submission-worker.js";
@@ -24,7 +25,10 @@ export function buildRefundWorkerRuntime({ env = process.env, fetchImpl = fetch,
   const config = parsed.data;
   const pool = new Pool({
     connectionString: config.DATABASE_URL,
-    ssl: { rejectUnauthorized: true },
+    ssl: {
+      ca: readFileSync(fileURLToPath(new URL("../certs/prod-ca-2021.crt", import.meta.url)), "utf8"),
+      rejectUnauthorized: true,
+    },
     max: 3,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 5_000,
