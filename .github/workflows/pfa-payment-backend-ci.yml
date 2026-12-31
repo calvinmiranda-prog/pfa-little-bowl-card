@@ -18,6 +18,12 @@ on:
       - "backend/test/postgres-runtime-role-membership.sql"
       - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
       - "database/PFA_PUBLIC_INTAKE_REFUND_FUNCTION_OWNERS_DRAFT.sql"
+      - "database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql"
+      - "database/ci/pfa-order-owner-assertions.sql"
+      - "database/ci/pfa-order-owner-runtime-smoke.sql"
+      - "database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql"
+      - "database/ci/pfa-order-owner-assertions.sql"
+      - "database/ci/pfa-order-owner-runtime-smoke.sql"
       - "backend/test/postgres-intake-refund-function-owners.sql"
       - "backend/test/postgres-intake-refund-owner-runtime.sql"
       - "database/PFA_PUBLIC_INTAKE_REFUND_FUNCTION_OWNERS_DRAFT.sql"
@@ -225,3 +231,9 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-intake-refund-function-owners.sql
       - name: Execute donor refund capability through function-only API role
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-intake-refund-owner-runtime.sql
+      - name: Apply dedicated order-function owner candidate
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql
+      - name: Assert order-function owner and API boundaries
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/ci/pfa-order-owner-assertions.sql
+      - name: Exercise order claim, attach and replay through function-only API
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/ci/pfa-order-owner-runtime-smoke.sql
