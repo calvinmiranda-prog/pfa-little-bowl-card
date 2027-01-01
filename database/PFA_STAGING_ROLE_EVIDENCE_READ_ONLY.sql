@@ -9,6 +9,7 @@ SELECT rolname, rolcanlogin, rolinherit, rolsuper, rolcreatedb,
   FROM pg_roles
  WHERE rolname IN (
    'pfa_payment_api_login', 'pfa_payment_runtime',
+   'pfa_checkout_verification_function_owner',
    'pfa_refund_reconcile_worker_api', 'pfa_refund_worker_api',
    'pfa_acknowledgement_delivery_worker_api',
    'postgres', 'service_role', 'authenticator', 'supabase_admin',
@@ -27,6 +28,7 @@ WITH RECURSIVE role_walk AS (
      SELECT oid FROM pg_roles
       WHERE rolname IN (
         'pfa_payment_api_login', 'pfa_payment_runtime',
+        'pfa_checkout_verification_function_owner',
         'pfa_refund_reconcile_worker_api', 'pfa_refund_worker_api',
         'pfa_acknowledgement_delivery_worker_api'
       )
