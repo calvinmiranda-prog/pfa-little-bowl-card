@@ -4,10 +4,16 @@ begin;
 
 create role pfa_public_intake_function_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+
+grant pfa_public_intake_function_owner to postgres;
 create role pfa_refund_transaction_function_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+
+grant pfa_refund_transaction_function_owner to postgres;
 create role pfa_refund_capability_function_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+
+grant pfa_refund_capability_function_owner to postgres;
 
 grant usage on schema public, private, extensions to
   pfa_public_intake_function_owner,
