@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { createApp, createRazorpayPaymentFetcher, environmentSchema } from "./server.js";
+import { createApp, createRazorpayPaymentFetcher, connectionStringWithoutSslOptions, environmentSchema } from "./server.js";
 
 const ORIGIN = "https://littlebowl.pfa.sunfleurs.com";
 const CONFIG = {
@@ -479,4 +479,16 @@ test("public donor refund route hides capability lookup and payment eligibility 
     assert.equal(response.status, 409);
     assert.deepEqual(await response.json(), { error: "Refund request could not be processed. Please contact PFA support." });
   });
+});
+
+
+test("database connection strings cannot override explicit verified TLS settings", () => {
+  const input = "postgresql://user:pass@db.example:5432/postgres?sslmode=require&sslrootcert=%2Ftmp%2Fother-ca.crt&application_name=pfa-staging";
+  const output = new URL(connectionStringWithoutSslOptions(input));
+  assert.equal(output.searchParams.has("sslmode"), false);
+  assert.equal(output.searchParams.has("sslrootcert"), false);
+  assert.equal(output.searchParams.get("application_name"), "pfa-staging");
+  assert.equal(output.hostname, "db.example");
+  assert.equal(output.username, "user");
+  assert.equal(output.password, "pass");
 });
