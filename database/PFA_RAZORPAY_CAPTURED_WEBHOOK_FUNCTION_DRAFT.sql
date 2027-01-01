@@ -9,6 +9,9 @@
 
 begin;
 
+-- Permit the staging migration runner to transfer ownership to the NOLOGIN definer role.
+grant pfa_webhook_function_owner to postgres;
+
 create or replace function private.pfa_process_razorpay_captured_payment(
   p_event_id text,
   p_order_id text,
