@@ -331,8 +331,6 @@ export function buildRuntime({ env = process.env, fetchImpl = fetch } = {}) {
     ...poolOptions,
     connectionString: config.WEBHOOK_DATABASE_URL,
   });
-  /* legacy single-pool configuration removed: both identities are mandatory. */
-  const unusedPoolMarker = null;
   const orderProvider = createRazorpayProvider({
     keyId: config.RAZORPAY_KEY_ID,
     keySecret: config.RAZORPAY_KEY_SECRET,
