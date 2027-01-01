@@ -19,10 +19,10 @@ const POLICY = {
   ],
   sponsorDay: {
     enabled: true,
-    allowedCategories: ["memorial", "birthday", "anniversary", "general"], maxMessageLength: 300,
+    allowedCategories: ["memorial", "birthday", "anniversary", "general"], maxMessageLength: 12000, maxMessageWords: 300,
   },
   flexibleDonation: {
-    enabled: true, maxPurposeLength: 200, maxMessageLength: 300,
+    enabled: true, maxPurposeLength: 200, maxMessageLength: 12000, maxMessageWords: 300,
   },
 };
 const POLICY_RESOLVED = resolveDonationPolicy(POLICY, NOW).policy;
