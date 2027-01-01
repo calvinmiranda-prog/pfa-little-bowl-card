@@ -177,3 +177,17 @@ This follow-up records evidence gathered after the earlier checkpoint. It does n
 - The source audit confirms that the current backend still creates one PostgreSQL pool from `DATABASE_URL` and shares it across public donation, refund-request, order, checkout-verification and webhook paths. Separate public API and webhook database logins are therefore not operationally wired. PFA must select a coherent caller-identity model before the role/function migration package and runtime pool wiring can be finalised.
 - Supabase live role/grant/policy/function-owner evidence remains unavailable because the linked Supabase inspection actions returned permission errors. No migration was applied.
 - PR #1 remains open, draft and unmerged. No production change, live payment, refund, donor communication, DNS cutover or public Razorpay activation occurred.
+
+
+### 1 January 2027 — isolated API identity implementation and CI evidence
+
+This checkpoint records the Option B separation implemented on the preparation branch. It does not authorise applying SQL to PFA staging, deploying the branch, merging PR #1 or activating payments.
+
+- Branch commit: `ac41e266c3eb26158276fa3afa039e2ab7808822`.
+- The backend now accepts separate `DATABASE_URL` and `WEBHOOK_DATABASE_URL` connections, creates separate pools, routes public donation/order/refund-request/checkout-verification calls through the public API pool, routes Razorpay webhook processing through the webhook pool, and checks both pools in readiness.
+- The public function-only group role is `pfa_payment_api`; the webhook function-only group role is `pfa_webhook_api`. Each has a narrow function EXECUTE allowlist and no direct public table or sequence privileges in the disposable PostgreSQL 17 CI tests. Webhook API is explicitly denied the public API functions, and public API is denied webhook functions.
+- The captured webhook, refund webhook, webhook API allowlist/cross-identity checks, and checkout verification integration all passed in the disposable PostgreSQL 17 workflow after the checkout test was corrected to use `pfa_payment_api` and webhook tests were corrected to use `pfa_webhook_api`.
+- On commit `ac41e266c3eb26158276fa3afa039e2ab7808822`, the Cloudflare Pages, core-v4 and order-owner checks completed successfully. The backend workflow completed `npm test` successfully and all preceding SQL role/function checks successfully; the last observed workflow status was still in final container cleanup, so no overall backend workflow conclusion is claimed in this checkpoint.
+- The SQL role files remain review drafts. The actual LOGIN principals and passwords have not been provisioned. No Supabase migration has been applied, and the Render staging service has not been updated with `WEBHOOK_DATABASE_URL`. The currently deployed Render commit remains older than this branch.
+- Before staging deployment, securely provision two separate restricted LOGIN credentials out-of-band, verify their role memberships and privileges against the live staging database, and configure the two Render environment variables without exposing either credential. Supabase live inspection remains blocked by connector permission errors; no production or live PFA database was touched.
+- PR #1 remains draft and unmerged. Public Razorpay remains NOT READY.
