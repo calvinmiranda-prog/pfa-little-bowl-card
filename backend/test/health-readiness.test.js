@@ -11,7 +11,9 @@ async function requestReady(app) {
   });
   try {
     const address = server.address();
-    return await fetch(`http://127.0.0.1:${address.port}/ready`);
+    const response = await fetch(`http://127.0.0.1:${address.port}/ready`);
+    const body = await response.json();
+    return { status: response.status, body };
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
@@ -28,7 +30,7 @@ const config = {
 test("readiness is unavailable when runtime configuration is absent", async () => {
   const response = await requestReady(createApp());
   assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), { ok: false, ready: false });
+  assert.deepEqual(response.body, { ok: false, ready: false });
 });
 
 test("readiness succeeds only after the database responds", async () => {
@@ -38,12 +40,12 @@ test("readiness succeeds only after the database responds", async () => {
   } };
   const response = await requestReady(createApp({ config, pool }));
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, ready: true });
+  assert.deepEqual(response.body, { ok: true, ready: true });
 });
 
 test("readiness fails closed when the database is unavailable", async () => {
   const pool = { query: async () => { throw new Error("database unavailable"); } };
   const response = await requestReady(createApp({ config, pool }));
   assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), { ok: false, ready: false });
+  assert.deepEqual(response.body, { ok: false, ready: false });
 });
