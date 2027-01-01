@@ -101,6 +101,9 @@ export function createApp({
   const getCheckoutVerificationRecord = checkoutVerificationLookup
     ?? (pool ? createCheckoutVerificationDatabaseApi({ pool }) : async () => null);
   app.disable("x-powered-by");
+  // Render terminates the public connection at one trusted proxy hop.
+  // Restrict trust to that hop so client-supplied forwarded headers cannot set req.ip.
+  app.set("trust proxy", 1);
   app.use(helmet());
   app.use("/api/", rateLimiter);
 
