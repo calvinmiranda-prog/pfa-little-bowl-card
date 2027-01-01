@@ -263,6 +263,9 @@ create role pfa_role_predicate_owner
 -- transfer SECURITY DEFINER function ownership to this dedicated NOLOGIN role.
 grant pfa_role_predicate_owner to postgres;
 grant usage on schema public, private, auth to pfa_role_predicate_owner;
+-- PostgreSQL requires the new function owner to have CREATE on the target schema
+-- during ALTER FUNCTION OWNER. Remove this temporary privilege immediately after.
+grant create on schema private to pfa_role_predicate_owner;
 grant execute on function auth.uid() to pfa_role_predicate_owner;
 grant select (user_id, role, is_active)
   on public.admin_profiles to pfa_role_predicate_owner;
@@ -306,6 +309,7 @@ alter function private.pfa_current_role()
   owner to pfa_role_predicate_owner;
 alter function private.pfa_has_any_role(text[])
   owner to pfa_role_predicate_owner;
+revoke create on schema private from pfa_role_predicate_owner;
 revoke all on function private.pfa_current_role() from public, anon, service_role;
 revoke all on function private.pfa_has_any_role(text[]) from public, anon, service_role;
 grant execute on function private.pfa_current_role() to authenticated;
