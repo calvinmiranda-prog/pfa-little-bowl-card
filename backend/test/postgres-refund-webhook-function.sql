@@ -49,12 +49,12 @@ values
 
 do $$
 begin
- if pg_catalog.has_table_privilege('pfa_payment_api','public.payment_refund_requests','SELECT')
-    or pg_catalog.has_table_privilege('pfa_payment_api','public.payment_refund_events','INSERT') then
+ if pg_catalog.has_table_privilege('pfa_webhook_api','public.payment_refund_requests','SELECT')
+    or pg_catalog.has_table_privilege('pfa_webhook_api','public.payment_refund_events','INSERT') then
    raise exception 'Webhook API role has direct refund table privileges';
  end if;
  if not pg_catalog.has_function_privilege(
-  'pfa_payment_api',
+  'pfa_webhook_api',
   'private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)','EXECUTE') then
    raise exception 'Webhook API role lacks refund function EXECUTE';
  end if;
