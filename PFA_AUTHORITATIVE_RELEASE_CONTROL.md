@@ -165,3 +165,15 @@ This dated checkpoint supersedes only the operational observations above where e
 - The previous Razorpay Test Mode order-create attempt returned HTTP 401 BAD_REQUEST_ERROR and created no order. No new successful provider evidence is recorded.
 - PR #1 remains open, draft and unmerged. No production migration, live payment, refund, donor communication, DNS cutover or public Razorpay activation has occurred.
 
+
+
+### 1 January 2027 — follow-up verification
+
+This follow-up records evidence gathered after the earlier checkpoint. It does not alter the NOT READY release decision or authorise deployment, migration or payment activation.
+
+- On commit `37c6f0c92dd5e82d419de09c54d601fac0ba914b`, GitHub Actions reports all three associated workflows completed successfully: payment backend run #1284, core PostgreSQL 17 validation run #84, and order-owner PostgreSQL 17 validation run #66.
+- Render still reports the staging service's latest deployment as commit `24808d6697eb6af3ce2e7c82cd4adbcc610f9d13`, which predates the tested branch commit. The service's configured health check remains `/health`.
+- A fresh request initially returned HTTP 503 for both `/health` and `/ready`; after the free service instance started, subsequent requests returned `{"ok":true,"service":"pfa-little-bowl-payments"}` and `{"ok":true,"ready":true}`. The latter exercises the application's PostgreSQL `SELECT 1` readiness check, proving database reachability for the currently configured connection at the time of the successful request. It does not identify or prove the least-privilege role used by that connection.
+- The source audit confirms that the current backend still creates one PostgreSQL pool from `DATABASE_URL` and shares it across public donation, refund-request, order, checkout-verification and webhook paths. Separate public API and webhook database logins are therefore not operationally wired. PFA must select a coherent caller-identity model before the role/function migration package and runtime pool wiring can be finalised.
+- Supabase live role/grant/policy/function-owner evidence remains unavailable because the linked Supabase inspection actions returned permission errors. No migration was applied.
+- PR #1 remains open, draft and unmerged. No production change, live payment, refund, donor communication, DNS cutover or public Razorpay activation occurred.
