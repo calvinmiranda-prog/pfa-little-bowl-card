@@ -165,3 +165,38 @@ This is a source-architecture decision for a staging candidate, not an
 authorization to provision a login, change Render secrets, apply SQL, or
 enable public intake. The Supabase access issue remains a separate external
 gate. No live database or Render configuration was changed by this review.
+
+## Superseding runtime topology correction — 1 January 2027
+
+The earlier "Runtime caller topology review" above is superseded. A fresh
+read of the current `backend/src/server.js` and database adapters on this
+branch confirms that the runtime creates **two distinct PostgreSQL pools**:
+
+- `DATABASE_URL` is used by public donation intake, donor refund requests,
+  order creation and checkout-verification lookup. Its intended LOGIN is
+  `pfa_payment_api_login`, a member only of `pfa_payment_api`.
+- `WEBHOOK_DATABASE_URL` is used only by the Razorpay webhook route. Its
+  intended LOGIN is `pfa_webhook_api_login`, a member only of
+  `pfa_webhook_api`.
+
+The webhook route passes `webhookPool` to the webhook processor; the public
+payment adapters use `pool`. The API role draft intentionally excludes
+webhook RPCs, and the webhook role draft grants only the two webhook RPCs.
+This split is therefore aligned in the current source and SQL candidates.
+The earlier one-pool recommendation must not be followed.
+
+The current disposable PostgreSQL 17 workflow for commit
+`85c45c8f9fbd62d8135ccd81807f3d2d4213bfeb` completed successfully
+(run #1345, job #164487792561). Its successful steps include the public API
+function allowlist/no-table-access assertion, webhook API allowlist and
+cross-identity denial, captured-payment and refund webhook tests, intake and
+refund owner checks, order owner checks, and the order RPC exercise.
+
+**Remaining external staging gates:** the two restricted LOGINs have not
+been provisioned or verified in Supabase; Render's service-level environment
+variable listing currently contains `DATABASE_URL` but not
+`WEBHOOK_DATABASE_URL`; no staging migrations have been applied; and the
+staging backup/recovery prerequisite remains unverified. CI success is
+disposable-database evidence only, not proof of live connectivity or payment
+readiness. Keep deployment and public intake blocked until these gates are
+closed.
