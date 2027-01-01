@@ -271,13 +271,12 @@ begin
 end;
 $fn$;
 
-alter function private.pfa_get_razorpay_checkout_verification(uuid)
-  owner to pfa_webhook_function_owner;
-
 revoke all on function private.pfa_get_razorpay_checkout_verification(uuid)
   from public, anon, authenticated, service_role, pfa_payment_runtime;
 
--- Checkout verification EXECUTE is granted by the consolidated API role migration.
+-- Checkout verification ownership is assigned by the separate
+-- PFA_CHECKOUT_VERIFICATION_FUNCTION_OWNER_DRAFT.sql migration. EXECUTE is
+-- granted by the consolidated public payment API role migration.
 
 
 commit;
