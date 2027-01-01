@@ -226,8 +226,10 @@ begin
 end;
 $fn$;
 
+grant create on schema private to pfa_webhook_function_owner;
 alter function private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)
   owner to pfa_webhook_function_owner;
+revoke create on schema private from pfa_webhook_function_owner;
 
 revoke all on function private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)
   from public, anon, authenticated, service_role, pfa_payment_runtime;
