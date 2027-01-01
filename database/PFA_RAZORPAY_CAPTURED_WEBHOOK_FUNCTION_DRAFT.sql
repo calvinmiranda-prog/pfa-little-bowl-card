@@ -229,19 +229,8 @@ alter function private.pfa_process_razorpay_captured_payment(text,text,text,bigi
 revoke all on function private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)
   from public, anon, authenticated, service_role, pfa_payment_runtime;
 
--- Disposable CI API identity. Production must provision a distinct LOGIN
--- principal out-of-band and grant it only this function and the refund function.
-do $role$
-begin
-  if not exists (select 1 from pg_catalog.pg_roles where rolname='pfa_webhook_api_test') then
-    create role pfa_webhook_api_test nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
-  end if;
-end;
-$role$;
-
-grant usage on schema private to pfa_webhook_api_test;
-grant execute on function private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)
-  to pfa_webhook_api_test;
+-- Function EXECUTE is granted later to the single restricted pfa_payment_api
+-- group role. Do not create a second test-only caller identity in migrations.
 
 
 -- Minimal lookup for browser checkout verification. This confirms the saved
@@ -288,8 +277,7 @@ alter function private.pfa_get_razorpay_checkout_verification(uuid)
 revoke all on function private.pfa_get_razorpay_checkout_verification(uuid)
   from public, anon, authenticated, service_role, pfa_payment_runtime;
 
-grant execute on function private.pfa_get_razorpay_checkout_verification(uuid)
-  to pfa_webhook_api_test;
+-- Checkout verification EXECUTE is granted by the consolidated API role migration.
 
 
 commit;
