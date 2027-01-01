@@ -23,10 +23,10 @@ const VALID_POLICY = {
   sponsorDay: {
     enabled: true,
     allowedCategories: ["memorial", "birthday", "anniversary", "general"],
-    maxMessageLength: 300,
+    maxMessageLength: 12000, maxMessageWords: 300,
   },
   flexibleDonation: {
-    enabled: true, maxPurposeLength: 200, maxMessageLength: 300,
+    enabled: true, maxPurposeLength: 200, maxMessageLength: 12000, maxMessageWords: 300,
   },
 };
 
@@ -92,7 +92,7 @@ test("valid policy returns server-owned sponsor terms and INR currency", () => {
   assert.deepEqual(resolveSponsorDayTerms(result.policy), {
     minimumAmountPaise: 100, currency: "INR",
     allowedCategories: ["memorial", "birthday", "anniversary", "general"],
-    maxMessageLength: 300, policyVersion: "pfa-policy-test-1",
+    maxMessageLength: 12000, maxMessageWords: 300, policyVersion: "pfa-policy-test-1",
     privacyNoticeVersion: "privacy-test-1",
   });
 });
@@ -108,7 +108,7 @@ test("disabled donation type produces no terms", () => {
 test("flexible donation terms expose only approved bounds and increment", () => {
   const result = resolveDonationPolicy(VALID_POLICY, NOW);
   assert.deepEqual(resolveFlexibleDonationTerms(result.policy), {
-    minimumAmountPaise: 100, currency: "INR", maxPurposeLength: 200, maxMessageLength: 300,
+    minimumAmountPaise: 100, currency: "INR", maxPurposeLength: 200, maxMessageLength: 12000, maxMessageWords: 300,
     policyVersion: "pfa-policy-test-1", privacyNoticeVersion: "privacy-test-1",
   });
 });
