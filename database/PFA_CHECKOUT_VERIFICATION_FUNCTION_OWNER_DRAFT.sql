@@ -3,7 +3,7 @@
 -- staging security review. No LOGIN is created by this file.
 --
 -- This owner is deliberately separate from the webhook owner. It can read
--- only the four non-PII fields returned by the browser checkout verification
+-- only the non-PII fields returned by the browser checkout verification
 -- function. It cannot mark payments paid or read donor contact/consent data.
 
 begin;
@@ -23,7 +23,7 @@ create role pfa_checkout_verification_function_owner
 grant usage on schema public, private
   to pfa_checkout_verification_function_owner;
 
-grant select (gateway, gateway_order_id, amount_paise, currency, status)
+grant select (id, gateway, gateway_order_id, amount_paise, currency, status)
   on public.payment_transactions
   to pfa_checkout_verification_function_owner;
 
@@ -47,7 +47,7 @@ revoke create on schema private
 commit;
 
 -- Required assertions:
--- * owner is NOLOGIN and has only SELECT on the four listed payment columns.
+-- * owner is NOLOGIN and has only SELECT on the six listed payment columns.
 -- * no table-wide SELECT, INSERT, UPDATE, DELETE, TRUNCATE or sequence access.
 -- * no donor contact, consent, refund or webhook-event access.
 -- * no membership path to/from pfa_webhook_function_owner or API LOGIN roles.
