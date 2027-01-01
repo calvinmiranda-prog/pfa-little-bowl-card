@@ -20,7 +20,8 @@ async function requestReady(app) {
 }
 
 const config = {
-  DATABASE_URL: "postgres://test.invalid/pfa",
+  DATABASE_URL: "postgres://public-api.test.invalid/pfa",
+  WEBHOOK_DATABASE_URL: "postgres://webhook.test.invalid/pfa",
   RAZORPAY_KEY_ID: "test_key",
   RAZORPAY_KEY_SECRET: "test_secret",
   RAZORPAY_WEBHOOK_SECRET: "test_webhook_secret",
@@ -38,14 +39,22 @@ test("readiness succeeds only after the database responds", async () => {
     assert.equal(sql, "SELECT 1");
     return { rows: [{ "?column?": 1 }] };
   } };
-  const response = await requestReady(createApp({ config, pool }));
+  const response = await requestReady(createApp({ config, pool, webhookPool: pool }));
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, { ok: true, ready: true });
 });
 
 test("readiness fails closed when the database is unavailable", async () => {
   const pool = { query: async () => { throw new Error("database unavailable"); } };
-  const response = await requestReady(createApp({ config, pool }));
+  const response = await requestReady(createApp({ config, pool, webhookPool: pool }));
+  assert.equal(response.status, 503);
+  assert.deepEqual(response.body, { ok: false, ready: false });
+});
+
+test("readiness fails closed when the isolated webhook database is unavailable", async () => {
+  const pool = { query: async () => ({ rows: [{ "?column?": 1 }] }) };
+  const webhookPool = { query: async () => { throw new Error("webhook database unavailable"); } };
+  const response = await requestReady(createApp({ config, pool, webhookPool }));
   assert.equal(response.status, 503);
   assert.deepEqual(response.body, { ok: false, ready: false });
 });
