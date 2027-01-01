@@ -35,11 +35,7 @@ grant execute on function private.pfa_mark_razorpay_order_reconciliation_require
 grant execute on function private.pfa_get_razorpay_checkout_verification(uuid)
   to pfa_payment_api;
 
--- Signed Razorpay captured-payment and refund webhook processing.
-grant execute on function private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)
-  to pfa_payment_api;
-grant execute on function private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)
-  to pfa_payment_api;
+-- Webhook functions are intentionally excluded; see the separate webhook role draft.
 
 -- The separate LOGIN is provisioned out-of-band. Illustrative only:
 -- CREATE ROLE pfa_payment_api_login LOGIN INHERIT
