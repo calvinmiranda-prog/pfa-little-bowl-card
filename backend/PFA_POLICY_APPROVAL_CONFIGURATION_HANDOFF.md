@@ -16,7 +16,7 @@ The following PFA policy decisions are already recorded and should not be reopen
 - Donor name is required in the current form.
 - A donor asking for a refund is to be refunded, no questions asked.
 - General/flexible donations are enabled in addition to Sponsor a Day; Sponsor a Day remains the primary donation purpose.
-- Optional donor message maximum: 300 words. The current backend field is character-based, so implementation must enforce a true 300-word limit rather than setting 300 characters.
+- Optional donor message maximum: 300 words. The backend now enforces a true 300-word limit, with a separate 12,000-character safety ceiling.
 - Privacy enquiries contact: Latha, Secretary, PFA; pfatvm7700@gmail.com; +91 90616 07700.
 - Proposed policy version: `PFA-LB-1.0`.
 - Proposed retention schedule ID: `PFA-LB-RET-1.0`.
@@ -54,7 +54,7 @@ Do not mark any communication consent as required merely to make a form submit. 
 | `consentRules` | [Exact approved purpose/channel/wording/version; optional only] |
 | `sponsorDay.enabled` | true, subject to PFA approval |
 | `sponsorDay.allowedCategories` | [Approved subset of memorial, birthday, anniversary, general] |
-| `sponsorDay.maxMessageLength` | Must be implemented to enforce 300 words; current schema is character-based and needs a compatible code change. |
+| `sponsorDay.maxMessageLength` | `maxMessageWords: 300`; `maxMessageLength: 12000` as a separate safety ceiling. |
 | `flexibleDonation.enabled` | `true` (project representative confirmed) |
 | `flexibleDonation.maxPurposeLength` | [Approved integer 0–500] |
 | `flexibleDonation.maxMessageLength` | Must be implemented to enforce 300 words; current schema is character-based and needs a compatible code change. |
