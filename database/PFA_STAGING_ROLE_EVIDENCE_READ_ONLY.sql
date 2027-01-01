@@ -7,14 +7,11 @@
 SELECT rolname, rolcanlogin, rolinherit, rolsuper, rolcreatedb,
        rolcreaterole, rolreplication, rolbypassrls
   FROM pg_roles
- WHERE rolname IN (
-   'pfa_payment_api_login', 'pfa_payment_runtime',
-   'pfa_checkout_verification_function_owner',
-   'pfa_refund_reconcile_worker_api', 'pfa_refund_worker_api',
-   'pfa_acknowledgement_delivery_worker_api',
-   'postgres', 'service_role', 'authenticator', 'supabase_admin',
-   'pg_read_all_data', 'pg_write_all_data'
- )
+ WHERE rolname LIKE 'pfa\\_%' ESCAPE '\\'
+    OR rolname IN (
+      'postgres', 'service_role', 'authenticator', 'supabase_admin',
+      'pg_read_all_data', 'pg_write_all_data'
+    )
  ORDER BY rolname;
 
 -- 2. Recursive membership closure, including paths through intermediate roles.
@@ -25,13 +22,10 @@ WITH RECURSIVE role_walk AS (
          1 AS depth
     FROM pg_auth_members m
    WHERE m.member IN (
+     -- Start from every PFA role, including both API LOGINs, all function
+     -- owners and worker identities. This avoids a stale hard-coded allowlist.
      SELECT oid FROM pg_roles
-      WHERE rolname IN (
-        'pfa_payment_api_login', 'pfa_payment_runtime',
-        'pfa_checkout_verification_function_owner',
-        'pfa_refund_reconcile_worker_api', 'pfa_refund_worker_api',
-        'pfa_acknowledgement_delivery_worker_api'
-      )
+      WHERE rolname LIKE 'pfa\\_%' ESCAPE '\\'
    )
   UNION ALL
   SELECT w.origin_oid, m.roleid, w.path || m.roleid, w.depth + 1
