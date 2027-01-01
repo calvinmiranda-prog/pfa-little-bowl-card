@@ -8,6 +8,8 @@ begin;
 create role pfa_acknowledgement_function_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
 
+grant pfa_acknowledgement_function_owner to postgres;
+
 grant usage on schema public, private to pfa_acknowledgement_function_owner;
 
 -- Only the contact fields and latest receipt-consent records read by the trigger.
