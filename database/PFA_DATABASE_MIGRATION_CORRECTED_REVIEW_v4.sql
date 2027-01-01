@@ -259,6 +259,9 @@ create index if not exists webhook_processing_idx
 -- It can read only the three admin-profile columns needed by those predicates.
 create role pfa_role_predicate_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+-- The Supabase migration executor runs as postgres; grant it membership so it can
+-- transfer SECURITY DEFINER function ownership to this dedicated NOLOGIN role.
+grant pfa_role_predicate_owner to postgres;
 grant usage on schema public, private, auth to pfa_role_predicate_owner;
 grant execute on function auth.uid() to pfa_role_predicate_owner;
 grant select (user_id, role, is_active)
