@@ -26,6 +26,8 @@ $role$;
 create role pfa_order_function_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
 
+grant pfa_order_function_owner to postgres;
+
 grant usage on schema public, private to pfa_order_function_owner;
 -- PostgreSQL requires the new owner to have CREATE on the containing schema
 -- at ownership-transfer time. Revoke it immediately after the ALTER OWNERs.
