@@ -14,7 +14,7 @@ test("Razorpay webhook verifies and completes payment under restricted runtime r
       const client = await admin.connect();
       let roleSet = false;
       try {
-        await client.query("SET ROLE pfa_payment_api");
+        await client.query("SET ROLE pfa_webhook_api");
         roleSet = true;
         return {
           query: (...args) => client.query(...args),
