@@ -42,7 +42,9 @@ begin
      or not has_column_privilege('pfa_checkout_verification_function_owner',
                                  'public.payment_transactions', 'status', 'SELECT')
      or not has_column_privilege('pfa_checkout_verification_function_owner',
-                                 'public.payment_transactions', 'gateway', 'SELECT') then
+                                 'public.payment_transactions', 'gateway', 'SELECT')
+     or not has_column_privilege('pfa_checkout_verification_function_owner',
+                                 'public.payment_transactions', 'id', 'SELECT') then
     raise exception 'checkout owner is missing required column SELECT';
   end if;
   if has_column_privilege('pfa_checkout_verification_function_owner',
