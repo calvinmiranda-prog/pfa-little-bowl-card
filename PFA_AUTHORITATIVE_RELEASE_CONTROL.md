@@ -152,3 +152,16 @@ Until then, keep public Razorpay intake disabled, preserve SBI UPI and the Spons
 This file consolidates document precedence and release gates only. It does not claim that any SQL has been applied, any provider call has succeeded, any refund has been made, any acknowledgement has been delivered, or any production setting has changed.
 
 When a later implementation or policy decision changes one of these facts, update this document and the affected component audit in the same documentation change, with the exact commit and evidence reference.
+
+
+### 1 January 2027 — operational checkpoint
+
+This dated checkpoint supersedes only the operational observations above where explicitly stated; it does not change the release decision or authorise a migration or activation.
+
+- Render service `pfa-little-bowl-payments-staging-2ul3` is reported live. The latest recorded deployment is commit `24808d6697eb6af3ce2e7c82cd4adbcc610f9d13`, and the service is configured to check `/health`. This deployment predates the current preparation-branch head, so it is not evidence that the latest branch code is deployed.
+- Render application logs show the Node service starting and listening on port 10000. Those logs establish process startup, not successful `/ready`, restricted database identity, provider credentials or payment functionality.
+- GitHub Actions run `53064036435` for commit `2849030bf10eb82039400f7d8c8e30ea014abd7d` was still in progress at the latest check. Steps through the start of `npm test` had passed; no overall CI conclusion is recorded here.
+- Supabase staging read-only inspection through both linked account connections returned a permissions error. No migration or database change was made; live role, grant, policy and function-owner evidence therefore remains unverified.
+- The previous Razorpay Test Mode order-create attempt returned HTTP 401 BAD_REQUEST_ERROR and created no order. No new successful provider evidence is recorded.
+- PR #1 remains open, draft and unmerged. No production migration, live payment, refund, donor communication, DNS cutover or public Razorpay activation has occurred.
+
