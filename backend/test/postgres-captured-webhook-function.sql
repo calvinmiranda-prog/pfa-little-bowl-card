@@ -64,7 +64,7 @@ begin
  end if;
 end $check$;
 
-set role pfa_payment_api;
+set role pfa_webhook_api;
 select private.pfa_get_razorpay_checkout_verification(
  '94444444-4444-4444-8444-444444444444'
 ) as verification_result \gset
@@ -81,7 +81,7 @@ select 1 / case when :'missing_verification_result'::jsonb->>'found'='false'
   then 1 else 0 end as missing_checkout_record_assertion;
 reset role;
 
-set role pfa_payment_api;
+set role pfa_webhook_api;
 select private.pfa_process_razorpay_captured_payment(
  'evt_ci_capture_001','order_ciCaptured001','pay_ciCaptured001',12500,'INR'
 ) as first_result \gset
@@ -155,7 +155,7 @@ values
   '95555555-5555-4555-8555-555555555555','razorpay',
   'order_ciTerminal001',9000,'INR','failed','online');
 
-set role pfa_payment_api;
+set role pfa_webhook_api;
 select private.pfa_process_razorpay_captured_payment(
  'evt_ci_terminal_001','order_ciTerminal001','pay_ciTerminal001',9000,'INR'
 ) as terminal_result \gset
