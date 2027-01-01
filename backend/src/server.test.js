@@ -275,10 +275,10 @@ const TEST_DONATION_POLICY = {
   sponsorDay: {
     enabled: true,
     allowedCategories: ["memorial", "birthday", "anniversary", "general"],
-    maxMessageLength: 300,
+    maxMessageLength: 12000, maxMessageWords: 300,
   },
   flexibleDonation: {
-    enabled: true, maxPurposeLength: 200, maxMessageLength: 300,
+    enabled: true, maxPurposeLength: 200, maxMessageLength: 12000, maxMessageWords: 300,
   },
 };
 
@@ -330,6 +330,29 @@ test("public donation intake accepts donor-entered sponsor amount and returns no
     assert.equal(captured.submission.request.privacyNoticeAccepted, true);
     assert.equal(captured.submission.refundCapability, "A".repeat(43));
   });
+});
+
+test("sponsor dedication message enforces a true 300-word limit", async () => {
+  const submit = async (message) => {
+    const app = createApp({
+      config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+      donationPolicyRaw: JSON.stringify(TEST_DONATION_POLICY),
+      donationRequestWriter: async () => ({ ok: true, requestId: "d7a2b0b8-bf2c-4a82-a6f8-3a6c4e1c4f16" }),
+    });
+    return withServer(app, async (base) => fetch(base + "/api/donations/requests", {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", "Idempotency-Key": "44444444-4444-4444-8444-444444444444" },
+      body: JSON.stringify({
+        requestType: "sponsor_day", sponsorshipDate: "2027-01-10", amountPaise: 100,
+        donorName: "Test Donor", dedicationCategory: "general", dedicationMessage: message,
+        privacyNoticeAccepted: true, refundCapability: "A".repeat(43),
+      }),
+    }));
+  };
+  const accepted = await submit(Array(300).fill("word").join(" "));
+  assert.equal(accepted.status, 201);
+  const rejected = await submit(Array(301).fill("word").join(" "));
+  assert.equal(rejected.status, 400);
 });
 
 test("public donation intake requires a UUID idempotency key", async () => {
