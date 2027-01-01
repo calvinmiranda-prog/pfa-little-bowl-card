@@ -7,6 +7,7 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 });
 const refundCapabilitySchema = z.string().refine((value) => decodeRefundCapability(value) !== null);
+const withinWordLimit = (value, limit) => value.trim().length === 0 || value.trim().split(/\s+/u).length <= limit;
 const consentInputSchema = z.array(z.object({
   purpose: z.string().min(1),
   channel: z.enum(["email", "whatsapp", "sms"]),
@@ -64,7 +65,7 @@ export function buildSponsorDaySubmission(input, policy) {
     amountPaise: z.number().int().min(100).safe(),
     ...contactSchema(policy),
     dedicationCategory: z.enum(policy.sponsorDay.allowedCategories),
-    dedicationMessage: z.string().trim().max(policy.sponsorDay.maxMessageLength).optional(),
+    dedicationMessage: z.string().trim().max(policy.sponsorDay.maxMessageLength).refine((value) => withinWordLimit(value, policy.sponsorDay.maxMessageWords), "Message exceeds the approved word limit.").optional(),
     privacyNoticeAccepted: z.literal(true),
     refundCapability: refundCapabilitySchema,
     consents: consentInputSchema.optional(),
@@ -97,7 +98,7 @@ export function buildFlexibleDonationSubmission(input, policy) {
     ...contactSchema(policy),
     amountPaise: z.number().int().positive().safe(),
     purpose: z.string().trim().max(policy.flexibleDonation.maxPurposeLength).optional(),
-    dedicationMessage: z.string().trim().max(policy.flexibleDonation.maxMessageLength).optional(),
+    dedicationMessage: z.string().trim().max(policy.flexibleDonation.maxMessageLength).refine((value) => withinWordLimit(value, policy.flexibleDonation.maxMessageWords), "Message exceeds the approved word limit.").optional(),
     privacyNoticeAccepted: z.literal(true),
     refundCapability: refundCapabilitySchema,
     consents: consentInputSchema.optional(),
