@@ -93,6 +93,8 @@ on:
       - "backend/test/postgres-refund-reconciliation-worker-functions.sql"
       - "database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql"
       - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
+      - "database/PFA_CHECKOUT_VERIFICATION_FUNCTION_OWNER_DRAFT.sql"
+      - "backend/test/postgres-checkout-verification-function-owner.sql"
       - "database/PFA_RAZORPAY_REFUND_WEBHOOK_FUNCTION_DRAFT.sql"
       - "backend/test/postgres-refund-webhook-function.sql"
       - "backend/test/postgres-webhook-function-owner-role.sql"
