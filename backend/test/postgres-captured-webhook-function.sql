@@ -64,7 +64,7 @@ begin
  end if;
 end $check$;
 
-set role pfa_webhook_api;
+set role pfa_payment_api;
 select private.pfa_get_razorpay_checkout_verification(
  '94444444-4444-4444-8444-444444444444'
 ) as verification_result \gset
