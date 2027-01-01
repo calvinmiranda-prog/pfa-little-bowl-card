@@ -32,18 +32,18 @@ values
 -- The API identity must have EXECUTE but no direct table or sequence access.
 do $$
 begin
- if pg_catalog.pg_has_role('pfa_webhook_api_test','pfa_payment_runtime','MEMBER')
-    or pg_catalog.pg_has_role('pfa_webhook_api_test','pfa_webhook_function_owner','MEMBER') then
+ if pg_catalog.pg_has_role('pfa_payment_api','pfa_payment_runtime','MEMBER')
+    or pg_catalog.pg_has_role('pfa_payment_api','pfa_webhook_function_owner','MEMBER') then
    raise exception 'API test identity unexpectedly inherits a database role';
  end if;
- if pg_catalog.has_table_privilege('pfa_webhook_api_test','public.payment_transactions','SELECT')
-    or pg_catalog.has_table_privilege('pfa_webhook_api_test','public.payment_transactions','UPDATE')
-    or pg_catalog.has_table_privilege('pfa_webhook_api_test','public.webhook_events','INSERT')
-    or pg_catalog.has_sequence_privilege('pfa_webhook_api_test','private.pfa_acknowledgement_number_seq','USAGE') then
+ if pg_catalog.has_table_privilege('pfa_payment_api','public.payment_transactions','SELECT')
+    or pg_catalog.has_table_privilege('pfa_payment_api','public.payment_transactions','UPDATE')
+    or pg_catalog.has_table_privilege('pfa_payment_api','public.webhook_events','INSERT')
+    or pg_catalog.has_sequence_privilege('pfa_payment_api','private.pfa_acknowledgement_number_seq','USAGE') then
    raise exception 'Webhook API identity has direct table or sequence privileges';
  end if;
  if not pg_catalog.has_function_privilege(
-   'pfa_webhook_api_test',
+   'pfa_payment_api',
    'private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)','EXECUTE') then
    raise exception 'Webhook API identity lacks captured function EXECUTE';
  end if;
@@ -53,18 +53,18 @@ end $$;
 -- returns only the stored order/amount/currency/state, not table access.
 do $check$
 begin
- if pg_catalog.has_table_privilege('pfa_webhook_api_test',
+ if pg_catalog.has_table_privilege('pfa_payment_api',
       'public.payment_transactions','SELECT') then
    raise exception 'Checkout API identity unexpectedly has direct payment SELECT';
  end if;
  if not pg_catalog.has_function_privilege(
-      'pfa_webhook_api_test',
+      'pfa_payment_api',
       'private.pfa_get_razorpay_checkout_verification(uuid)','EXECUTE') then
    raise exception 'Checkout API identity lacks verification function EXECUTE';
  end if;
 end $check$;
 
-set role pfa_webhook_api_test;
+set role pfa_payment_api;
 select private.pfa_get_razorpay_checkout_verification(
  '94444444-4444-4444-8444-444444444444'
 ) as verification_result \gset
@@ -81,7 +81,7 @@ select 1 / case when :'missing_verification_result'::jsonb->>'found'='false'
   then 1 else 0 end as missing_checkout_record_assertion;
 reset role;
 
-set role pfa_webhook_api_test;
+set role pfa_payment_api;
 select private.pfa_process_razorpay_captured_payment(
  'evt_ci_capture_001','order_ciCaptured001','pay_ciCaptured001',12500,'INR'
 ) as first_result \gset
@@ -155,7 +155,7 @@ values
   '95555555-5555-4555-8555-555555555555','razorpay',
   'order_ciTerminal001',9000,'INR','failed','online');
 
-set role pfa_webhook_api_test;
+set role pfa_payment_api;
 select private.pfa_process_razorpay_captured_payment(
  'evt_ci_terminal_001','order_ciTerminal001','pay_ciTerminal001',9000,'INR'
 ) as terminal_result \gset
