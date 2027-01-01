@@ -32,18 +32,18 @@ values
 -- The API identity must have EXECUTE but no direct table or sequence access.
 do $$
 begin
- if pg_catalog.pg_has_role('pfa_payment_api','pfa_payment_runtime','MEMBER')
-    or pg_catalog.pg_has_role('pfa_payment_api','pfa_webhook_function_owner','MEMBER') then
+ if pg_catalog.pg_has_role('pfa_webhook_api','pfa_payment_runtime','MEMBER')
+    or pg_catalog.pg_has_role('pfa_webhook_api','pfa_webhook_function_owner','MEMBER') then
    raise exception 'API test identity unexpectedly inherits a database role';
  end if;
- if pg_catalog.has_table_privilege('pfa_payment_api','public.payment_transactions','SELECT')
-    or pg_catalog.has_table_privilege('pfa_payment_api','public.payment_transactions','UPDATE')
-    or pg_catalog.has_table_privilege('pfa_payment_api','public.webhook_events','INSERT')
-    or pg_catalog.has_sequence_privilege('pfa_payment_api','private.pfa_acknowledgement_number_seq','USAGE') then
+ if pg_catalog.has_table_privilege('pfa_webhook_api','public.payment_transactions','SELECT')
+    or pg_catalog.has_table_privilege('pfa_webhook_api','public.payment_transactions','UPDATE')
+    or pg_catalog.has_table_privilege('pfa_webhook_api','public.webhook_events','INSERT')
+    or pg_catalog.has_sequence_privilege('pfa_webhook_api','private.pfa_acknowledgement_number_seq','USAGE') then
    raise exception 'Webhook API identity has direct table or sequence privileges';
  end if;
  if not pg_catalog.has_function_privilege(
-   'pfa_payment_api',
+   'pfa_webhook_api',
    'private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)','EXECUTE') then
    raise exception 'Webhook API identity lacks captured function EXECUTE';
  end if;
