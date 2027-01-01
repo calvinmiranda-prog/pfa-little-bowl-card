@@ -23,7 +23,7 @@ create role pfa_checkout_verification_function_owner
 grant usage on schema public, private
   to pfa_checkout_verification_function_owner;
 
-grant select (gateway_order_id, amount_paise, currency, status)
+grant select (gateway, gateway_order_id, amount_paise, currency, status)
   on public.payment_transactions
   to pfa_checkout_verification_function_owner;
 
