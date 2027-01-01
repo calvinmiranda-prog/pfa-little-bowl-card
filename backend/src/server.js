@@ -40,6 +40,16 @@ export const environmentSchema = z.object({
   PFA_DONATION_POLICY_JSON: z.string().max(50000).optional(),
 });
 
+// Keep TLS configuration in the explicit Pool options. node-postgres may replace
+// the supplied ssl object when SSL parameters are also present in connectionString.
+export function connectionStringWithoutSslOptions(connectionString) {
+  const url = new URL(connectionString);
+  for (const key of ["sslmode", "sslrootcert", "sslcert", "sslkey", "sslpassword"]) {
+    url.searchParams.delete(key);
+  }
+  return url.toString();
+}
+
 export function createRazorpayPaymentFetcher({ keyId, keySecret, fetchImpl = fetch }) {
   if (typeof keyId !== "string" || !keyId || typeof keySecret !== "string" || !keySecret) {
     throw new TypeError("Razorpay API credentials are required.");
@@ -325,11 +335,11 @@ export function buildRuntime({ env = process.env, fetchImpl = fetch } = {}) {
   };
   const pool = new Pool({
     ...poolOptions,
-    connectionString: config.DATABASE_URL,
+    connectionString: connectionStringWithoutSslOptions(config.DATABASE_URL),
   });
   const webhookPool = new Pool({
     ...poolOptions,
-    connectionString: config.WEBHOOK_DATABASE_URL,
+    connectionString: connectionStringWithoutSslOptions(config.WEBHOOK_DATABASE_URL),
   });
   const orderProvider = createRazorpayProvider({
     keyId: config.RAZORPAY_KEY_ID,
