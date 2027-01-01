@@ -41,7 +41,9 @@ const fakePool = {
 };
 
 test("health endpoint is available without payment secrets and exposes no environment", async () => {
-  await withServer(createApp({ rateLimiter: noRateLimit }), async (base) => {
+  const app = createApp({ rateLimiter: noRateLimit });
+  assert.equal(app.get("trust proxy"), 1);
+  await withServer(app, async (base) => {
     const response = await fetch(base + "/health");
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: true, service: "pfa-little-bowl-payments" });
