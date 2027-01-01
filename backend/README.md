@@ -13,7 +13,7 @@ This directory contains an isolated payment-backend draft on `razorpay-backend-p
 ## Routes
 
 - `GET /health` — process liveness only.
-- `GET /ready` — readiness; returns success only when runtime configuration exists and PostgreSQL answers `SELECT 1`.
+- `GET /ready` — readiness; returns success only when both the public API and isolated webhook PostgreSQL pools answer `SELECT 1`.
 - `GET /api/donations/policy` — exposes only an active, valid policy; otherwise fails closed.
 - `POST /api/donations/requests` — creates a policy-validated Sponsor-a-Day or flexible donation request using a UUID idempotency key and a 256-bit donor refund capability. The browser creates the bearer with Web Crypto, sends it only in the POST body, and displays it for the donor to retain. The backend stores only its SHA-256 hash, bound to the newly-created request inside the same database transaction; the raw bearer is never included in the SQL payload.\n- `POST /api/donations/refund-requests` — accepts only the donor capability and a UUID idempotency key. It resolves the private capability hash to exactly one verified-paid payment, records a full refund request through the lock-safe SQL transaction, and returns no ledger/provider identifiers. It rejects extra fields such as payment IDs, donation IDs, amounts or refund reasons. Requests are rate-limited by IP and capability hash. No Razorpay call is made by this public route.
 - `POST /api/payments/orders` — accepts a saved request reference and reads amount/currency from PostgreSQL; it never trusts a browser-supplied amount.
@@ -43,7 +43,7 @@ The genuine npm v3 lockfile is committed at `backend/package-lock.json`. GitHub 
 
 ## Security and database role
 
-The Node PostgreSQL pool requires TLS certificate verification (`rejectUnauthorized: true`). The SQL draft creates a restricted NOLOGIN runtime role; a dedicated LOGIN principal and credential must be provisioned out-of-band. Before staging, verify the actual connection's effective role, inherited memberships, grants, pooler mode and TLS behavior. Never connect the application as `postgres`, Supabase `service_role`, or another broad owner. Keep credentials out of GitHub and browser code.
+The public API and webhook each use a separate PostgreSQL pool and separate restricted LOGIN credential (`DATABASE_URL` and `WEBHOOK_DATABASE_URL`). The webhook pool is passed only to `/api/payments/webhook`; readiness checks both pools. Both pools require TLS certificate verification (`rejectUnauthorized: true`). The SQL draft creates a restricted NOLOGIN runtime role; a dedicated LOGIN principal and credential must be provisioned out-of-band. Before staging, verify the actual connection's effective role, inherited memberships, grants, pooler mode and TLS behavior. Never connect the application as `postgres`, Supabase `service_role`, or another broad owner. Keep credentials out of GitHub and browser code.
 
 ## Remaining release gates
 
