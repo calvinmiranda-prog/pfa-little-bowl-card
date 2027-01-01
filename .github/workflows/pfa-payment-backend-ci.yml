@@ -11,7 +11,9 @@ on:
       - "backend/test/postgres-order-lifecycle-functions.sql"
       - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
       - "database/PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql"
+      - "database/PFA_WEBHOOK_API_FUNCTION_ONLY_ROLE_DRAFT.sql"
       - "backend/test/postgres-payment-api-function-only-role.sql"
+      - "backend/test/postgres-webhook-api-function-only-role.sql"
       - "database/PFA_STAGING_ROLE_EVIDENCE_READ_ONLY.sql"
       - "database/PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql"
       - "backend/test/postgres-payment-api-function-only-role.sql"
@@ -233,6 +235,10 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql
       - name: Assert exact public payment API function allowlist and no direct table access
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-payment-api-function-only-role.sql
+      - name: Apply isolated webhook API function-only role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_WEBHOOK_API_FUNCTION_ONLY_ROLE_DRAFT.sql
+      - name: Assert webhook API allowlist and cross-identity denial
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-webhook-api-function-only-role.sql
       - name: Test captured Razorpay webhook through consolidated API role
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-captured-webhook-function.sql
       - name: Test Razorpay refund webhook through consolidated API role
