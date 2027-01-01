@@ -1,4 +1,4 @@
-# PFA Little Bowl — approved policy configuration handoff
+# PFA Little Bowl — policy approval and configuration handoff
 
 **Status: working approval record. Proposed settings accepted by the project representative; formal PFA sign-off and final privacy notice remain outstanding. Not a live policy and not deployable configuration.**  
 Repository branch: `razorpay-backend-prep`
@@ -54,10 +54,10 @@ Do not mark any communication consent as required merely to make a form submit. 
 | `consentRules` | [Exact approved purpose/channel/wording/version; optional only] |
 | `sponsorDay.enabled` | true, subject to PFA approval |
 | `sponsorDay.allowedCategories` | [Approved subset of memorial, birthday, anniversary, general] |
-| `sponsorDay.maxMessageLength` | `maxMessageWords: 300`; `maxMessageLength: 12000` as a separate safety ceiling. |
+| `sponsorDay.maxMessageWords` | `300`; `sponsorDay.maxMessageLength` is a separate `12000`-character safety ceiling. |
 | `flexibleDonation.enabled` | `true` (project representative confirmed) |
 | `flexibleDonation.maxPurposeLength` | [Approved integer 0–500] |
-| `flexibleDonation.maxMessageLength` | Must be implemented to enforce 300 words; current schema is character-based and needs a compatible code change. |
+| `flexibleDonation.maxMessageWords` | `300`; `flexibleDonation.maxMessageLength` is a separate `12000`-character safety ceiling. Both are implemented and covered by tests. |
 
 ## 4. Consent configuration rules
 
