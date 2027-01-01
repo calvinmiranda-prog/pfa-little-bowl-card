@@ -15,7 +15,7 @@ BEGIN
     to_regprocedure('private.pfa_claim_razorpay_order_attempt(text,uuid,bytea,bigint)')::oid,
     to_regprocedure('private.pfa_attach_razorpay_order(uuid,text)')::oid,
     to_regprocedure('private.pfa_mark_razorpay_order_reconciliation_required(uuid,text)')::oid,
-    to_regprocedure('private.pfa_get_razorpay_checkout_verification(uuid)')::oid,
+    to_regprocedure('private.pfa_get_razorpay_checkout_verification(uuid)')::oid
   ];
   IF array_position(v_allowed, NULL) IS NOT NULL THEN
     RAISE EXCEPTION 'One or more expected payment API functions are missing';
