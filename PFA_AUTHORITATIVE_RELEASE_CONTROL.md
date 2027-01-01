@@ -88,7 +88,7 @@ An EXECUTE grant does not confer the underlying table privileges required by SEC
 9. Validate default ACLs, PUBLIC EXECUTE revocations, Data API exposed schemas, RLS, sequences, triggers and all function call graphs in a clean disposable PostgreSQL 17 database.
 10. Produce one ordered, idempotent migration package and matching read-only evidence queries. Only then request explicit staging migration approval.
 
-The existing `database/PFA_STAGING_INSTALLATION_ORDER.md` is a planning draft, not permission to run its 22 files. Its order must be revised after the role/function architecture is resolved. Do not apply the current list.
+The existing `database/PFA_STAGING_INSTALLATION_ORDER.md` is a planning draft, not permission to run its 23 files. Its order must be revised after the role/function architecture is resolved. Do not apply the current list.
 
 ## 6. Render and Supabase staging gate
 
@@ -191,3 +191,15 @@ This checkpoint records the Option B separation implemented on the preparation b
 - The SQL role files remain review drafts. The actual LOGIN principals and passwords have not been provisioned. No Supabase migration has been applied, and the Render staging service has not been updated with `WEBHOOK_DATABASE_URL`. The currently deployed Render commit remains older than this branch.
 - Before staging deployment, securely provision two separate restricted LOGIN credentials out-of-band, verify their role memberships and privileges against the live staging database, and configure the two Render environment variables without exposing either credential. Supabase live inspection remains blocked by connector permission errors; no production or live PFA database was touched.
 - PR #1 remains draft and unmerged. Public Razorpay remains NOT READY.
+
+
+### 1 January 2027 — follow-up static role/function audit
+
+This source-level review is limited to the current preparation-branch SQL drafts and installation runbook. It is not a live-database privilege audit, does not prove every trigger path, and does not authorise DDL or deployment.
+
+- The staging installation runbook contains **23** ordered SQL files. The earlier sentence in this document that referred to 22 files was inaccurate and has been corrected.
+- The two API group-role drafts are now distinct: `pfa_payment_api` is granted checkout/intake/refund-request functions; `pfa_webhook_api` is granted captured-payment and refund-webhook functions. Both are NOLOGIN groups; the separate LOGIN principals are only illustrative comments and have not been provisioned or verified.
+- A concrete least-privilege ownership inconsistency remains: `database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql` assigns both `pfa_process_razorpay_captured_payment` **and** `pfa_get_razorpay_checkout_verification` to `pfa_webhook_function_owner`, while the latter is granted to and invoked through `pfa_payment_api`. The webhook function-owner draft grants that owner read access to payment-ledger columns used by checkout verification. This may execute, but it gives the webhook function owner responsibility/access for a public checkout-verification function and contradicts the intended clean separation. The checkout-verification function needs a separately reviewed owner/permission decision before the SQL package can be called coherent.
+- The captured-webhook SQL file also contains a stale comment saying its function EXECUTE is granted later to `pfa_payment_api`; the current webhook API role draft instead grants it to `pfa_webhook_api`. Comments and ownership/grant documentation must be reconciled before packaging.
+- The installation order remains a draft, not a validated canonical migration sequence. The function-owner model, nested trigger/function privileges, LOGIN membership closure and complete call graph still require one clean disposable PostgreSQL 17 run and live staging evidence.
+- No SQL was changed or applied in this follow-up. No Supabase permissions were restored, no Render environment variable was added, no deployment was triggered, and PR #1 remains draft/unmerged. Public Razorpay remains **NOT READY**.
