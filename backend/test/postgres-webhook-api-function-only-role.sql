@@ -29,16 +29,20 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-    WHERE n.nspname='public' AND c.relkind IN ('r','p','S')
+    WHERE n.nspname='public' AND c.relkind IN ('r','p')
       AND (has_table_privilege('pfa_webhook_api',c.oid,'SELECT')
         OR has_table_privilege('pfa_webhook_api',c.oid,'INSERT')
         OR has_table_privilege('pfa_webhook_api',c.oid,'UPDATE')
         OR has_table_privilege('pfa_webhook_api',c.oid,'DELETE')
-        OR has_table_privilege('pfa_webhook_api',c.oid,'TRUNCATE')
-        OR has_sequence_privilege('pfa_webhook_api',c.oid,'USAGE')
+        OR has_table_privilege('pfa_webhook_api',c.oid,'TRUNCATE'))
+  ) THEN RAISE EXCEPTION 'Webhook API has direct public table access'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relkind='S'
+      AND (has_sequence_privilege('pfa_webhook_api',c.oid,'USAGE')
         OR has_sequence_privilege('pfa_webhook_api',c.oid,'SELECT')
         OR has_sequence_privilege('pfa_webhook_api',c.oid,'UPDATE'))
-  ) THEN RAISE EXCEPTION 'Webhook API has direct public table/sequence access'; END IF;
+  ) THEN RAISE EXCEPTION 'Webhook API has direct public sequence access'; END IF;
   FOR v_function IN
     SELECT p.oid,n.nspname,p.proname,pg_catalog.pg_get_function_identity_arguments(p.oid) AS args
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
