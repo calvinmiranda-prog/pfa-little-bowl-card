@@ -20,6 +20,8 @@ $role$;
 create role pfa_checkout_verification_function_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
 
+grant pfa_checkout_verification_function_owner to postgres;
+
 grant usage on schema public, private
   to pfa_checkout_verification_function_owner;
 
