@@ -30,12 +30,14 @@ export const donationPolicySchema = z.object({
   sponsorDay: z.object({
     enabled: z.boolean(),
     allowedCategories: z.array(z.enum(["memorial", "birthday", "anniversary", "general"])).min(1),
-    maxMessageLength: z.number().int().min(0).max(2000),
+    maxMessageLength: z.number().int().min(0).max(12000),
+    maxMessageWords: z.number().int().min(0).max(300),
   }).strict(),
   flexibleDonation: z.object({
     enabled: z.boolean(),
     maxPurposeLength: z.number().int().min(0).max(500),
-    maxMessageLength: z.number().int().min(0).max(2000),
+    maxMessageLength: z.number().int().min(0).max(12000),
+    maxMessageWords: z.number().int().min(0).max(300),
   }).strict(),
 }).strict().superRefine((policy, ctx) => {
   if (Date.parse(policy.expiresAt) <= Date.parse(policy.effectiveAt)) {
@@ -80,6 +82,7 @@ export function resolveSponsorDayTerms(policy) {
     currency: "INR",
     allowedCategories: [...policy.sponsorDay.allowedCategories],
     maxMessageLength: policy.sponsorDay.maxMessageLength,
+    maxMessageWords: policy.sponsorDay.maxMessageWords,
     policyVersion: policy.version,
     privacyNoticeVersion: policy.privacyNoticeVersion,
   };
@@ -92,6 +95,7 @@ export function resolveFlexibleDonationTerms(policy) {
     currency: "INR",
     maxPurposeLength: policy.flexibleDonation.maxPurposeLength,
     maxMessageLength: policy.flexibleDonation.maxMessageLength,
+    maxMessageWords: policy.flexibleDonation.maxMessageWords,
     policyVersion: policy.version,
     privacyNoticeVersion: policy.privacyNoticeVersion,
   };
