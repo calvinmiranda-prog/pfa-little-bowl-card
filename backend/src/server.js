@@ -22,6 +22,7 @@ const { Pool } = pg;
 export const environmentSchema = z.object({
   PORT: z.coerce.number().int().positive().default(10000),
   DATABASE_URL: z.string().min(1),
+  WEBHOOK_DATABASE_URL: z.string().min(1),
   RAZORPAY_KEY_ID: z.string().min(1),
   RAZORPAY_KEY_SECRET: z.string().min(1),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(1),
@@ -68,6 +69,7 @@ export function createRazorpayPaymentFetcher({ keyId, keySecret, fetchImpl = fet
 export function createApp({
   config = null,
   pool = null,
+  webhookPool = null,
   orderProvider = null,
   paymentFetcher = null,
   orderHandler = null,
@@ -126,11 +128,11 @@ export function createApp({
   // Render readiness is stricter than liveness: only report ready when the
   // backend has configuration and can reach its database.
   app.get("/ready", async (_req, res) => {
-    if (!config || !pool) {
+    if (!config || !pool || !webhookPool) {
       return res.status(503).json({ ok: false, ready: false });
     }
     try {
-      await pool.query("SELECT 1");
+      await Promise.all([pool.query("SELECT 1"), webhookPool.query("SELECT 1")]);
       return res.json({ ok: true, ready: true });
     } catch (error) {
       // Log only a non-sensitive PostgreSQL error code/name for staging diagnosis.
@@ -284,10 +286,13 @@ export function createApp({
     } catch (error) { next(error); }
   });
 
-  app.post("/api/payments/webhook", requireConfig, express.raw({ type: "application/json", limit: "256kb" }), async (req, res, next) => {
+  app.post("/api/payments/webhook", (req, res, next) => {
+    if (!config || !webhookPool) return res.status(503).json({ error: "Payment service is not configured." });
+    next();
+  }, express.raw({ type: "application/json", limit: "256kb" }), async (req, res, next) => {
     try {
       const result = await webhookProcessor({
-        pool,
+        pool: webhookPool,
         rawBody: req.body,
         signature: req.get("x-razorpay-signature"),
         eventId: req.get("x-razorpay-event-id"),
@@ -307,10 +312,59 @@ export function createApp({
 
 export function buildRuntime({ env = process.env, fetchImpl = fetch } = {}) {
   const parsed = environmentSchema.safeParse(env);
-  if (!parsed.success) return { config: null, pool: null, app: createApp() };
+  if (!parsed.success) return { config: null, pool: null, webhookPool: null, app: createApp() };
   const config = parsed.data;
+  const poolOptions = {
+    ssl: {
+      ca: readFileSync(fileURLToPath(new URL("../certs/prod-ca-2021.crt", import.meta.url)), "utf8"),
+      rejectUnauthorized: true,
+    },
+    max: 5,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 5_000,
+  };
   const pool = new Pool({
+    ...poolOptions,
     connectionString: config.DATABASE_URL,
+  });
+  const webhookPool = new Pool({
+    ...poolOptions,
+    connectionString: config.WEBHOOK_DATABASE_URL,
+  });
+  /* legacy single-pool configuration removed: both identities are mandatory. */
+  const unusedPoolMarker = null;
+  const orderProvider = createRazorpayProvider({
+    keyId: config.RAZORPAY_KEY_ID,
+    keySecret: config.RAZORPAY_KEY_SECRET,
+    fetchImpl,
+  });
+  const paymentFetcher = createRazorpayPaymentFetcher({
+    keyId: config.RAZORPAY_KEY_ID,
+    keySecret: config.RAZORPAY_KEY_SECRET,
+    fetchImpl,
+  });
+  return {
+    config,
+    pool,
+    webhookPool,
+    app: createApp({ config, pool, webhookPool, orderProvider, paymentFetcher, donationPolicyRaw: config.PFA_DONATION_POLICY_JSON ?? null }),
+  };
+}
+
+const isDirectExecution = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isDirectExecution) {
+  const runtime = buildRuntime();
+  if (runtime.config) {
+    runtime.app.listen(runtime.config.PORT, "0.0.0.0", () => {
+      console.log("PFA payment service listening on", runtime.config.PORT);
+    });
+  } else {
+    console.error("Missing or invalid backend environment configuration; server not started.");
+    process.exitCode = 1;
+  }
+}
+
+export const app = createApp();
     ssl: {
       ca: readFileSync(fileURLToPath(new URL("../certs/prod-ca-2021.crt", import.meta.url)), "utf8"),
       rejectUnauthorized: true,
