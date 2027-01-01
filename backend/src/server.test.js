@@ -27,7 +27,7 @@ async function withServer(app, run) {
     server.once("error", reject);
   });
   const address = server.address();
-  try { await run("http://127.0.0.1:" + address.port); }
+  try { return await run("http://127.0.0.1:" + address.port); }
   finally { await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())); }
 }
 const noRateLimit = (_req, _res, next) => next();
