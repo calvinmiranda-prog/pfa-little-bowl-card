@@ -6,6 +6,8 @@ begin;
 
 create role pfa_ack_delivery_function_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+
+grant pfa_ack_delivery_function_owner to postgres;
 create role pfa_ack_delivery_worker_api
   nologin nosuperuser nocreatedb noreplication nobypassrls;
 
