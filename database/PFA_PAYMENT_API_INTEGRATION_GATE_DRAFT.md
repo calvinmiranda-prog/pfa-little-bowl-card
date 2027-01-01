@@ -100,3 +100,68 @@ Do not grant direct donor/payment table privileges to the public API login.
 Do not create or change any Supabase role or apply any migration during this
 review. Staging remains blocked until the caller identity, function ownership,
 and complete effective-grant matrix are internally consistent and CI-tested.
+
+
+## Runtime caller topology review — 1 January 2027
+
+The current HTTP runtime has **one PostgreSQL pool** created from
+`DATABASE_URL` in `backend/src/server.js`. That same pool is passed to:
+
+- public donation intake and donor refund request writers;
+- payment order creation;
+- checkout-verification lookup;
+- captured-payment webhook processing; and
+- refund-webhook processing.
+
+The webhook processor verifies the raw-body HMAC in Node, then calls the
+captured-payment and refund-event SQL functions through that same pool.
+Therefore a database design that gives webhook EXECUTE only to a distinct
+webhook LOGIN cannot work with the current single-pool runtime. The earlier
+draft's separate webhook API identity is not implemented by the application.
+
+**Selected integration direction for the next code/CI stage:** keep one
+restricted public payment API LOGIN as the caller for the public intake,
+refund-capability wrapper, order RPCs, checkout-verification lookup, and
+both signature-verified webhook RPCs. Retain separate NOLOGIN SECURITY
+DEFINER owners for public intake/refund, order mutation, webhook processing
+and acknowledgement trigger work. The API LOGIN must receive exact EXECUTE
+grants only, no direct donor/payment/refund table or sequence privileges,
+and no membership in any function-owner or worker role. The Node webhook
+HMAC check remains mandatory; the SQL webhook functions are not callable
+from an unauthenticated browser route.
+
+This direction matches the existing one-pool server architecture and avoids
+introducing a second set of DB credentials during the immediate staging
+reconciliation. It does **not** mean the shared API LOGIN can be assumed
+safe: the complete function EXECUTE allowlist, default PUBLIC grants,
+recursive role membership, exposed schemas, RLS, and SECURITY DEFINER
+ownership still require disposable PostgreSQL 17 positive and negative tests.
+
+### Required code/SQL alignment
+
+- Grant the two webhook RPC signatures to `pfa_payment_api` only after
+  their ownership is assigned to `pfa_webhook_function_owner`; remove any
+  test-only webhook role grants.
+- Grant the read-only checkout-verification RPC to `pfa_payment_api`
+  and pin it to a reviewed NOLOGIN owner (or prove a safe invoker model).
+  Its return must remain limited to order ID, amount, currency and status.
+- Keep the three order mutation RPCs owned by
+  `pfa_order_function_owner`; ensure the owner candidate also covers every
+  trigger/function invoked by those mutations.
+- Keep public intake and refund capability wrappers owned by their
+  dedicated owner roles; revoke legacy `pfa_payment_runtime` EXECUTE grants.
+- Keep refund submission, refund reconciliation and acknowledgement delivery
+  as separate worker LOGINs and pools. They are not members of the public
+  payment API role.
+- Revoke EXECUTE from PUBLIC, anon and authenticated on every private RPC
+  before granting the selected API or worker group the exact signature.
+- Provision the eventual API LOGIN out-of-band only after the SQL package
+  and privilege tests are approved. Do not add a password or LOGIN creation
+  to repository SQL.
+
+### Scope boundary
+
+This is a source-architecture decision for a staging candidate, not an
+authorization to provision a login, change Render secrets, apply SQL, or
+enable public intake. The Supabase access issue remains a separate external
+gate. No live database or Render configuration was changed by this review.
