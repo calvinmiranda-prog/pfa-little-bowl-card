@@ -60,7 +60,7 @@ begin
  end if;
 end $$;
 
-set role pfa_payment_api;
+set role pfa_webhook_api;
 select private.pfa_process_razorpay_refund_event(
  'evt_ci_refund_success','refund.processed','rfnd_ciRefund001','pay_ciRefund001',12500,'INR','processed',null
 ) as success_result \gset
