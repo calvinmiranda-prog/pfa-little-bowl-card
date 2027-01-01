@@ -1,94 +1,68 @@
 # PFA Little Bowl — backend database identity wiring audit
 
-**Status:** Source audit on `razorpay-backend-prep`. No runtime code, secrets, Render settings, database roles or migrations changed.
+**Status:** Updated source/configuration audit on `razorpay-backend-prep`. No database roles, migrations, secrets, Render settings, Razorpay settings or live payment paths changed by this audit.
 
 ## Executive finding
 
-The SQL drafts now describe multiple database security identities, but the Node backend still constructs and injects one PostgreSQL pool from one `DATABASE_URL` into the public donation, refund-request, order, checkout-verification and webhook paths. Therefore the intended separation of public API and webhook credentials is not yet operationally implemented.
+The backend source now implements **Pattern B: separate public API and webhook PostgreSQL pools**. The earlier version of this audit incorrectly described a single shared pool; that statement is obsolete.
 
-This is a concrete architecture-to-runtime gap. It must be closed before claiming that the database role split is active.
+The source-level split is present, but the deployed Render staging service was previously inspected and did not contain `WEBHOOK_DATABASE_URL`. The separate LOGIN credentials and their effective Supabase grants have not been provisioned or verified. Therefore the split is not yet operationally accepted.
 
-## Source evidence
-
-### One pool is created and shared
+## Current source wiring
 
 In `backend/src/server.js`:
 
-- `environmentSchema` requires one `DATABASE_URL`.
-- `buildRuntime()` creates one `new Pool({ connectionString: config.DATABASE_URL, ... })`.
-- The same `pool` is passed into `createApp()`.
-- The public donation writer, public refund writer, order handler, checkout verification lookup and webhook processor all receive/use that pool.
-- `/ready` checks that same pool with `SELECT 1`.
+- `environmentSchema` requires both `DATABASE_URL` and `WEBHOOK_DATABASE_URL`.
+- Runtime creates a public API pool and a separate webhook pool.
+- Public donation intake, donor refund request, order claim/attach/reconciliation and checkout verification use the public API pool.
+- `/api/payments/webhook` passes only the webhook pool to the webhook processor.
+- `/ready` checks both pools and reports not-ready if either is unavailable.
+- Both pools use strict TLS validation with the configured CA; do not weaken certificate verification to resolve connection issues.
 
-The HTTP webhook route calls `webhookProcessor({ pool, ... })`, and `webhook-processor.js` constructs both captured-payment and refund webhook database adapters from that same pool. Checkout verification also uses the same pool.
+The webhook processor's captured-payment and refund adapters use the injected webhook pool. Checkout verification uses the public API pool.
 
-### Public function-only adapter
+## Required role mapping
 
-`backend/src/database/public-payment-api.js` calls only:
-- `private.pfa_create_public_donation_request(jsonb)`
-- `private.pfa_request_full_refund_by_capability(text,text)`
+The current target group roles are:
 
-This matches a function-only public API login, provided those SECURITY DEFINER functions are explicitly assigned to their dedicated owners and all nested trigger/function access is reviewed.
+- `pfa_payment_api`: public donation intake, donor refund request by capability, order claim/attach/reconciliation marker, checkout verification.
+- `pfa_webhook_api`: captured-payment webhook and refund webhook only.
+- Separate worker groups: refund submission, refund reconciliation and acknowledgement delivery.
 
-### Order functions are not yet aligned
+The intended LOGIN principals are `pfa_payment_api_login` and `pfa_webhook_api_login`, each member only of its respective group. Worker LOGINs remain separately provisioned. No LOGIN may inherit function-owner roles, other API groups, `service_role`, `postgres`, or broad worker permissions.
 
-`backend/src/order-attempts.js` and `backend/src/provider-orders.js` call:
-- `private.pfa_claim_razorpay_order_attempt(text,uuid,bytea,bigint)`
-- `private.pfa_attach_razorpay_order(uuid,text)`
-- `private.pfa_mark_razorpay_order_reconciliation_required(uuid,text)`
+## SQL reconciliation blockers
 
-The current order SQL draft declares these functions SECURITY INVOKER and grants execution to `pfa_payment_runtime`. The later owner candidate changes them to SECURITY DEFINER, assigns `pfa_order_function_owner`, and grants EXECUTE to `pfa_payment_api`. The candidate is not yet proven as the single authoritative migration path. The runtime adapter has no knowledge of which role is connected; its behavior is entirely determined by the pool credential.
+1. The legacy `pfa_payment_runtime` role draft grants direct column-level table privileges and uses broad role-wide RLS predicates. It conflicts with the function-only API design and must not be included in the staging release sequence.
+2. The older order SQL uses SECURITY INVOKER and `pfa_payment_runtime`; the newer order-owner candidate uses SECURITY DEFINER and `pfa_payment_api`. Select and test only one authoritative path.
+3. Webhook API grants must use `pfa_webhook_api`; CI-only `pfa_webhook_api_test` grants must not leak into staging.
+4. Checkout verification must be owned by `pfa_checkout_verification_function_owner`, not also transferred to the webhook owner.
+5. Public intake and refund functions need complete ownership transfer and nested trigger/function privilege validation. The public API may call the capability refund wrapper, not the inner payment-ID refund function.
+6. Several function-owner RLS policies use `USING (true)` / `WITH CHECK (true)`. Narrow columns limit field access but do not create donor/request-level row isolation. Document the residual cross-request risk or redesign around request-bound capabilities.
+7. Checkout verification currently returns minimal metadata but accepts a transaction UUID without a demonstrated request-bound checkout capability. UUID unpredictability is not authorisation. Resolve this before staging.
+8. Verify exact LOGIN membership, function EXECUTE ACLs, schema privileges, table/column grants, sequences, default ACLs, trigger call graphs and negative access using each exact LOGIN against disposable PostgreSQL 17.
 
-### Webhook functions use the same pool today
+The consolidated reconciliation is recorded in `PFA_CANONICAL_ROLE_FUNCTION_MATRIX_DRAFT.md`. It is a review artifact, not executable SQL or staging approval.
 
-`backend/src/webhook-processor.js` calls the captured-payment and refund webhook SQL functions through adapters created from the `pool` supplied by `server.js`.
+## Render staging evidence previously inspected
 
-The SQL webhook drafts currently grant execution to the CI-only `pfa_webhook_api_test`, while the public API role draft grants the same functions to `pfa_payment_api`. The webhook function-owner draft says the webhook login must be separate from `pfa_payment_runtime`.
+Service: `pfa-little-bowl-payments-staging-2ul3`
 
-These facts are not compatible with a single shared pool if PFA intends distinct public API and webhook LOGIN credentials.
+- `DATABASE_URL` was present (value not accessed or exposed).
+- `WEBHOOK_DATABASE_URL` was missing.
+- Service deployment was older than the latest CI-validated branch commit.
+- No environment variable values were read or changed.
+- No deployment was triggered.
 
-## Required implementation decision
-
-Before code changes, PFA must choose one of these operational patterns:
-
-### Pattern A — one public API LOGIN for public routes and webhook RPCs
-
-- Keep one backend pool and one Render database secret.
-- The LOGIN is a member only of the canonical API group.
-- Public API group receives EXECUTE only on approved public functions, including order and webhook functions.
-- Every SECURITY DEFINER function family has a separate NOLOGIN owner with a complete privilege/trigger audit.
-- No direct table grants to the LOGIN.
-- This is simpler operationally but does not isolate the webhook endpoint from public API database credentials.
-
-### Pattern B — separate public API and webhook LOGINs
-
-- Keep the public API pool/credential for donation intake, refund request and order/checkout functions.
-- Add a separate webhook pool/credential and a separate Render secret (for example, a precisely named webhook database URL variable).
-- Pass the webhook pool only to `/api/payments/webhook`; do not let public route handlers or browser verification use it.
-- Readiness must test both pools and report not-ready if either required identity is unavailable.
-- Each LOGIN must have only its intended group membership and EXECUTE grants.
-- Add tests proving that the public pool cannot execute webhook-only functions and the webhook pool cannot execute public intake/order functions.
-- Keep both credentials out of logs and Git.
-
-Pattern B offers stronger endpoint credential separation but adds operational configuration and health-check complexity. No choice should be silently inferred from the draft SQL.
-
-## Additional required closure
-
-1. Decide whether checkout verification belongs to the public API group or a separate minimal verification identity. It currently shares the same pool as webhooks.
-2. Confirm the production order functions are SECURITY DEFINER owned by `pfa_order_function_owner`, or retain the invoker/runtime model consistently. Do not mix both grant models.
-3. Standardise webhook function EXECUTE grantee: production group name vs `pfa_webhook_api_test`. Remove CI-only grants from the candidate production migration.
-4. Make the role-owner and worker migration order explicit. The public API login must not inherit any function-owner or worker privileges.
-5. Test each real Node adapter with a pool connected as its exact intended LOGIN, not only by calling SQL under a superuser or a generic SET ROLE fixture.
-6. Keep Render's existing TLS validation. Any second pool must use the same validated CA and strict certificate checking; never bypass TLS.
-7. Ensure the `/ready` check covers all required pools without exposing role names, hostnames, secrets or database errors to public callers.
+The source code's two-pool design therefore must not be represented as live staging configuration.
 
 ## Safe next sequence
 
-1. Resolve Pattern A vs Pattern B as a PFA operational decision.
-2. Reconcile the SQL role/function matrix against this runtime wiring.
-3. Implement pool injection and environment validation only after the identity pattern is fixed.
-4. Add unit tests for pool routing and negative identity access.
-5. Add disposable PostgreSQL 17 tests with distinct LOGINs and the full Node adapters.
-6. Only after those tests pass, prepare a staging installation plan and seek explicit staging authorisation.
+1. Reconcile all SQL drafts to the canonical matrix.
+2. Implement/test request-bound checkout verification capability.
+3. Generate one ordered migration candidate and run it on clean disposable PostgreSQL 17.
+4. Test each exact LOGIN and prove forbidden functions/tables are inaccessible.
+5. Verify staging backup/restore and PFA authorisation before any staging DDL.
+6. Only after staging acceptance, separately authorise Render secret provisioning and deployment.
 
-No SQL, Render configuration, Razorpay configuration, public route or live donation path was changed by this audit.
+No database migration, role provisioning, credential change, Render environment update, deployment, Razorpay configuration, PR merge, production activation or SBI UPI change was performed.
