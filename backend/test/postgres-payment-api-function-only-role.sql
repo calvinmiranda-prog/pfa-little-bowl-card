@@ -16,8 +16,6 @@ BEGIN
     to_regprocedure('private.pfa_attach_razorpay_order(uuid,text)')::oid,
     to_regprocedure('private.pfa_mark_razorpay_order_reconciliation_required(uuid,text)')::oid,
     to_regprocedure('private.pfa_get_razorpay_checkout_verification(uuid)')::oid,
-    to_regprocedure('private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)')::oid,
-    to_regprocedure('private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)')::oid
   ];
   IF array_position(v_allowed, NULL) IS NOT NULL THEN
     RAISE EXCEPTION 'One or more expected payment API functions are missing';
@@ -93,8 +91,12 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Worker and staff functions must remain inaccessible to this API role.
+  -- Webhook and worker functions must remain inaccessible to this API role.
   IF has_function_privilege('pfa_payment_api',
+       to_regprocedure('private.pfa_process_razorpay_captured_payment(text,text,text,bigint,text)'),'EXECUTE')
+     OR has_function_privilege('pfa_payment_api',
+       to_regprocedure('private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)'),'EXECUTE')
+     OR has_function_privilege('pfa_payment_api',
        to_regprocedure('private.pfa_claim_refund_submission()'),'EXECUTE')
      OR has_function_privilege('pfa_payment_api',
        to_regprocedure('private.pfa_claim_refunds_for_reconciliation(integer)'),'EXECUTE')
