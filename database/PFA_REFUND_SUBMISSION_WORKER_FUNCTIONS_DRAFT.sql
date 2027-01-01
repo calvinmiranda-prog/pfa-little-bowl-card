@@ -5,6 +5,7 @@ begin;
 
 create role pfa_refund_worker_function_owner
   nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant pfa_refund_worker_function_owner to postgres;
 create role pfa_refund_worker_api
   nologin nosuperuser nocreatedb noreplication nobypassrls;
 
