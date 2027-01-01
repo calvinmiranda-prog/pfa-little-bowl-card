@@ -7,7 +7,7 @@
 SELECT rolname, rolcanlogin, rolinherit, rolsuper, rolcreatedb,
        rolcreaterole, rolreplication, rolbypassrls
   FROM pg_roles
- WHERE rolname LIKE 'pfa\\_%' ESCAPE '\\'
+ WHERE rolname LIKE 'pfa\_%' ESCAPE '\'
     OR rolname IN (
       'postgres', 'service_role', 'authenticator', 'supabase_admin',
       'pg_read_all_data', 'pg_write_all_data'
@@ -25,7 +25,7 @@ WITH RECURSIVE role_walk AS (
      -- Start from every PFA role, including both API LOGINs, all function
      -- owners and worker identities. This avoids a stale hard-coded allowlist.
      SELECT oid FROM pg_roles
-      WHERE rolname LIKE 'pfa\\_%' ESCAPE '\\'
+      WHERE rolname LIKE 'pfa\_%' ESCAPE '\'
    )
   UNION ALL
   SELECT w.origin_oid, m.roleid, w.path || m.roleid, w.depth + 1
