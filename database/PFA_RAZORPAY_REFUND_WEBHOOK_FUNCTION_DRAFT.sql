@@ -4,6 +4,8 @@
 
 begin;
 
+grant pfa_webhook_function_owner to postgres;
+
 create or replace function private.pfa_process_razorpay_refund_event(
   p_event_id text,
   p_event_type text,
@@ -204,8 +206,10 @@ begin
 end;
 $fn$;
 
+grant create on schema private to pfa_webhook_function_owner;
 alter function private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)
   owner to pfa_webhook_function_owner;
+revoke create on schema private from pfa_webhook_function_owner;
 revoke all on function private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)
   from public,anon,authenticated,service_role,pfa_payment_runtime;
 -- Refund webhook EXECUTE is granted by the consolidated API role migration.
