@@ -6,12 +6,14 @@ import { createApp, createRazorpayPaymentFetcher, environmentSchema } from "./se
 const ORIGIN = "https://littlebowl.pfa.sunfleurs.com";
 const CONFIG = {
   PORT: 10000,
-  DATABASE_URL: "postgres://unused",
+  DATABASE_URL: "postgres://public-api-unused",
+  WEBHOOK_DATABASE_URL: "postgres://webhook-unused",
   RAZORPAY_KEY_ID: "rzp_test_key",
   RAZORPAY_KEY_SECRET: "checkout-secret",
   RAZORPAY_WEBHOOK_SECRET: "webhook-secret",
   PUBLIC_SITE_ORIGIN: ORIGIN,
 };
+const WEBHOOK_POOL = { query: async () => ({ rows: [{ "?column?": 1 }] }) };
 const PAYMENT_TX_ID = "11111111-1111-4111-8111-111111111111";
 const ORDER_ID = "order_test123";
 const PAYMENT_ID = "pay_test123";
@@ -194,7 +196,7 @@ test("webhook route passes exact raw bytes and signature headers to processor", 
   const rawBody = Buffer.from('{ "event" : "order.paid", "value": 7 }');
   let received;
   const app = createApp({
-    config: CONFIG, pool: fakePool, rateLimiter: noRateLimit,
+    config: CONFIG, pool: fakePool, webhookPool: WEBHOOK_POOL, rateLimiter: noRateLimit,
     webhookProcessor: async (args) => {
       received = args;
       return { status: 200, body: "Webhook processed" };
@@ -212,7 +214,8 @@ test("webhook route passes exact raw bytes and signature headers to processor", 
     assert.equal(received.signature, "a".repeat(64));
     assert.equal(received.eventId, "evt_test");
     assert.equal(received.secret, CONFIG.RAZORPAY_WEBHOOK_SECRET);
-    assert.equal(received.pool, fakePool);
+    assert.equal(received.pool, WEBHOOK_POOL);
+    assert.notEqual(received.pool, fakePool);
   });
 });
 
@@ -234,6 +237,7 @@ test("Razorpay payment fetcher encodes the payment ID and uses server-side Basic
 test("environment schema does not require a separate PFA donation minimum", () => {
   const base = {
     DATABASE_URL: "postgres://pfa:secret@localhost:5432/pfa",
+    WEBHOOK_DATABASE_URL: "postgres://pfa_webhook:secret@localhost:5432/pfa",
     RAZORPAY_KEY_ID: "rzp_test_key",
     RAZORPAY_KEY_SECRET: "secret",
     RAZORPAY_WEBHOOK_SECRET: "webhook",
