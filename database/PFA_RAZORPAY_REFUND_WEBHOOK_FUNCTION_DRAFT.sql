@@ -208,7 +208,6 @@ alter function private.pfa_process_razorpay_refund_event(text,text,text,text,big
   owner to pfa_webhook_function_owner;
 revoke all on function private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)
   from public,anon,authenticated,service_role,pfa_payment_runtime;
-grant execute on function private.pfa_process_razorpay_refund_event(text,text,text,text,bigint,text,text,text)
-  to pfa_webhook_api_test;
+-- Refund webhook EXECUTE is granted by the consolidated API role migration.
 
 commit;
