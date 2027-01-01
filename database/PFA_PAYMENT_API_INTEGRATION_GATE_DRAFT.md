@@ -45,3 +45,58 @@ The public intake and refund transaction functions are SECURITY DEFINER but thei
 - No SQL was applied to PFA staging or production.
 - No Razorpay settings, Render environment variables, donor data or public donation routes were changed.
 - This review is not evidence that Razorpay payment, refund or acknowledgement flows are operational.
+
+
+## Dated source review — 1 January 2027
+
+The branch now contains a candidate order-function owner migration,
+`PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql`. It changes the three
+order mutation functions to SECURITY DEFINER and assigns them to
+`pfa_order_function_owner`, with column-scoped table grants and RLS policies.
+This is a candidate, not a completed role architecture.
+
+The following issues remain after comparing the current SQL files:
+
+1. **Checkout-verification ownership is not closed.** The API group grants
+   EXECUTE on `private.pfa_get_razorpay_checkout_verification(uuid)`, but
+   the order-owner candidate transfers only the three mutation functions.
+   The exact definition, security mode, owner, underlying grants and
+   response-column scope for the read-only verification function must be
+   included in the same call-graph review. It must not become a payment
+   finalisation path.
+
+2. **Webhook caller identity is contradictory.** The function-only API role
+   grants captured-payment and refund-webhook functions to
+   `pfa_payment_api`, while the webhook owner draft explicitly says a
+   separate webhook API login should receive those EXECUTE grants. The
+   final package must choose one model. If separate logins are retained,
+   the running HTTP service needs separate DB pools/credentials for normal
+   API requests and webhook processing; otherwise the role draft and actual
+   server connection model will disagree.
+
+3. **Legacy grants remain part of the effective privilege surface.**
+   The public-intake and refund capability wrappers have grants to
+   `pfa_payment_runtime`, while the function-only role draft grants
+   `pfa_payment_api`. The final migration must explicitly revoke every
+   obsolete grant from PUBLIC, anon, authenticated, test-only and legacy
+   runtime roles before granting the selected production caller.
+
+4. **Owner-role closure must be proven as a complete graph, not per-file.**
+   The owner candidates include order, public-intake/refund, webhook and
+   acknowledgement families. Their trigger and nested-function paths,
+   schema CREATE hand-off, sequence access, RLS policies and default ACLs
+   must be tested together in a clean PostgreSQL 17 database. The worker
+   roles remain separate and must not inherit any function-owner role.
+
+5. **The staging runbook is not yet safe to execute.** Its 22-file order
+   must be replaced with a reconciled dependency order after the above
+   choices are made. Do not apply the existing runbook as written.
+
+### Decision
+
+Keep the existing SECURITY DEFINER owner direction for order mutation as the
+working candidate, subject to the complete trigger/function call-graph audit.
+Do not grant direct donor/payment table privileges to the public API login.
+Do not create or change any Supabase role or apply any migration during this
+review. Staging remains blocked until the caller identity, function ownership,
+and complete effective-grant matrix are internally consistent and CI-tested.
