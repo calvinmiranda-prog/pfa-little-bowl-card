@@ -8,6 +8,7 @@ import {
 const env = {
   REFUND_SUBMISSION_DATABASE_URL: "postgres://submission.invalid/db",
   REFUND_RECONCILIATION_DATABASE_URL: "postgres://reconcile.invalid/db",
+  RAZORPAY_MODE: "test",
   RAZORPAY_KEY_ID: "rzp_test_example",
   RAZORPAY_KEY_SECRET: "test-secret-placeholder",
 };
@@ -50,7 +51,13 @@ test("refund worker requires two distinct restricted database URLs", () => {
     RAZORPAY_KEY_SECRET: env.RAZORPAY_KEY_SECRET,
   }).success, false);
   assert.equal(refundWorkerEnvironmentSchema.safeParse({
-    ...env, RAZORPAY_KEY_ID: "rzp_live_not_allowed",
+    ...env, RAZORPAY_KEY_ID: "rzp_live_mismatch",
+  }).success, false);
+  assert.equal(refundWorkerEnvironmentSchema.safeParse({
+    ...env, RAZORPAY_MODE: "live", RAZORPAY_KEY_ID: "rzp_live_example",
+  }).success, true);
+  assert.equal(refundWorkerEnvironmentSchema.safeParse({
+    ...env, RAZORPAY_MODE: "live", RAZORPAY_KEY_ID: "rzp_test_example",
   }).success, false);
 });
 
