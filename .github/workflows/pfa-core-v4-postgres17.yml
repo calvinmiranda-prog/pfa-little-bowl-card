@@ -1,0 +1,55 @@
+name: PFA core v4 PostgreSQL 17 validation
+
+on:
+  pull_request:
+    paths:
+      - "database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql"
+      - "database/ci/**"
+      - ".github/workflows/pfa-core-v4-postgres17.yml"
+  push:
+    branches:
+      - razorpay-backend-prep
+    paths:
+      - "database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql"
+      - "database/ci/**"
+      - ".github/workflows/pfa-core-v4-postgres17.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-v4:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pfa_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pfa_ci_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pfa_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: pfa_ci
+      PGUSER: postgres
+      PGPASSWORD: pfa_ci_only_password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create minimal Supabase auth and role fixtures
+        run: psql -v ON_ERROR_STOP=1 -f database/ci/pfa-postgres17-fixture.sql
+      - name: Apply core v4 migration from an empty database
+        run: psql -v ON_ERROR_STOP=1 -f database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql
+      - name: Assert core schema and security invariants
+        run: psql -v ON_ERROR_STOP=1 -f database/ci/pfa-core-v4-assertions.sql

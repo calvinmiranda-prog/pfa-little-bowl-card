@@ -1,0 +1,36 @@
+name: PFA Razorpay Test Mode smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: Branch containing the isolated Razorpay backend
+        required: true
+        default: razorpay-backend-prep
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  razorpay-test-mode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked backend dependencies
+        working-directory: backend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate smoke script syntax
+        working-directory: backend
+        run: node --check scripts/razorpay-test-mode-smoke.js
+      - name: Create and recover a ₹1 Test Mode order
+        working-directory: backend
+        env:
+          RAZORPAY_TEST_KEY_ID: ${{ secrets.RAZORPAY_TEST_KEY_ID }}
+          RAZORPAY_TEST_KEY_SECRET: ${{ secrets.RAZORPAY_TEST_KEY_SECRET }}
+        run: node scripts/razorpay-test-mode-smoke.js

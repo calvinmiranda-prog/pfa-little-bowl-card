@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: pfa-little-bowl-payments-staging
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --ignore-scripts --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /ready
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Must be set to the exact staging page origin before the service can start.
+      # Do not point a staging backend at the live PFA website.
+      - key: PUBLIC_SITE_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: PFA_DONATION_POLICY_JSON
+        sync: false

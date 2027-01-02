@@ -1,0 +1,268 @@
+name: PFA payment backend checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql"
+      - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
+      - "database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql"
+      - "backend/test/postgres-order-lifecycle-functions.sql"
+      - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
+      - "database/PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql"
+      - "database/PFA_WEBHOOK_API_FUNCTION_ONLY_ROLE_DRAFT.sql"
+      - "backend/test/postgres-payment-api-function-only-role.sql"
+      - "backend/test/postgres-webhook-api-function-only-role.sql"
+      - "database/PFA_STAGING_ROLE_EVIDENCE_READ_ONLY.sql"
+      - "database/PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql"
+      - "backend/test/postgres-payment-api-function-only-role.sql"
+      - "backend/test/postgres-runtime-role-membership.sql"
+      - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
+      - "database/PFA_PUBLIC_INTAKE_REFUND_FUNCTION_OWNERS_DRAFT.sql"
+      - "database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql"
+      - "database/ci/pfa-order-owner-assertions.sql"
+      - "database/ci/pfa-order-owner-runtime-smoke.sql"
+      - "database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql"
+      - "database/ci/pfa-order-owner-assertions.sql"
+      - "database/ci/pfa-order-owner-runtime-smoke.sql"
+      - "backend/test/postgres-intake-refund-function-owners.sql"
+      - "backend/test/postgres-intake-refund-owner-runtime.sql"
+      - "database/PFA_PUBLIC_INTAKE_REFUND_FUNCTION_OWNERS_DRAFT.sql"
+      - "backend/test/postgres-intake-refund-function-owners.sql"
+      - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
+      - "database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql"
+      - "database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql"
+      - "database/PFA_ACKNOWLEDGEMENT_FUNCTION_OWNER_ROLE_DRAFT.sql"
+      - "database/PFA_ACKNOWLEDGEMENT_DELIVERY_WORKER_FUNCTIONS_DRAFT.sql"
+      - "backend/test/postgres-acknowledgement-delivery-worker-functions.sql"
+      - "backend/test/postgres-acknowledgement-function-owner-role.sql"
+      - "database/PFA_REFUND_LEDGER_FOUNDATION_REVIEW_DRAFT.sql"
+      - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
+      - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
+      - "database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql"
+      - "database/PFA_REFUND_SUBMISSION_WORKER_FUNCTIONS_DRAFT.sql"
+      - "database/PFA_REFUND_RECONCILIATION_WORKER_FUNCTIONS_DRAFT.sql"
+      - "backend/test/postgres-refund-reconciliation-worker-functions.sql"
+      - "database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql"
+      - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
+      - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
+      - "database/PFA_CHECKOUT_VERIFICATION_FUNCTION_OWNER_DRAFT.sql"
+      - "backend/test/postgres-checkout-verification-function-owner.sql"
+      - "database/PFA_RAZORPAY_REFUND_WEBHOOK_FUNCTION_DRAFT.sql"
+      - "backend/test/postgres-refund-webhook-function.sql"
+      - "backend/test/postgres-webhook-function-owner-role.sql"
+      - "backend/test/postgres-refund-submission-claim.sql"
+      - "backend/test/postgres-refund-request.sql"
+      - "backend/test/postgres-refund-runtime-permissions.sql"
+      - ".github/workflows/pfa-payment-backend-ci.yml"
+  push:
+    branches:
+      - "razorpay-backend-prep"
+    paths:
+      - "backend/**"
+      - "database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql"
+      - "database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql"
+      - "database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql"
+      - "backend/test/postgres-order-lifecycle-functions.sql"
+      - "database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql"
+      - "database/PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql"
+      - "backend/test/postgres-payment-api-function-only-role.sql"
+      - "database/PFA_STAGING_ROLE_EVIDENCE_READ_ONLY.sql"
+      - "backend/test/postgres-runtime-role-membership.sql"
+      - "database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql"
+      - "database/PFA_PUBLIC_INTAKE_REFUND_FUNCTION_OWNERS_DRAFT.sql"
+      - "database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql"
+      - "database/ci/pfa-order-owner-assertions.sql"
+      - "database/ci/pfa-order-owner-runtime-smoke.sql"
+      - "backend/test/postgres-intake-refund-function-owners.sql"
+      - "backend/test/postgres-intake-refund-owner-runtime.sql"
+      - "database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql"
+      - "database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql"
+      - "database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql"
+      - "database/PFA_ACKNOWLEDGEMENT_FUNCTION_OWNER_ROLE_DRAFT.sql"
+      - "database/PFA_ACKNOWLEDGEMENT_DELIVERY_WORKER_FUNCTIONS_DRAFT.sql"
+      - "backend/test/postgres-acknowledgement-delivery-worker-functions.sql"
+      - "backend/test/postgres-acknowledgement-function-owner-role.sql"
+      - "database/PFA_REFUND_LEDGER_FOUNDATION_REVIEW_DRAFT.sql"
+      - "database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql"
+      - "database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql"
+      - "database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql"
+      - "database/PFA_REFUND_SUBMISSION_WORKER_FUNCTIONS_DRAFT.sql"
+      - "database/PFA_REFUND_RECONCILIATION_WORKER_FUNCTIONS_DRAFT.sql"
+      - "backend/test/postgres-refund-reconciliation-worker-functions.sql"
+      - "database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql"
+      - "database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql"
+      - "database/PFA_CHECKOUT_VERIFICATION_FUNCTION_OWNER_DRAFT.sql"
+      - "backend/test/postgres-checkout-verification-function-owner.sql"
+      - "database/PFA_RAZORPAY_REFUND_WEBHOOK_FUNCTION_DRAFT.sql"
+      - "backend/test/postgres-refund-webhook-function.sql"
+      - "backend/test/postgres-webhook-function-owner-role.sql"
+      - "backend/test/postgres-refund-submission-claim.sql"
+      - "backend/test/postgres-refund-request.sql"
+      - "backend/test/postgres-refund-runtime-permissions.sql"
+      - ".github/workflows/pfa-payment-backend-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pfa_test
+          POSTGRES_PASSWORD: pfa_test_only
+          POSTGRES_DB: pfa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pfa_test -d pfa_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://pfa_test:pfa_test_only@localhost:5432/pfa_test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify staging runbook matches PostgreSQL migration execution order
+        run: node scripts/verify-staging-installation-order.js
+      - run: node --check src/server.js
+      - run: node --check src/security.js
+      - run: node --check src/idempotency.js
+      - run: node --check src/order-attempts.js
+      - run: node --check src/provider-orders.js
+      - run: node --check src/razorpay-provider.js
+      - run: node --check src/donation-policy.js
+      - run: node --check src/donation-submission.js
+      - run: node --check src/public-donation-writer.js
+      - run: node --check src/public-refund-request-writer.js
+      - run: node --check src/refund-capability.js
+      - run: node --check src/webhook-processor.js
+      - run: node --check src/database/razorpay-webhook-api.js
+      - run: node --check src/database/razorpay-refund-webhook-api.js
+      - run: node --check src/acknowledgement-delivery.js
+      - run: node --check src/acknowledgement-worker-runner.js
+      - run: node --check src/acknowledgement-worker.js
+      - run: node --check src/refund-submission-worker.js
+      - run: node --check src/refund-reconciliation-worker.js
+      - run: node --check src/refund-worker-runner.js
+      - run: node --check src/refund-worker.js
+      - run: node --check scripts/razorpay-test-mode-smoke.js
+      - name: Bootstrap disposable PostgreSQL fixture
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-bootstrap.sql
+      - name: Apply v4 review schema to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_DATABASE_MIGRATION_CORRECTED_REVIEW_v4.sql
+      - name: Mirror Supabase default-privilege hardening for the CI database owner
+        run: |
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE pfa_test IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated, service_role"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE pfa_test IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated, service_role"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE pfa_test IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated, service_role"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE pfa_test REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC"
+      - name: Assert hardened default privileges
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-default-privileges.sql
+      - name: Apply additive order-attempt draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_ORDER_IDEMPOTENCY_DRAFT.sql
+      - name: Apply production permission candidate to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_PAYMENT_RUNTIME_ROLE_DRAFT.sql
+      - name: Assert payment runtime role attributes and membership boundary
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-runtime-role-membership.sql
+      - name: Apply atomic Razorpay order lifecycle functions to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_ORDER_RUNTIME_FUNCTIONS_DRAFT.sql
+      - name: Test atomic Razorpay order lifecycle functions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-order-lifecycle-functions.sql
+      - name: Apply public donation intake function draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_PUBLIC_DONATION_INTAKE_FUNCTION_DRAFT.sql
+      - name: Apply reconciliation incident register draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RECONCILIATION_INCIDENTS_DRAFT.sql
+      - name: Apply staff reconciliation workflow draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RECONCILIATION_STAFF_WORKFLOW_DRAFT.sql
+      - name: Apply acknowledgement and delivery outbox draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_ACKNOWLEDGEMENT_OUTBOX_DRAFT.sql
+      - name: Apply refund ledger foundation review draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_LEDGER_FOUNDATION_REVIEW_DRAFT.sql
+      - name: Apply trusted refund request transaction draft to disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_REQUEST_TRANSACTION_DRAFT.sql
+      - name: Assert runtime role cannot read donor PII or alter financial terms
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-privilege-boundary.sql
+      - name: Test staff reconciliation permissions and audit trail
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-reconciliation-staff-workflow.sql
+      - name: Exercise payment flow under restricted runtime role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-runtime-payment-flow.sql
+      - name: Test acknowledgement issuance and delivery outbox
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-acknowledgement-outbox.sql
+      - name: Test idempotent refund request transaction
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-request.sql
+      - name: Apply restricted refund runtime permissions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_RUNTIME_PERMISSIONS_DRAFT.sql
+      - name: Test restricted refund runtime permissions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-runtime-permissions.sql
+      - name: Apply atomic refund submission claim function
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_SUBMISSION_CLAIM_DRAFT.sql
+      - name: Apply isolated refund worker function boundary
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_SUBMISSION_WORKER_FUNCTIONS_DRAFT.sql
+      - name: Test isolated refund worker claim and outcome functions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-submission-claim.sql
+      - name: Apply isolated refund reconciliation worker functions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_REFUND_RECONCILIATION_WORKER_FUNCTIONS_DRAFT.sql
+      - name: Test isolated refund reconciliation worker permissions and ledger updates
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-reconciliation-worker-functions.sql
+      - name: Apply isolated webhook function-owner permission draft
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_WEBHOOK_FUNCTION_OWNER_ROLE_DRAFT.sql
+      - name: Apply isolated acknowledgement function-owner permission draft
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_ACKNOWLEDGEMENT_FUNCTION_OWNER_ROLE_DRAFT.sql
+      - name: Assert isolated acknowledgement function-owner permissions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-acknowledgement-function-owner-role.sql
+      - name: Apply isolated acknowledgement delivery worker functions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_ACKNOWLEDGEMENT_DELIVERY_WORKER_FUNCTIONS_DRAFT.sql
+      - name: Assert isolated acknowledgement delivery worker permissions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-acknowledgement-delivery-worker-functions.sql
+      - name: Test webhook-to-acknowledgement trigger chain under isolated owners
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-webhook-acknowledgement-trigger-chain.sql
+      - name: Assert isolated webhook function-owner permissions
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-webhook-function-owner-role.sql
+      - name: Apply captured Razorpay webhook function
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_CAPTURED_WEBHOOK_FUNCTION_DRAFT.sql
+      - name: Apply isolated checkout-verification function owner
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_CHECKOUT_VERIFICATION_FUNCTION_OWNER_DRAFT.sql
+      - name: Assert isolated checkout-verification function owner
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-checkout-verification-function-owner.sql
+      - name: Apply atomic Razorpay refund webhook function
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_RAZORPAY_REFUND_WEBHOOK_FUNCTION_DRAFT.sql
+      - name: Apply consolidated function-only public payment API role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_PAYMENT_API_FUNCTION_ONLY_ROLE_DRAFT.sql
+      - name: Assert exact public payment API function allowlist and no direct table access
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-payment-api-function-only-role.sql
+      - name: Apply isolated webhook API function-only role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_WEBHOOK_API_FUNCTION_ONLY_ROLE_DRAFT.sql
+      - name: Assert webhook API allowlist and cross-identity denial
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-webhook-api-function-only-role.sql
+      - name: Test captured Razorpay webhook through consolidated API role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-captured-webhook-function.sql
+      - name: Test Razorpay refund webhook through consolidated API role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-refund-webhook-function.sql
+      - run: npm test
+      - name: Run read-only staging permission evidence queries against disposable PostgreSQL
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_STAGING_ROLE_EVIDENCE_READ_ONLY.sql
+      - name: Apply dedicated public-intake and donor-refund function owners
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_PUBLIC_INTAKE_REFUND_FUNCTION_OWNERS_DRAFT.sql
+      - name: Assert intake/refund ownership and API boundaries
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-intake-refund-function-owners.sql
+      - name: Execute donor refund capability through function-only API role
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f test/postgres-intake-refund-owner-runtime.sql
+      - name: Apply dedicated order-function owner candidate
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/PFA_ORDER_FUNCTION_OWNER_ROLE_CANDIDATE_DRAFT.sql
+      - name: Assert order-function owner and API boundaries
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/ci/pfa-order-owner-assertions.sql
+      - name: Exercise order claim, attach and replay through function-only API
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/ci/pfa-order-owner-runtime-smoke.sql
