@@ -17,15 +17,12 @@ export const refundWorkerEnvironmentSchema = z.object({
   RAZORPAY_MODE: z.enum(["test", "live"]),
   RAZORPAY_KEY_ID: z.string().regex(/^rzp_(test|live)_[A-Za-z0-9]+$/),
   RAZORPAY_KEY_SECRET: z.string().min(1),
+  REFUND_WORKER_INTERVAL_MS: z.coerce.number().int().min(1_000).max(300_000).default(15_000),
+  REFUND_RECONCILIATION_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(20),
 }).superRefine((config, ctx) => {
   if (!config.RAZORPAY_KEY_ID.startsWith("rzp_" + config.RAZORPAY_MODE + "_")) {
     ctx.addIssue({ code: "custom", path: ["RAZORPAY_KEY_ID"], message: "Razorpay key prefix must match the explicitly selected mode." });
   }
-});
-
-/*
-  REFUND_WORKER_INTERVAL_MS: z.coerce.number().int().min(1_000).max(300_000).default(15_000),
-  REFUND_RECONCILIATION_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(20),
 });
 
 export function buildRefundWorkerRuntime({
