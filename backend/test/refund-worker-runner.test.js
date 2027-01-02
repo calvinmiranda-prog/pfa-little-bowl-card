@@ -66,6 +66,7 @@ test("refund worker environment requires separate submission and reconciliation 
   const parsed = refundWorkerEnvironmentSchema.safeParse({
     REFUND_SUBMISSION_DATABASE_URL: "postgres://submission:pass@example.test/submission",
     REFUND_RECONCILIATION_DATABASE_URL: "postgres://reconcile:pass@example.test/reconcile",
+    RAZORPAY_MODE: "test",
     RAZORPAY_KEY_ID: "rzp_test_key",
     RAZORPAY_KEY_SECRET: "secret",
   });
@@ -76,7 +77,9 @@ test("refund worker environment requires separate submission and reconciliation 
 
 test("refund worker environment rejects unsafe polling bounds", () => {
   const parsed = refundWorkerEnvironmentSchema.safeParse({
-    DATABASE_URL: "postgres://user:pass@example.test/db",
+    REFUND_SUBMISSION_DATABASE_URL: "postgres://user:pass@example.test/db",
+    REFUND_RECONCILIATION_DATABASE_URL: "postgres://user:pass@example.test/db",
+    RAZORPAY_MODE: "test",
     RAZORPAY_KEY_ID: "rzp_test_key",
     RAZORPAY_KEY_SECRET: "secret",
     REFUND_WORKER_INTERVAL_MS: "10",
